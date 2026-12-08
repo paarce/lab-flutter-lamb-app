@@ -1,6 +1,6 @@
 # ADR-001: Unificar la capa de IA (LLM) del proyecto
 
-**Estado:** Aceptado. Migración **pospuesta** (deuda técnica registrada)
+**Estado:** Aceptado. **Implementado** el 2026-12-08 en `feature/8-image-reader-phase-2`, antes de la Fase 2 del lector (ver § Implementación)
 **Fecha:** 2026-10-25
 **Relacionado:** Funcionalidad 4.4 (LLM Parser), Funcionalidad 6.4 (Lector de fotos), Funcionalidad 6.5 (Leer cualquier pantalla)
 
@@ -86,3 +86,17 @@ LLMConfig.forUse(LLMUse.imageReading)   // Haiku u otro con visión, timeout 45 
 - ✅ Se puede probar el lector de fotos ya, sin un refactor que toque la Funcionalidad 4.4.
 - ⚠️ Mientras tanto hay duplicación consciente (~150 líneas) y dos formas de configurar el proveedor.
 - ⚠️ El parser de voz sigue con un modelo antiguo y fijo hasta la migración.
+
+## Implementación (2026-12-08)
+
+Hecha antes de la Fase 2 del lector, como preveía el disparador. Diferencias con el diseño objetivo:
+
+- **`ImageReaderService` es una clase concreta**, no una interfaz: los tests usan `FakeImageReaderService implements ImageReaderService`. Incluye `askAboutImage` (Fase 2).
+- **`LLMConfig` solo resuelve proveedor y modelo por uso.** Tokens, timeout y `effort` los decide cada feature (`ImageReaderConfig`, constantes de `LLMParserService`), porque dependen del prompt y no del proveedor.
+- **Variables:** se mantienen `VISION_*` para el lector (los `vision.env.json` existentes siguen sirviendo) y se añaden `COMMANDS_LLM_*` para el parser de voz.
+- **Errores:** la capa usa códigos genéricos nuevos (`LLM_API_KEY_MISSING`, `LLM_REQUEST_FAILED`) y `ImageReaderService` los traduce a `VISION_*` para conservar los mensajes del lector. El parser sigue devolviendo `null`.
+- **Modelo del parser:** `claude-3-haiku-20240307` se había retirado (20 de abril de 2026), así que el fallback con IA del parser de voz llevaba meses fallando sin avisar. Ahora usa `claude-haiku-5-5`.
+- **Razonamiento:** Claude Haiku 5.5 razona por defecto y ese razonamiento cuenta para `max_tokens`. Las dos features envían `effort: low`. Los límites suben a 512 tokens en el parser y a 4000 en el lector. El texto se lee por tipo de bloque (`text`), ignorando los bloques `thinking`.
+- **Prompt caching:** `LLMMessage.cacheBreakpoint` y `LLMRequest.cacheSystem`. El parser cachea su prompt de sistema (~1500 tokens, por encima del mínimo de 512 de Haiku 5.5); el lector cachea system + imagen. El uso de caché se registra en los logs (`cacheRead` / `cacheWrite`).
+- Se eliminaron los `debugPrint` temporales con emojis de `LLMParserService` (regla de logging).
+

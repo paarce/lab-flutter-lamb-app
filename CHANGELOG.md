@@ -7,6 +7,39 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.4.0] - 2026-12-08
+
+### 📷 Funcionalidad 6.4: Lector de Fotos (Fase 2) 🧪
+
+#### Agregado
+- **Preguntar sobre la foto** - Preguntas por voz sobre la foto ya leída
+  - Botón de 88dp: mantener pulsado mientras se habla, o tocar para empezar y tocar para enviar
+  - Compatible con TalkBack (doble toque para empezar y para enviar)
+  - Transcripción con ElevenLabs y respuesta en voz alta sobre la misma foto
+  - Preguntas y respuestas en el panel; historial por foto, solo en memoria
+  - Sin reintentos automáticos; *Reintentar* reenvía la última pregunta
+- **Ampliar foto** - Modo zoom con pellizco y desplazamiento (desactiva el deslizamiento mientras está activo)
+- Error accesible `MIC_PERMISSION_DENIED`
+
+### 🧠 Capa de IA unificada (ADR-001)
+
+#### Cambiado
+- Nueva capa `lib/services/llm/` (`LLMClient`, `LLMConfig` por uso, factory, errores) compartida por el parser de comandos de voz y el lector de fotos
+- `VisionService` → `ImageReaderService` (solo prompt y parseo)
+- `LLMParserService` migrado a `LLMClient`, mismo contrato (`null` ante errores)
+- Prompt caching de Anthropic: system + imagen en el lector, prompt de sistema en el parser
+- Variables `COMMANDS_LLM_*` para cambiar el proveedor del parser de voz; `VISION_*` sin cambios
+
+#### Corregido
+- **El fallback con IA del parser de voz no funcionaba**: usaba `claude-3-haiku-20240307`, retirado el 20 de abril de 2026. Ahora usa `claude-haiku-5-5` con `effort: low`
+- Eliminados los `debugPrint` temporales con emojis de `LLMParserService`
+
+#### Documentación
+- Declaración de privacidad para Google Play actualizada (fotos y voz enviadas a servicios externos)
+- ADR-001 marcado como implementado; casos de prueba manuales de la Fase 2
+
+---
+
 ## [1.3.0] - 2026-10-25
 
 ### 📷 Funcionalidad 6.4: Lector de Fotos de la Galería (Fase 1) 🧪

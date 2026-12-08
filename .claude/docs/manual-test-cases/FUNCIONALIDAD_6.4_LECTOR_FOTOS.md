@@ -63,6 +63,34 @@
 | D2 | P0 | API key inválida | Pon una key inválida en `secrets.dart` | Un solo diálogo *"Error de configuración..."*. Las siguientes fotos muestran *"Lectura automática pausada"* sin más diálogos |
 | D3 | P1 | Reintentar | Desde D1, desactiva modo avión → **Reintentar** | La foto se lee correctamente |
 
+## E. Preguntas por voz (Fase 2) 🎤
+
+**Prerequisito:** `Secrets.elevenLabsApiKey` configurada (la misma de los comandos de voz).
+
+| ID | Prioridad | Caso | Pasos | Resultado esperado |
+|---|---|---|---|---|
+| E1 | P0 | Botón visible | Quédate en una foto hasta que se lea | Aparece **"Preguntar sobre la foto"** encima de Anterior/Siguiente. No aparece mientras la foto se está leyendo ni si falló |
+| E2 | P0 | Mantener pulsado | Mantén pulsado **Preguntar**, di *"¿de qué fecha es?"* y suelta | Al pulsar se detiene la lectura y el botón cambia a **Suelta para preguntar**. Al soltar: **Pensando...**, *"Buscando la respuesta."* y la respuesta en voz alta. El panel muestra *"Tu pregunta: ..."* y la respuesta |
+| E3 | P0 | Resultados médicos | En unos análisis, pregunta *"¿cuánto sale el colesterol?"* | Responde el valor con su unidad y si está fuera de rango. Sin diagnóstico; recuerda consultar al médico |
+| E4 | P0 | Dato que no está | Pregunta algo que no aparece en la foto | Dice que no aparece o no se lee bien; no inventa |
+| E5 | P0 | TalkBack | Con TalkBack: doble toque en **Preguntar**, habla, doble toque de nuevo | Anuncia *"Toca para preguntar"* mientras escucha; al segundo doble toque envía la pregunta y lee la respuesta |
+| E6 | P0 | Pregunta de seguimiento | Tras E3, pregunta *"¿y la glucosa?"* | Entiende el contexto de la pregunta anterior |
+| E7 | P1 | Sin voz | Pulsa y suelta sin hablar | *"No te escuché. Mantén pulsado el botón Preguntar mientras hablas."* Sin diálogo de error |
+| E8 | P1 | Primer uso del micrófono | Con el permiso de micrófono sin conceder, mantén pulsado | Aparece el diálogo del sistema. Tras aceptar: *"Listo. Mantén pulsado el botón Preguntar mientras hablas."* La siguiente pulsación graba |
+| E9 | P1 | Micrófono denegado | Deniega el permiso de micrófono | Diálogo accesible *"Necesito permiso para usar el micrófono..."* solo con **Cerrar** |
+| E10 | P1 | Cambiar de foto | Mientras graba o mientras busca la respuesta, pasa a otra foto | Se cancela la grabación. Una respuesta tardía no se lee, pero aparece al volver a la foto anterior |
+| E11 | P1 | Sin internet | Modo avión → haz una pregunta | Diálogo *"No tienes conexión..."* con **Reintentar**; al reintentar con conexión se responde la misma pregunta |
+| E12 | P1 | Coste (caché) | Con logs (`flutter logs`), haz una pregunta sobre una foto recién leída | El log de `AnthropicLLMClient` muestra `cacheRead=` mayor que 0 |
+
+## F. Ampliar foto (Fase 2) 🔍
+
+| ID | Prioridad | Caso | Pasos | Resultado esperado |
+|---|---|---|---|---|
+| F1 | P0 | Ampliar | Toca **Ampliar foto** (barra superior) | La foto se amplía ×2 centrada; se puede pellizcar y mover con un dedo. Deslizar NO cambia de foto |
+| F2 | P0 | Quitar zoom | Toca **Quitar zoom** | La foto vuelve a su tamaño y deslizar cambia de foto otra vez |
+| F3 | P1 | Botones en zoom | Ampliado, toca **Siguiente** | Pasa a la siguiente foto, sin zoom |
+| F4 | P1 | TalkBack | Con TalkBack, enfoca el botón | Anuncia *"Ampliar foto"* / *"Quitar zoom"* con su sugerencia |
+
 ---
 
 ## ✅ Resumen de cobertura
@@ -73,4 +101,6 @@
 | B. Lectura automática | 6 | 2 |
 | C. Controles y accesibilidad | 3 | 2 |
 | D. Errores | 2 | 1 |
-| **Total** | **15** | **7** |
+| E. Preguntas por voz | 6 | 6 |
+| F. Ampliar foto | 2 | 2 |
+| **Total** | **23** | **15** |
