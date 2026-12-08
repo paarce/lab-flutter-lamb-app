@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/models/image_chat_turn.dart';
 import 'package:lamb/models/image_description.dart';
+import 'package:lamb/services/elevenlabs_service.dart';
 import 'package:lamb/services/gallery_service.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/image_reader_service.dart';
@@ -173,4 +174,29 @@ class FakeTTSService implements TTSService {
 
   @override
   bool get isSpeaking => _speaking;
+}
+
+/// STT controlable: el test "dice" frases con [say]
+class FakeSpeechService implements ElevenLabsService {
+  StreamController<String>? _controller;
+  int starts = 0;
+  int stops = 0;
+
+  bool get isListening => _controller != null && !_controller!.isClosed;
+
+  @override
+  Stream<String> startListening() {
+    starts++;
+    _controller = StreamController<String>();
+    return _controller!.stream;
+  }
+
+  /// Emite una transcripción parcial o final
+  void say(String transcript) => _controller?.add(transcript);
+
+  @override
+  Future<void> stopListening() async => stops++;
+
+  @override
+  Future<void> dispose() async => _controller?.close();
 }

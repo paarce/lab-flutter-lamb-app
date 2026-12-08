@@ -23,7 +23,10 @@ void main() {
     tts = FakeTTSService();
   });
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    FakeSpeechService? speech,
+  }) async {
     await tester.pumpWidget(
       Provider<TTSService>.value(
         value: tts,
@@ -31,10 +34,17 @@ void main() {
           home: ImageReaderScreen(
             galleryService: gallery,
             readerService: reader,
+            speechService: speech,
+            requestMicPermission: () async => true,
           ),
         ),
       ),
     );
+    await tester.pump();
+  }
+
+  Future<void> readFirstPhoto(WidgetTester tester) async {
+    await tester.pump(ImageReaderConfig.dwellDuration);
     await tester.pump();
   }
 
@@ -116,5 +126,146 @@ void main() {
 
     await tester.tap(find.text('Abrir configuración'));
     expect(gallery.settingsOpened, 1);
+  });
+
+  group('voice questions (phase 2)', () {
+    testWidgets('"Preguntar" appears once the photo is read and is 80dp+',
+        (tester) async {
+      await pumpScreen(tester, speech: FakeSpeechService());
+      expect(find.bySemanticsLabel('Preguntar sobre la foto'), findsNothing);
+
+      await readFirstPhoto(tester);
+
+      final button = find.bySemanticsLabel('Preguntar sobre la foto');
+      expect(button, findsOneWidget);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(80));
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('no "Preguntar" button without speech recognition',
+        (tester) async {
+      await pumpScreen(tester);
+      await readFirstPhoto(tester);
+
+      expect(find.text('Preguntar sobre la foto'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('tap to start, tap to send: shows question and answer',
+        (tester) async {
+      final speech = FakeSpeechService();
+      await pumpScreen(tester, speech: speech);
+      await readFirstPhoto(tester);
+
+      await tester.tap(find.text('Preguntar sobre la foto'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(speech.starts, 1);
+      expect(find.text('Toca para preguntar'), findsOneWidget);
+      expect(
+        find.text('Te escucho. Suelta el botón cuando termines.'),
+        findsOneWidget,
+      );
+
+      speech.say('qué fecha es');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('"qué fecha es"'), findsOneWidget);
+
+      await tester.tap(find.text('Toca para preguntar'));
+      await tester.pump();
+      expect(find.text('Pensando...'), findsOneWidget);
+
+      await tester.pump(ImageReaderConfig.transcriptGrace);
+      await tester.pump();
+
+      expect(reader.questions, ['qué fecha es']);
+      expect(find.text('Tu pregunta: qué fecha es'), findsOneWidget);
+      expect(find.text('Respuesta a: qué fecha es'), findsOneWidget);
+      expect(tts.spoken.last, 'Respuesta a: qué fecha es');
+      expect(find.text('Preguntar sobre la foto'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('TalkBack double tap toggles recording (semantic action)',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final speech = FakeSpeechService();
+      await pumpScreen(tester, speech: speech);
+      await readFirstPhoto(tester);
+
+      tester.semantics.tap(find.semantics.byLabel('Preguntar sobre la foto'));
+      await tester.pump();
+      await tester.pump();
+      expect(speech.starts, 1);
+
+      speech.say('quién firma');
+      await tester.pump();
+      tester.semantics.tap(find.semantics.byLabel('Toca para preguntar'));
+      await tester.pump();
+      await tester.pump(ImageReaderConfig.transcriptGrace);
+      await tester.pump();
+
+      expect(reader.questions, ['quién firma']);
+
+      await tester.pumpWidget(const SizedBox());
+      handle.dispose();
+    });
+
+    testWidgets('press and hold records until release', (tester) async {
+      final speech = FakeSpeechService();
+      await pumpScreen(tester, speech: speech);
+      await readFirstPhoto(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Preguntar sobre la foto')),
+      );
+      await tester.pump();
+      expect(speech.starts, 1);
+      expect(find.text('Suelta para preguntar'), findsOneWidget);
+
+      speech.say('a qué hora es la cita');
+      // Mantener pulsado más que el umbral de toque corto (200 ms)
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)),
+      );
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(ImageReaderConfig.transcriptGrace);
+      await tester.pump();
+
+      expect(reader.questions, ['a qué hora es la cita']);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  testWidgets('"Ampliar foto" enables zoom and disables swiping',
+      (tester) async {
+    await pumpScreen(tester);
+
+    InteractiveViewer viewer() =>
+        tester.widget<InteractiveViewer>(find.byType(InteractiveViewer).first);
+    PageView pageView() => tester.widget<PageView>(find.byType(PageView));
+
+    await tester.pump(); // carga de la foto
+    expect(viewer().scaleEnabled, isFalse);
+
+    await tester.tap(find.bySemanticsLabel('Ampliar foto'));
+    await tester.pump();
+
+    expect(viewer().scaleEnabled, isTrue);
+    expect(pageView().physics, isA<NeverScrollableScrollPhysics>());
+    expect(find.bySemanticsLabel('Quitar zoom'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Quitar zoom'));
+    await tester.pump();
+    expect(viewer().scaleEnabled, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
   });
 }

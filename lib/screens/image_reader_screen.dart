@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:developer' as developer;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/image_reader_config.dart';
+import '../models/image_chat_turn.dart';
 import '../models/image_description.dart';
 import '../providers/image_reader_provider.dart';
+import '../services/elevenlabs_service.dart';
 import '../services/error_handler_service.dart';
 import '../services/gallery_service.dart';
 import '../services/tts/tts_service.dart';
@@ -19,16 +22,26 @@ import '../widgets/accessible_button.dart';
 /// foto ~2 segundos, la IA la interpreta y la lee en voz alta (chat, foto,
 /// resultados médicos, documento...).
 ///
-/// [galleryService] y [readerService] son opcionales para inyectar fakes en
-/// tests; por defecto se usan `photo_manager` y el proveedor configurado.
+/// Fase 2: con la foto leída, el botón "Preguntar" (mantener pulsado, o
+/// tocar para empezar y otra vez para terminar) permite hacer preguntas por
+/// voz sobre la foto. Botón "Ampliar" para hacer zoom.
+///
+/// [galleryService], [readerService], [speechService] y
+/// [requestMicPermission] son opcionales para inyectar fakes en tests; por
+/// defecto se usan `photo_manager`, el proveedor de IA configurado y el
+/// `ElevenLabsService` de la app (si no hay, no se muestra "Preguntar").
 class ImageReaderScreen extends StatelessWidget {
   final GalleryService? galleryService;
   final ImageReaderService? readerService;
+  final ElevenLabsService? speechService;
+  final Future<bool> Function()? requestMicPermission;
 
   const ImageReaderScreen({
     super.key,
     this.galleryService,
     this.readerService,
+    this.speechService,
+    this.requestMicPermission,
   });
 
   @override
@@ -38,9 +51,19 @@ class ImageReaderScreen extends StatelessWidget {
         gallery: galleryService ?? PhotoManagerGalleryService(),
         reader: readerService ?? ImageReaderService.fromConfig(),
         tts: context.read<TTSService>(),
+        speech: speechService ?? _readOptional<ElevenLabsService>(context),
+        requestMicPermission: requestMicPermission,
       )..initialize(),
       child: const _ImageReaderView(),
     );
+  }
+
+  static T? _readOptional<T>(BuildContext context) {
+    try {
+      return context.read<T>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 }
 
@@ -54,14 +77,24 @@ class _ImageReaderView extends StatefulWidget {
 class _ImageReaderViewState extends State<_ImageReaderView> {
   final PageController _pageController = PageController();
 
+  final ScrollController _panelScroll = ScrollController();
+
   /// Panel de texto visible (se oculta para ver la foto completa)
   bool _panelVisible = true;
 
+  /// Modo ampliar: zoom y desplazamiento en la foto actual. Desactiva el
+  /// deslizamiento entre fotos para que no choquen los gestos.
+  bool _zoomMode = false;
+
   bool _showingError = false;
+
+  /// Contenido del panel la última vez que se pintó (para auto-scroll)
+  int _lastPanelSignature = 0;
 
   @override
   void dispose() {
     _pageController.dispose();
+    _panelScroll.dispose();
     super.dispose();
   }
 
@@ -87,6 +120,20 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
           ),
         ),
         actions: [
+          if (isReady)
+            Semantics(
+              label: _zoomMode ? 'Quitar zoom' : 'Ampliar foto',
+              hint: _zoomMode
+                  ? 'Toca dos veces para volver al tamaño normal y poder deslizar'
+                  : 'Toca dos veces para ampliar la foto. Pellizca para ajustar',
+              button: true,
+              excludeSemantics: true,
+              child: IconButton(
+                iconSize: 32,
+                icon: Icon(_zoomMode ? Icons.zoom_out_map : Icons.zoom_in),
+                onPressed: _toggleZoom,
+              ),
+            ),
           if (isReady)
             Semantics(
               label: _panelVisible ? 'Ocultar texto' : 'Mostrar texto',
@@ -220,12 +267,17 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
               PageView.builder(
                 controller: _pageController,
                 itemCount: images.length,
-                onPageChanged: provider.onPageChanged,
+                physics: _zoomMode ? const NeverScrollableScrollPhysics() : null,
+                onPageChanged: (index) {
+                  if (_zoomMode) setState(() => _zoomMode = false);
+                  provider.onPageChanged(index);
+                },
                 itemBuilder: (context, index) => _GalleryPhoto(
                   key: ValueKey(images[index].id),
                   image: images[index],
                   gallery: provider.gallery,
                   semanticLabel: _photoSemanticLabel(provider, index),
+                  zoomable: _zoomMode && index == current,
                   onTap: _togglePanel,
                 ),
               ),
@@ -242,6 +294,7 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
           ),
         ),
         if (_panelVisible) _buildDescriptionPanel(provider),
+        if (_showAskButton(provider)) _buildAskBar(provider),
         _buildControls(provider),
       ],
     );
@@ -342,10 +395,15 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
                 color: theme.colorScheme.onSurface,
               ),
             ),
+            for (final turn in provider.currentConversation)
+              _buildTurn(turn),
+            ..._buildQuestionStatus(provider),
           ],
         );
         break;
     }
+
+    _scrollPanelToEndIfChanged(provider);
 
     return Container(
       width: double.infinity,
@@ -360,9 +418,135 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
         container: true,
         label: 'Descripción de la foto',
         child: SingleChildScrollView(
+          controller: _panelScroll,
           padding: const EdgeInsets.all(16),
           child: content,
         ),
+      ),
+    );
+  }
+
+  /// Pregunta + respuesta en el panel
+  Widget _buildTurn(ImageChatTurn turn) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tu pregunta: ${turn.question}',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              turn.answer,
+              style: TextStyle(
+                fontSize: 24,
+                height: 1.4,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Estado de la pregunta en curso, al final del panel
+  List<Widget> _buildQuestionStatus(ImageReaderProvider provider) {
+    switch (provider.questionState) {
+      case QuestionState.idle:
+        return const [];
+      case QuestionState.listening:
+        final transcript = provider.liveTranscript;
+        return [
+          const SizedBox(height: 20),
+          _panelStatus('Te escucho. Suelta el botón cuando termines.'),
+          if (transcript.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '"$transcript"',
+              style: TextStyle(
+                fontSize: 24,
+                fontStyle: FontStyle.italic,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ];
+      case QuestionState.transcribing:
+        return [
+          const SizedBox(height: 20),
+          _progressStatus('Un momento...'),
+        ];
+      case QuestionState.answering:
+        return [
+          const SizedBox(height: 20),
+          _progressStatus(
+            'Buscando la respuesta a: "${provider.pendingQuestion ?? ''}"',
+          ),
+        ];
+    }
+  }
+
+  Widget _progressStatus(String text) {
+    return Row(
+      children: [
+        const SizedBox(
+          width: 32,
+          height: 32,
+          child: CircularProgressIndicator(strokeWidth: 4),
+        ),
+        const SizedBox(width: 16),
+        Expanded(child: _panelStatus(text)),
+      ],
+    );
+  }
+
+  /// Baja el panel al final cuando aparece una pregunta o respuesta nueva
+  void _scrollPanelToEndIfChanged(ImageReaderProvider provider) {
+    final signature = Object.hash(
+      provider.currentIndex,
+      provider.currentConversation.length,
+      provider.questionState,
+    );
+    if (signature == _lastPanelSignature) return;
+    final isNewQuestionContent = provider.currentConversation.isNotEmpty ||
+        provider.questionState != QuestionState.idle;
+    _lastPanelSignature = signature;
+    if (!isNewQuestionContent) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_panelScroll.hasClients) return;
+      _panelScroll.jumpTo(_panelScroll.position.maxScrollExtent);
+    });
+  }
+
+  // ========================================
+  // Preguntar (Fase 2)
+  // ========================================
+
+  bool _showAskButton(ImageReaderProvider provider) =>
+      provider.questionsAvailable &&
+      (provider.currentAnalysis.state == AnalysisState.done ||
+          provider.questionState != QuestionState.idle);
+
+  Widget _buildAskBar(ImageReaderProvider provider) {
+    return Container(
+      color: Theme.of(context).colorScheme.surface,
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: _AskButton(
+        state: provider.questionState,
+        enabled: provider.canAsk ||
+            provider.questionState == QuestionState.listening,
+        onStart: provider.startQuestion,
+        onFinish: provider.finishQuestion,
       ),
     );
   }
@@ -491,6 +675,8 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
 
   void _togglePanel() => setState(() => _panelVisible = !_panelVisible);
 
+  void _toggleZoom() => setState(() => _zoomMode = !_zoomMode);
+
   Future<void> _showPendingError() async {
     if (!mounted || _showingError) return;
     final provider = context.read<ImageReaderProvider>();
@@ -498,17 +684,28 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
     if (error == null) return;
 
     _showingError = true;
-    final isReadingError = provider.status == ImageReaderStatus.ready;
     developer.log(
       'Showing error ${error.code}',
       name: 'ImageReaderScreen',
     );
+    final Future<void> Function() onRetry;
+    switch (provider.lastErrorSource) {
+      case ImageReaderErrorSource.gallery:
+        onRetry = provider.initialize;
+        break;
+      case ImageReaderErrorSource.reading:
+        onRetry = provider.retryCurrent;
+        break;
+      case ImageReaderErrorSource.question:
+        onRetry = provider.retryLastQuestion;
+        break;
+    }
     await ErrorHandlerService.handleError(
       context: context,
       error: error,
       service: 'ImageReaderScreen',
       canRetry: error.canRetry,
-      onRetry: isReadingError ? provider.retryCurrent : provider.initialize,
+      onRetry: onRetry,
     );
     _showingError = false;
   }
@@ -521,12 +718,16 @@ class _GalleryPhoto extends StatefulWidget {
   final String semanticLabel;
   final VoidCallback onTap;
 
+  /// Modo ampliar activo en esta foto
+  final bool zoomable;
+
   const _GalleryPhoto({
     super.key,
     required this.image,
     required this.gallery,
     required this.semanticLabel,
     required this.onTap,
+    this.zoomable = false,
   });
 
   @override
@@ -534,7 +735,37 @@ class _GalleryPhoto extends StatefulWidget {
 }
 
 class _GalleryPhotoState extends State<_GalleryPhoto> {
+  /// Zoom inicial al activar el modo ampliar
+  static const double _initialZoom = 2.0;
+
   late final Future<Uint8List?> _bytes;
+  final TransformationController _transform = TransformationController();
+  Size _viewport = Size.zero;
+
+  @override
+  void didUpdateWidget(covariant _GalleryPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.zoomable && !oldWidget.zoomable) {
+      _zoomToCenter();
+    } else if (!widget.zoomable && oldWidget.zoomable) {
+      _transform.value = Matrix4.identity();
+    }
+  }
+
+  @override
+  void dispose() {
+    _transform.dispose();
+    super.dispose();
+  }
+
+  /// Amplía alrededor del centro de la foto
+  void _zoomToCenter() {
+    final dx = -_viewport.width * (_initialZoom - 1) / 2;
+    final dy = -_viewport.height * (_initialZoom - 1) / 2;
+    _transform.value = Matrix4.identity()
+      ..translate(dx, dy)
+      ..scale(_initialZoom);
+  }
 
   @override
   void initState() {
@@ -572,11 +803,14 @@ class _GalleryPhotoState extends State<_GalleryPhoto> {
                 child: Icon(Icons.broken_image, size: 96, color: Colors.white),
               );
             }
-            return SizedBox.expand(
+            final photo = SizedBox.expand(
               child: Image.memory(
                 bytes,
                 fit: BoxFit.contain,
-                cacheWidth: cacheWidth > 0 ? cacheWidth : null,
+                // En modo ampliar se decodifica a más resolución
+                cacheWidth: cacheWidth > 0
+                    ? (widget.zoomable ? cacheWidth * 2 : cacheWidth)
+                    : null,
                 gaplessPlayback: true,
                 // Foto corrupta o formato no soportado
                 errorBuilder: (_, __, ___) => const Center(
@@ -584,7 +818,175 @@ class _GalleryPhotoState extends State<_GalleryPhoto> {
                 ),
               ),
             );
+            // InteractiveViewer solo en modo ampliar: fuera de él sus gestos
+            // bloquearían el deslizamiento entre fotos
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                _viewport = constraints.biggest;
+                return InteractiveViewer(
+                  transformationController: _transform,
+                  panEnabled: widget.zoomable,
+                  scaleEnabled: widget.zoomable,
+                  minScale: 1,
+                  maxScale: 6,
+                  child: photo,
+                );
+              },
+            );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón "Preguntar": mantener pulsado mientras se habla
+///
+/// Dos formas de uso, para que funcione también con TalkBack:
+/// - Mantener pulsado (más de 200 ms) y soltar al terminar.
+/// - Tocar para empezar a grabar y tocar otra vez para enviar (es lo que
+///   hace el doble toque de TalkBack).
+class _AskButton extends StatefulWidget {
+  final QuestionState state;
+  final bool enabled;
+  final Future<void> Function() onStart;
+  final Future<void> Function() onFinish;
+
+  const _AskButton({
+    required this.state,
+    required this.enabled,
+    required this.onStart,
+    required this.onFinish,
+  });
+
+  @override
+  State<_AskButton> createState() => _AskButtonState();
+}
+
+class _AskButtonState extends State<_AskButton> {
+  static const Duration _holdThreshold = Duration(milliseconds: 200);
+
+  DateTime? _pressedAt;
+
+  /// Esta pulsación fue la que empezó la grabación
+  bool _pressStartedRecording = false;
+
+  /// La grabación empezó con un toque corto: termina con otro toque
+  bool _tapMode = false;
+
+  bool get _listening => widget.state == QuestionState.listening;
+
+  @override
+  void didUpdateWidget(covariant _AskButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_listening) _tapMode = false;
+  }
+
+  Future<void> _onPointerDown() async {
+    if (!widget.enabled) return;
+    _pressedAt = DateTime.now();
+    if (_listening) {
+      // Segundo toque en modo toque: se envía al soltar
+      _pressStartedRecording = false;
+      return;
+    }
+    _pressStartedRecording = true;
+    unawaited(HapticFeedback.heavyImpact());
+    await widget.onStart();
+  }
+
+  Future<void> _onPointerUp() async {
+    final pressedAt = _pressedAt;
+    _pressedAt = null;
+    if (pressedAt == null) return;
+
+    final held = DateTime.now().difference(pressedAt) >= _holdThreshold;
+    if (_pressStartedRecording && !held) {
+      // Toque corto para empezar: seguir grabando hasta el siguiente toque
+      _pressStartedRecording = false;
+      if (mounted) setState(() => _tapMode = true);
+      return;
+    }
+    _pressStartedRecording = false;
+    unawaited(HapticFeedback.heavyImpact());
+    await widget.onFinish();
+  }
+
+  /// Doble toque de TalkBack: alterna empezar / enviar
+  Future<void> _onSemanticTap() async {
+    if (!widget.enabled) return;
+    if (_listening) {
+      await widget.onFinish();
+    } else {
+      setState(() => _tapMode = true);
+      await widget.onStart();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (IconData icon, String label, String hint) = switch (widget.state) {
+      QuestionState.listening => (
+          Icons.mic,
+          _tapMode ? 'Toca para preguntar' : 'Suelta para preguntar',
+          'Te estoy escuchando. Toca dos veces cuando termines tu pregunta',
+        ),
+      QuestionState.transcribing || QuestionState.answering => (
+          Icons.hourglass_bottom,
+          'Pensando...',
+          'Espera mientras busco la respuesta',
+        ),
+      QuestionState.idle => (
+          Icons.mic_none,
+          'Preguntar sobre la foto',
+          'Mantén presionado mientras haces tu pregunta, o toca dos veces '
+              'para empezar y otra vez para terminar',
+        ),
+    };
+    final background = _listening
+        ? theme.colorScheme.error
+        : (widget.enabled ? theme.colorScheme.secondary : theme.disabledColor);
+    final foreground =
+        _listening ? theme.colorScheme.onError : theme.colorScheme.onSecondary;
+
+    return Semantics(
+      label: label,
+      hint: hint,
+      button: true,
+      enabled: widget.enabled,
+      liveRegion: true,
+      excludeSemantics: true,
+      onTap: widget.enabled ? _onSemanticTap : null,
+      child: Listener(
+        onPointerDown: (_) => _onPointerDown(),
+        onPointerUp: (_) => _onPointerUp(),
+        child: Container(
+          height: 88,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 40, color: foreground),
+                const SizedBox(width: 12),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
