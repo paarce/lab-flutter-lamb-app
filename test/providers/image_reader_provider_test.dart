@@ -15,12 +15,12 @@ void main() {
   final bytes = Uint8List.fromList([1, 2, 3]);
 
   late FakeGalleryService gallery;
-  late FakeVisionService vision;
+  late FakeImageReaderService reader;
   late FakeTTSService tts;
 
   ImageReaderProvider buildProvider({int pageSize = 50}) => ImageReaderProvider(
         gallery: gallery,
-        vision: vision,
+        reader: reader,
         tts: tts,
         dwellDuration: dwell,
         pageSize: pageSize,
@@ -28,7 +28,7 @@ void main() {
 
   setUp(() {
     gallery = FakeGalleryService(count: 3, bytes: bytes);
-    vision = FakeVisionService();
+    reader = FakeImageReaderService();
     tts = FakeTTSService();
   });
 
@@ -92,7 +92,7 @@ void main() {
         provider.initialize();
         async.elapse(const Duration(milliseconds: 1900));
 
-        expect(vision.calls, 0);
+        expect(reader.calls, 0);
         expect(provider.currentAnalysis.state, AnalysisState.idle);
       });
     });
@@ -103,7 +103,7 @@ void main() {
         provider.initialize();
         async.elapse(dwell + const Duration(milliseconds: 1));
 
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
         expect(provider.currentAnalysis.state, AnalysisState.done);
         expect(provider.currentAnalysis.description!.spokenText, 'Descripción 1');
         expect(tts.spoken, contains('Leyendo la foto, un momento.'));
@@ -121,10 +121,10 @@ void main() {
         async.elapse(const Duration(milliseconds: 1500));
 
         // 2.5 s en total, pero solo 1.5 s en la foto 1
-        expect(vision.calls, 0);
+        expect(reader.calls, 0);
 
         async.elapse(const Duration(milliseconds: 600));
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
         expect(provider.analysisFor(provider.images[0]).state, AnalysisState.idle);
         expect(provider.analysisFor(provider.images[1]).state, AnalysisState.done);
       });
@@ -135,16 +135,16 @@ void main() {
         final provider = buildProvider();
         provider.initialize();
         async.elapse(dwell);
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
 
         provider.onPageChanged(1);
         async.elapse(dwell);
-        expect(vision.calls, 2);
+        expect(reader.calls, 2);
 
         provider.onPageChanged(0);
         async.elapse(dwell);
 
-        expect(vision.calls, 2, reason: 'no new AI call for a cached photo');
+        expect(reader.calls, 2, reason: 'no new AI call for a cached photo');
         expect(tts.spoken.last, 'Descripción 1');
       });
     });
@@ -166,14 +166,14 @@ void main() {
 
     test('a late AI response is cached but not spoken if the user moved on', () {
       fakeAsync((async) {
-        vision = FakeVisionService(manual: true);
+        reader = FakeImageReaderService(manual: true);
         final provider = buildProvider();
         provider.initialize();
         async.elapse(dwell);
         expect(provider.currentAnalysis.state, AnalysisState.analyzing);
 
         provider.onPageChanged(1);
-        vision.pending.first.complete(FakeVisionService.describe(1));
+        reader.pending.first.complete(FakeImageReaderService.describe(1));
         async.flushMicrotasks();
 
         expect(tts.spoken, isNot(contains('Descripción 1')));
@@ -193,9 +193,9 @@ void main() {
         provider.readCurrentNow();
         async.flushMicrotasks();
 
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
         async.elapse(dwell);
-        expect(vision.calls, 1, reason: 'dwell timer was cancelled');
+        expect(reader.calls, 1, reason: 'dwell timer was cancelled');
       });
     });
   });
@@ -203,7 +203,7 @@ void main() {
   group('errors (no automatic retries)', () {
     test('retryable error is published and the photo is not retried alone', () {
       fakeAsync((async) {
-        vision.error = AppError(
+        reader.error = AppError(
           category: ErrorCategory.llm,
           code: ErrorCodes.visionRequestFailed,
           userMessage: '',
@@ -222,13 +222,13 @@ void main() {
         async.elapse(const Duration(milliseconds: 100));
         provider.onPageChanged(0);
         async.elapse(dwell * 2);
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
       });
     });
 
     test('retryCurrent asks the AI again', () {
       fakeAsync((async) {
-        vision.error = AppError(
+        reader.error = AppError(
           category: ErrorCategory.llm,
           code: ErrorCodes.visionRequestFailed,
           userMessage: '',
@@ -237,20 +237,20 @@ void main() {
         final provider = buildProvider();
         provider.initialize();
         async.elapse(dwell);
-        expect(vision.calls, 1);
+        expect(reader.calls, 1);
 
-        vision.error = null;
+        reader.error = null;
         provider.retryCurrent();
         async.flushMicrotasks();
 
-        expect(vision.calls, 2);
+        expect(reader.calls, 2);
         expect(provider.currentAnalysis.state, AnalysisState.done);
       });
     });
 
     test('configuration error pauses auto-reading for the next photos', () {
       fakeAsync((async) {
-        vision.error = AppError(
+        reader.error = AppError(
           category: ErrorCategory.llm,
           code: ErrorCodes.visionApiKeyMissing,
           userMessage: '',
@@ -265,7 +265,7 @@ void main() {
 
         provider.onPageChanged(1);
         async.elapse(dwell * 2);
-        expect(vision.calls, 1, reason: 'no repeated error dialogs per photo');
+        expect(reader.calls, 1, reason: 'no repeated error dialogs per photo');
         expect(provider.takePendingError(), isNull);
       });
     });
@@ -277,7 +277,7 @@ void main() {
         provider.initialize();
         async.elapse(dwell);
 
-        expect(vision.calls, 0);
+        expect(reader.calls, 0);
         expect(provider.currentAnalysis.state, AnalysisState.failed);
         expect(provider.takePendingError()!.code, ErrorCodes.galleryLoadFailed);
       });
@@ -319,7 +319,7 @@ void main() {
     });
   });
 
-  test('dispose releases the vision service and stops speech', () {
+  test('dispose releases the reader service and stops speech', () {
     fakeAsync((async) {
       final provider = buildProvider();
       provider.initialize();
@@ -329,7 +329,7 @@ void main() {
       provider.dispose();
       async.flushMicrotasks();
 
-      expect(vision.disposed, isTrue);
+      expect(reader.disposed, isTrue);
       expect(tts.stops, greaterThan(0));
     });
   });

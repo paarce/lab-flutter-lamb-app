@@ -10,7 +10,7 @@ import '../errors/error_codes.dart';
 import '../models/image_description.dart';
 import '../services/gallery_service.dart';
 import '../services/tts/tts_service.dart';
-import '../services/vision/vision_service.dart';
+import '../services/image_reader_service.dart';
 
 /// Estado general de la pantalla del lector de imágenes
 enum ImageReaderStatus {
@@ -79,22 +79,22 @@ class ImageAnalysis {
 /// [takePendingError] para que la pantalla lo muestre con
 /// `ErrorHandlerService`, y solo se reintenta con [retryCurrent].
 ///
-/// Este provider es dueño de [VisionService] y lo libera en [dispose].
+/// Este provider es dueño de [ImageReaderService] y lo libera en [dispose].
 class ImageReaderProvider extends ChangeNotifier {
   final GalleryService _gallery;
-  final VisionService _vision;
+  final ImageReaderService _reader;
   final TTSService _tts;
   final Duration _dwellDuration;
   final int _pageSize;
 
   ImageReaderProvider({
     required GalleryService gallery,
-    required VisionService vision,
+    required ImageReaderService reader,
     required TTSService tts,
     Duration dwellDuration = ImageReaderConfig.dwellDuration,
     int pageSize = ImageReaderConfig.pageSize,
   })  : _gallery = gallery,
-        _vision = vision,
+        _reader = reader,
         _tts = tts,
         _dwellDuration = dwellDuration,
         _pageSize = pageSize;
@@ -254,7 +254,7 @@ class ImageReaderProvider extends ChangeNotifier {
     _disposed = true;
     _dwellTimer?.cancel();
     if (_isSpeaking) unawaited(_tts.stop());
-    _vision.dispose();
+    _reader.dispose();
     super.dispose();
   }
 
@@ -309,7 +309,7 @@ class ImageReaderProvider extends ChangeNotifier {
         );
       }
 
-      final description = await _vision.describeImage(bytes);
+      final description = await _reader.describeImage(bytes);
       if (_disposed) return;
 
       _analyses[image.id] = ImageAnalysis.done(description);

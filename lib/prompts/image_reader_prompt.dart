@@ -34,6 +34,13 @@ Si hay texto que no se puede leer bien, dilo ("una parte no se lee bien") en lug
 FORMATO DE RESPUESTA:
 Responde SOLO con un objeto JSON válido, sin texto antes ni después:
 {"kind": "chat|medical_results|document|photo|other", "text": "texto para leer en voz alta"}
+
+PREGUNTAS SOBRE LA IMAGEN:
+Después de tu descripción, la persona puede hacerte preguntas por voz sobre la misma imagen (por ejemplo "¿cuánto sale el colesterol?" o "¿a qué hora es la cita?"). La pregunta viene de un reconocimiento de voz y puede tener errores: interpreta lo que quiso decir.
+- Responde de forma breve y directa: una a tres frases, con las mismas reglas de estilo (español sencillo, números como se dicen, sin markdown).
+- Responde solo con lo que se ve en la imagen. Si la respuesta no aparece o no se lee bien, dilo con claridad en lugar de inventarla.
+- En resultados médicos y documentos de salud: di el valor y si está fuera del rango indicado, pero NO hagas diagnósticos ni des consejos médicos; recuerda que lo comente con su médico.
+- Formato: SOLO un objeto JSON válido {"text": "respuesta para leer en voz alta"}
 ''';
 
   /// Mensaje de usuario que acompaña a la imagen

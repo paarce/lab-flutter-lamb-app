@@ -10,8 +10,7 @@ import '../providers/image_reader_provider.dart';
 import '../services/error_handler_service.dart';
 import '../services/gallery_service.dart';
 import '../services/tts/tts_service.dart';
-import '../services/vision/vision_service.dart';
-import '../services/vision/vision_service_factory.dart';
+import '../services/image_reader_service.dart';
 import '../widgets/accessible_button.dart';
 
 /// Lector de Imágenes (Feature 6.4)
@@ -20,16 +19,16 @@ import '../widgets/accessible_button.dart';
 /// foto ~2 segundos, la IA la interpreta y la lee en voz alta (chat, foto,
 /// resultados médicos, documento...).
 ///
-/// [galleryService] y [visionService] son opcionales para inyectar fakes en
+/// [galleryService] y [readerService] son opcionales para inyectar fakes en
 /// tests; por defecto se usan `photo_manager` y el proveedor configurado.
 class ImageReaderScreen extends StatelessWidget {
   final GalleryService? galleryService;
-  final VisionService? visionService;
+  final ImageReaderService? readerService;
 
   const ImageReaderScreen({
     super.key,
     this.galleryService,
-    this.visionService,
+    this.readerService,
   });
 
   @override
@@ -37,7 +36,7 @@ class ImageReaderScreen extends StatelessWidget {
     return ChangeNotifierProvider<ImageReaderProvider>(
       create: (context) => ImageReaderProvider(
         gallery: galleryService ?? PhotoManagerGalleryService(),
-        vision: visionService ?? VisionServiceFactory.create(),
+        reader: readerService ?? ImageReaderService.fromConfig(),
         tts: context.read<TTSService>(),
       )..initialize(),
       child: const _ImageReaderView(),

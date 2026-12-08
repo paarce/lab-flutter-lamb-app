@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:lamb/errors/app_error.dart';
+import 'package:lamb/models/image_chat_turn.dart';
 import 'package:lamb/models/image_description.dart';
 import 'package:lamb/services/gallery_service.dart';
 import 'package:lamb/services/tts/tts_service.dart';
-import 'package:lamb/services/vision/vision_service.dart';
+import 'package:lamb/services/image_reader_service.dart';
 
 /// Galería en memoria con [count] fotos (ids "img-0", "img-1"...)
 class FakeGalleryService implements GalleryService {
@@ -54,13 +55,13 @@ class FakeGalleryService implements GalleryService {
   Future<void> openSettings() async => settingsOpened++;
 }
 
-/// IA de visión controlable desde el test
+/// Lector de fotos (IA) controlable desde el test
 ///
 /// Por defecto responde al instante con una descripción por foto. Con
 /// [manual] = true, cada llamada queda pendiente hasta completar el
-/// [Completer] correspondiente en [pending].
-class FakeVisionService implements VisionService {
-  FakeVisionService({this.manual = false, this.error});
+/// [Completer] correspondiente en [pending] (o [pendingAnswers]).
+class FakeImageReaderService implements ImageReaderService {
+  FakeImageReaderService({this.manual = false, this.error});
 
   final bool manual;
 
@@ -71,12 +72,24 @@ class FakeVisionService implements VisionService {
   bool disposed = false;
   final List<Completer<ImageDescription>> pending = [];
 
+  /// Preguntas recibidas en [askAboutImage]
+  final List<String> questions = [];
+
+  /// Historial recibido en cada pregunta (copia)
+  final List<List<ImageChatTurn>> histories = [];
+
+  /// Bytes recibidos en cada llamada (descripción y preguntas)
+  final List<Uint8List> sentBytes = [];
+
+  final List<Completer<String>> pendingAnswers = [];
+
   @override
   String get providerName => 'fake';
 
   @override
   Future<ImageDescription> describeImage(Uint8List jpegBytes) {
     calls++;
+    sentBytes.add(jpegBytes);
     if (error != null) return Future.error(error!);
     if (manual) {
       final completer = Completer<ImageDescription>();
@@ -86,10 +99,31 @@ class FakeVisionService implements VisionService {
     return Future.value(describe(calls));
   }
 
+  @override
+  Future<String> askAboutImage(
+    Uint8List jpegBytes, {
+    required ImageDescription description,
+    required List<ImageChatTurn> history,
+    required String question,
+  }) {
+    questions.add(question);
+    histories.add(List.of(history));
+    sentBytes.add(jpegBytes);
+    if (error != null) return Future.error(error!);
+    if (manual) {
+      final completer = Completer<String>();
+      pendingAnswers.add(completer);
+      return completer.future;
+    }
+    return Future.value(answer(question));
+  }
+
   static ImageDescription describe(int n) => ImageDescription(
         kind: ImageKind.photo,
         spokenText: 'Descripción $n',
       );
+
+  static String answer(String question) => 'Respuesta a: $question';
 
   @override
   void dispose() => disposed = true;

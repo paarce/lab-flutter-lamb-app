@@ -12,14 +12,14 @@ import '../helpers/image_reader_fakes.dart';
 
 void main() {
   late FakeGalleryService gallery;
-  late FakeVisionService vision;
+  late FakeImageReaderService reader;
   late FakeTTSService tts;
 
   setUp(() {
     // Bytes que no son una imagen real: el visor muestra el icono de foto
     // no disponible, pero la IA (fake) puede "leerlos"
     gallery = FakeGalleryService(count: 3, bytes: Uint8List.fromList([1, 2, 3]));
-    vision = FakeVisionService();
+    reader = FakeImageReaderService();
     tts = FakeTTSService();
   });
 
@@ -30,7 +30,7 @@ void main() {
         child: MaterialApp(
           home: ImageReaderScreen(
             galleryService: gallery,
-            visionService: vision,
+            readerService: reader,
           ),
         ),
       ),
