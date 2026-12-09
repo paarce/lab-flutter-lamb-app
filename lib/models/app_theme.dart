@@ -194,8 +194,8 @@ class AppTheme {
     );
   }
 
-  static CardTheme _buildCardTheme() {
-    return CardTheme(
+  static CardThemeData _buildCardTheme() {
+    return CardThemeData(
       elevation: 4,
       margin: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -292,8 +292,8 @@ class AppTheme {
     );
   }
 
-  static CardTheme _buildHighContrastCardTheme() {
-    return CardTheme(
+  static CardThemeData _buildHighContrastCardTheme() {
+    return CardThemeData(
       elevation: 0, // Sin sombra, usamos bordes
       color: AppColors.highContrastSurface, // Gris muy oscuro
       margin: const EdgeInsets.all(16),

@@ -5,9 +5,11 @@
 *.swp
 .DS_Store
 .atom/
+.build/
 .buildlog/
 .history
 .svn/
+.swiftpm/
 migrate_working_dir/
 
 # IntelliJ related
@@ -164,3 +166,6 @@ $RECYCLE.BIN/
 *.msm
 *.msp
 *.lnk
+
+# Salida de compilación de Gradle 9 (AGP 9 genera android/build)
+android/build/
