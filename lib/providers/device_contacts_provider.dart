@@ -113,6 +113,7 @@ class DeviceContactsProvider extends ChangeNotifier {
   /// Primero los nombres que empiezan por lo escrito.
   List<DeviceContact> search(String query) {
     final tokens = Contact.normalizeString(query)
+        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
         .split(RegExp(r'\s+'))
         .where((t) => t.isNotEmpty)
         .toList();

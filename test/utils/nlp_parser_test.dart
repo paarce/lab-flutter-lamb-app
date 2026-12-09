@@ -168,6 +168,19 @@ void main() {
       }
     });
 
+    test('el STT añade puntuación: no es parte del nombre', () {
+      for (final (phrase, name) in [
+        ('Abre el chat de Ángela Cordero.', 'ángela cordero'),
+        ('Abre el chat de Ángela.', 'ángela'),
+        ('chat de María, por favor.', 'maría'),
+        ('Hablar con "Juan".', 'juan'),
+      ]) {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.openWhatsApp, reason: phrase);
+        expect(command.parameters?['contact'], name, reason: phrase);
+      }
+    });
+
     test('"abrir WhatsApp" has no contact', () {
       final command = NLPParser.parse('abrir WhatsApp');
       expect(command.type, CommandType.openWhatsApp);

@@ -86,6 +86,11 @@ void main() {
   group('search', () {
     setUp(() async => provider.requestAccess());
 
+    test('ignora puntuación de la búsqueda ("maría." encuentra "María")', () {
+      expect(provider.search('maría.'), hasLength(2));
+      expect(provider.search('"María",'), hasLength(2));
+    });
+
     test('ignores case and accents ("maria" finds "María")', () {
       expect(provider.search('maria').map((c) => c.name),
           containsAll(['María López', 'María Pérez']));
