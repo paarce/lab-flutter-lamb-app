@@ -1,0 +1,27 @@
+// MODIFIED by the lamb project (see ../PATCHES.md).
+// Original (mic_stream 0.7.2) used jcenter(), an Android Gradle Plugin 3.5.0
+// classpath and lintOptions: none of them work with Gradle 9 / AGP 9.
+group 'com.code.aaron.micstream'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.code.aaron.micstream'
+
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        disable 'InvalidPackage'
+    }
+}

@@ -191,7 +191,7 @@ class WebClientApp extends StatelessWidget {
       ),
 
       // Card con espaciado generoso
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 4,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(
