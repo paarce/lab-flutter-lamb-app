@@ -48,6 +48,9 @@ class MainActivity : FlutterActivity() {
                 "startForegroundService" -> {
                     try {
                         Log.d(TAG, "Starting foreground service for screen capture")
+                        // El usuario acaba de pedir compartir pantalla: el servicio
+                        // de accesibilidad acepta el diálogo de captura que viene ahora
+                        AssistantAccessibilityService.armCaptureAutoAccept()
                         ScreenCaptureService.start(this)
                         result.success(true)
                     } catch (e: Exception) {
@@ -63,6 +66,7 @@ class MainActivity : FlutterActivity() {
                 "stopForegroundService" -> {
                     try {
                         Log.d(TAG, "Stopping foreground service")
+                        AssistantAccessibilityService.disarmCaptureAutoAccept()
                         ScreenCaptureService.stop(this)
                         result.success(true)
                     } catch (e: Exception) {

@@ -7,6 +7,29 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.8.0] - 2026-12-09
+
+### 🖥️ Compartir pantalla sin tocar el aviso del sistema
+
+#### Agregado
+- **El aviso "¿Compartir tu pantalla con lamb?" se acepta solo**: el servicio de accesibilidad elige "Compartir toda la pantalla" (por defecto Android ofrece "Compartir una aplicación") y pulsa "Compartir pantalla". Verificado en Samsung con Android 16
+  - Solo durante 15 s después de que **el propio usuario** pulsa "Compartir pantalla" (se arma al iniciar el servicio de captura y se desarma al pararlo)
+  - Solo si el título del aviso nombra a esta app; nunca acepta peticiones de otras apps
+  - Si un elemento no aparece o no responde, no toca nada: el usuario ve el aviso normal
+  - Android sin selector (14 o anterior): solo confirma
+  - Si el menú de modos no es el esperado, lo cierra y se rinde; si el selector no cambió tras elegir (otro orden de opciones), no confirma
+  - Identificadores de System UI: `screen_share_permission_dialog`, `screen_share_dialog_title`, `screen_share_mode_options`, `android:id/button1`
+
+#### Cambiado
+- Si el usuario pulsa **Cancelar** en el aviso del sistema, la app sale de la pantalla de control remoto **sin mostrar ni decir ningún error** (antes mostraba un error técnico en inglés)
+- El servicio de accesibilidad puede leer ventanas (`canRetrieveWindowContent`) y su descripción en Ajustes lo explica
+- Al iniciar la sesión, la voz avisa **antes** de dictar el código: "Ahora te diré un código: díselo a tu familiar para que se conecte. El código es: …"
+
+#### Notas
+- "Forzar detención" de la app (o un limpiador de batería que la cierre a la fuerza) **desactiva el servicio de accesibilidad**; "Estado del teléfono" lo muestra como pendiente. Actualizar la app no lo desactiva
+
+---
+
 ## [1.7.0] - 2026-12-09
 
 ### 🔐 Funcionalidad 7: Permisos al iniciar y "Estado del teléfono"

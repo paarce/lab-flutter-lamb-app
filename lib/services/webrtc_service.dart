@@ -209,6 +209,10 @@ class WebRTCService {
         _peerConnection!.addTrack(track, _localStream!);
       });
     } catch (e) {
+      if (ScreenCaptureDeclinedException.matches(e)) {
+        developer.log('User declined screen capture', name: 'WebRTCService');
+        throw const ScreenCaptureDeclinedException();
+      }
       developer.log(
         'Failed to create screen track',
         name: 'WebRTCService',
@@ -638,4 +642,20 @@ class WebRTCService {
       );
     }
   }
+}
+
+/// El usuario pulsó "Cancelar" en el diálogo del sistema "¿Compartir tu
+/// pantalla?". No es un error: no se muestra ni se dice nada.
+class ScreenCaptureDeclinedException implements Exception {
+  const ScreenCaptureDeclinedException();
+
+  /// flutter_webrtc (Android) lo indica solo con el texto del error
+  static bool matches(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains("didn't give permission") ||
+        text.contains('permission to capture the screen');
+  }
+
+  @override
+  String toString() => 'ScreenCaptureDeclinedException';
 }

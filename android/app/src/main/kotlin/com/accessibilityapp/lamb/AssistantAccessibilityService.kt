@@ -4,7 +4,11 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Accessibility Service for simulating touch gestures
@@ -13,9 +17,14 @@ import android.view.accessibility.AccessibilityEvent
  * enabling remote control functionality for family members to help
  * elderly users with low vision.
  *
+ * It also accepts the system "share your screen" dialog for this app, so a
+ * person with low vision does not have to operate it (see armCaptureAutoAccept).
+ *
  * Security & Privacy:
- * - Only used for tap simulation during active remote sessions
- * - Does NOT read or collect any data from other apps
+ * - Taps only during active remote sessions, sent by the helper
+ * - Reads other windows ONLY for ~15 s after the user asks to share the
+ *   screen, and only System UI's capture dialog whose title names this app.
+ *   Nothing is stored or sent
  * - User must explicitly enable in Settings > Accessibility
  *
  * Google Play Policy Compliance:
@@ -44,7 +53,74 @@ class AssistantAccessibilityService : AccessibilityService() {
          * @return true if service is running, false otherwise
          */
         fun isServiceEnabled(): Boolean = instance != null
+
+        // ---- Aceptar el diálogo de captura de pantalla ----
+
+        private const val AUTO_TAG = "CaptureAutoAccept"
+        private const val SYSTEM_UI = "com.android.systemui"
+        private const val DIALOG_ID = "$SYSTEM_UI:id/screen_share_permission_dialog"
+        private const val TITLE_ID = "$SYSTEM_UI:id/screen_share_dialog_title"
+        private const val MODE_ID = "$SYSTEM_UI:id/screen_share_mode_options"
+        private const val CONFIRM_ID = "android:id/button1"
+
+        /** Hasta cuándo se puede aceptar el diálogo (ms de uptime); 0 = nunca */
+        @Volatile
+        private var autoAcceptUntil = 0L
+
+        /**
+         * Se llama justo antes de pedir la captura, cuando **el propio usuario**
+         * ha pulsado "Compartir pantalla". Solo durante [windowMs] el servicio
+         * mira las ventanas del sistema y acepta el diálogo de captura de esta
+         * app; el resto del tiempo no lee nada de otras apps.
+         */
+        fun armCaptureAutoAccept(windowMs: Long = 15_000) {
+            autoAcceptUntil = SystemClock.uptimeMillis() + windowMs
+            instance?.resetAutoAccept()
+            Log.d(AUTO_TAG, "Armed for ${windowMs}ms (service connected: ${instance != null})")
+        }
+
+        fun disarmCaptureAutoAccept() {
+            autoAcceptUntil = 0L
+        }
     }
+
+    /** Pasos del diálogo: elegir "toda la pantalla" y confirmar */
+    private enum class Step { OPEN_MODE_MENU, PICK_ENTIRE_SCREEN, CONFIRM, DONE }
+
+    private var step = Step.OPEN_MODE_MENU
+    private var lastActionAt = 0L
+
+    /** Texto del selector antes de cambiarlo, para comprobar que cambió */
+    private var modeTextBefore: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    /**
+     * Tras cada acción el diálogo se redibuja; no siempre llega un evento
+     * después, así que se vuelve a mirar solo un poco más tarde.
+     */
+    private val recheck = Runnable { onAutoAcceptTick() }
+
+    private fun scheduleRecheck() {
+        handler.removeCallbacks(recheck)
+        if (SystemClock.uptimeMillis() < autoAcceptUntil) handler.postDelayed(recheck, 500)
+    }
+
+    private fun onAutoAcceptTick() {
+        if (SystemClock.uptimeMillis() > autoAcceptUntil) return
+        try {
+            advanceAutoAccept()
+        } catch (e: Exception) {
+            Log.w(AUTO_TAG, "Auto-accept failed, leaving the dialog to the user", e)
+            autoAcceptUntil = 0L
+        }
+    }
+
+    private fun resetAutoAccept() {
+        step = Step.OPEN_MODE_MENU
+        lastActionAt = 0L
+        modeTextBefore = null
+    }
+
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -53,8 +129,135 @@ class AssistantAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // We don't need to process accessibility events
-        // This service is only used for dispatching gestures
+        if (event == null || SystemClock.uptimeMillis() > autoAcceptUntil) return
+        if (event.packageName?.toString() != SYSTEM_UI) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) return
+        // Ante cualquier sorpresa no se toca nada: el usuario ve el diálogo normal
+        onAutoAcceptTick()
+    }
+
+    /**
+     * Un paso cada vez (el diálogo cambia entre pasos y llegan eventos nuevos):
+     * 1. Si hay selector de modo, abrirlo.
+     * 2. En el menú, elegir la 2.ª opción ("Compartir toda la pantalla").
+     * 3. Pulsar el botón de confirmar ("Compartir pantalla" / "Iniciar ahora").
+     *
+     * Solo actúa si el diálogo es el de captura **y su título nombra a esta app**.
+     */
+    private fun advanceAutoAccept() {
+        if (step == Step.DONE) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastActionAt < 400) {  // dejar que el diálogo se redibuje
+            scheduleRecheck()
+            return
+        }
+
+        val roots = windows.mapNotNull { it.root }.filter {
+            it.packageName?.toString() == SYSTEM_UI
+        }
+        val dialog = roots.firstNotNullOfOrNull { findById(it, DIALOG_ID) }
+
+        // Paso 2: el menú del selector es otra ventana (lista con 2 opciones)
+        if (step == Step.PICK_ENTIRE_SCREEN) {
+            val options = roots.firstNotNullOfOrNull { menuOptions(it) }
+            if (options != null) {
+                if (options.size != 2) return giveUpClosingMenu("unexpected menu with ${options.size} options")
+                Log.d(AUTO_TAG, "Picking entire screen")
+                if (!options[1].performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return giveUpClosingMenu("could not pick entire screen")
+                }
+                step = Step.CONFIRM
+                lastActionAt = now
+                scheduleRecheck()
+            } else {
+                scheduleRecheck()
+            }
+            return
+        }
+
+        if (dialog == null) return scheduleRecheck()
+        val title = findById(dialog, TITLE_ID)?.text?.toString().orEmpty()
+        val appName = applicationInfo.loadLabel(packageManager).toString()
+        if (!title.contains(appName, ignoreCase = true)) {
+            return giveUp("dialog is not for this app")
+        }
+
+        if (step == Step.OPEN_MODE_MENU) {
+            val mode = findById(dialog, MODE_ID)
+            if (mode == null) {
+                // Android sin selector (14 o anterior): solo hay que confirmar
+                step = Step.CONFIRM
+            } else {
+                modeTextBefore = modeText(mode)
+                Log.d(AUTO_TAG, "Opening share mode menu")
+                if (!mode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return giveUp("could not open share mode menu")
+                }
+                step = Step.PICK_ENTIRE_SCREEN
+                lastActionAt = now
+                scheduleRecheck()
+                return
+            }
+        }
+
+        if (step == Step.CONFIRM) {
+            // Si se eligió una opción, el selector debe mostrar otra cosa;
+            // si no cambió (otro orden de opciones), mejor no confirmar
+            val before = modeTextBefore
+            if (before != null) {
+                val now = findById(dialog, MODE_ID)?.let { modeText(it) }
+                if (now == null) return scheduleRecheck()
+                if (now == before) return giveUp("share mode did not change")
+            }
+            val confirm = findById(dialog, CONFIRM_ID) ?: return scheduleRecheck()
+            Log.d(AUTO_TAG, "Confirming")
+            if (!confirm.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return giveUp("could not confirm")
+            }
+            step = Step.DONE
+            autoAcceptUntil = 0L
+            Log.d(AUTO_TAG, "Screen capture accepted automatically")
+        }
+    }
+
+    private fun giveUp(reason: String) {
+        Log.w(AUTO_TAG, "Not accepting automatically: $reason")
+        autoAcceptUntil = 0L
+    }
+
+    /** Se rinde dejando el aviso como estaba: cierra el menú desplegable */
+    private fun giveUpClosingMenu(reason: String) {
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        giveUp(reason)
+    }
+
+    /** Texto que muestra el selector (está en su primer hijo de texto) */
+    private fun modeText(mode: AccessibilityNodeInfo): String? {
+        mode.text?.toString()?.let { return it }
+        for (i in 0 until mode.childCount) {
+            mode.getChild(i)?.text?.toString()?.let { return it }
+        }
+        return null
+    }
+
+    private fun findById(root: AccessibilityNodeInfo, id: String): AccessibilityNodeInfo? =
+        root.findAccessibilityNodeInfosByViewId(id).firstOrNull()
+
+    /** Opciones pulsables del menú desplegable del selector (ListView) */
+    private fun menuOptions(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo>? {
+        val list = findByClass(root, "android.widget.ListView") ?: return null
+        return (0 until list.childCount).mapNotNull { list.getChild(it) }.filter { it.isClickable }
+    }
+
+    private fun findByClass(node: AccessibilityNodeInfo, className: String): AccessibilityNodeInfo? {
+        if (node.className?.toString() == className) return node
+        for (i in 0 until node.childCount) {
+            val found = node.getChild(i)?.let { findByClass(it, className) }
+            if (found != null) return found
+        }
+        return null
     }
 
     override fun onInterrupt() {
