@@ -151,6 +151,38 @@ Para poder ver su pantalla y ayudarle a resolver problemas sin estar físicament
 
 ---
 
+### FUNCIONALIDAD 2.3: Compartir pantalla desde iOS (anfitrión) 🔮
+
+**Estatus:** Pendiente (anotado el 9 dic 2026). Hoy solo el anfitrión Android funciona.
+
+**Situación actual en iOS**
+- Firebase no está configurado para iOS (`DefaultFirebaseOptions have not been configured for iOS`).
+  La app arranca, pero al abrir el control remoto falla con `[core/no-app]` al crear
+  `FirebaseSignalingService` (Firestore).
+- No hay captura de pantalla: en iOS no existe MediaProjection.
+
+**Qué hace falta (las dos partes; la 1 sola no basta)**
+1. **Firebase en iOS (~15 min):** registrar la app iOS en la consola de Firebase con el bundle id,
+   descargar `GoogleService-Info.plist`, añadirlo a `ios/Runner` en Xcode y completar la
+   entrada `ios` de `lib/firebase_options.dart`.
+2. **Captura de pantalla con ReplayKit (trabajo grande):**
+   - Broadcast Upload Extension: target nuevo en Xcode con código Swift propio, App Group
+     y firma propia.
+   - La extensión tiene un límite de memoria de ~50 MB; el vídeo debe pasar de ahí a WebRTC
+     (`flutter_webrtc` lo soporta con configuración específica).
+   - El usuario inicia la emisión desde el selector del sistema (la app no puede hacerlo
+     sola): hay que diseñar ese flujo para personas mayores y probarlo con VoiceOver.
+   - Solo lectura: iOS no permite control remoto con toques desde el visor.
+   - Probar en dispositivo real (el simulador no emite).
+
+**Mientras tanto (pendiente de decidir)**
+- En iOS, mostrar "Esta función aún no está disponible en iPhone" en lugar de la pantalla
+  de error de Firebase.
+
+**Referencias:** `CLAUDE.md` § Limitaciones de Plataforma (iOS: screen sharing solo lectura).
+
+---
+
 ### FUNCIONALIDAD 3: Interfaz Accesible Básica
 
 #### Historia de Usuario
@@ -1031,6 +1063,12 @@ Para no tener que hacer una captura, abrir la galería y buscarla
 
 ### FUNCIONALIDAD 7: Gestión de Permisos
 
+> **Estado (9 dic 2026):** implementado en parte, con otro enfoque (ver `CHANGELOG.md` 1.7.0).
+> En lugar de un tutorial con capturas, la app **pide todos los permisos al arrancar la primera vez** y
+> ofrece la pantalla **Estado del teléfono** (botón de información en la cabecera) como checklist
+> para quien ayuda. Pendiente: **auto-aceptar el diálogo de captura de pantalla** con el servicio de
+> accesibilidad (rama aparte, empezando por un experimento en Android 16).
+
 #### Historia de Usuario
 ```
 Como adulto mayor con poca experiencia técnica
@@ -1397,6 +1435,35 @@ Estas funcionalidades están fuera del MVP pero documentadas para v1.0 (Semanas 
 - Modo ultra alto contraste
 - Tamaño de botones ajustable (80-120dp)
 - Temas de color predefinidos
+
+---
+
+### FUNCIONALIDAD 12: Distribución y actualizaciones de la app 🔍
+
+**Estatus:** Por investigar (anotado el 9 dic 2026).
+
+**Problema:** definir cómo se entrega la app a los usuarios (adultos mayores con poca
+experiencia técnica) y, sobre todo, cómo sacar una actualización con el menor esfuerzo
+posible para ellos. No hay decisión tomada.
+
+**Contexto:** por ahora no se prevé publicar en las tiendas (ver decisión sobre
+`mic_stream` GPL). Hay usuarios en Android (prioridad) y también iPhone.
+
+**Opciones a investigar** (ninguna evaluada todavía)
+- Enviar el APK por correo o WhatsApp.
+- Descargarlo desde Drive o un enlace propio.
+- Una herramienta de distribución con actualizaciones, por ejemplo Firebase App Distribution
+  (el proyecto ya usa Firebase).
+- Google Play: pruebas internas o cerradas, sin publicar abiertamente.
+- iOS: TestFlight o instalación firmada (límites de caducidad y número de dispositivos).
+- Aviso de actualización dentro de la propia app.
+
+**Preguntas a resolver**
+- ¿Cómo instala el usuario una actualización sin ayuda (o con ayuda mínima de un familiar)?
+- ¿Se puede actualizar sin que tenga que activar "instalar apps de orígenes desconocidos"?
+- ¿Cómo se firman y versionan los builds para que una actualización reemplace a la anterior
+  sin perder datos (contactos recientes, ajustes)?
+- ¿Coste y límites de cada opción, y qué implica para la política de privacidad?
 
 ---
 

@@ -196,6 +196,12 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
                 ),
               ),
 
+              const SizedBox(height: 16),
+
+              // Aviso para quien ayuda (el familiar): no es para el usuario, por
+              // eso se excluye de la lectura de TalkBack y no se dice en voz alta.
+              const ExcludeSemantics(child: _ControlAccessNotice()),
+
               const SizedBox(height: 32),
             ],
 
@@ -414,5 +420,58 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
         });
       }
     }
+  }
+}
+
+/// Aviso visual para la persona que ayuda: para poder tocar la pantalla desde
+/// el otro dispositivo hay que activar la opción de accesibilidad en el teléfono.
+/// Sin ella solo se puede ver la pantalla.
+class _ControlAccessNotice extends StatelessWidget {
+  const _ControlAccessNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      color: scheme.surface,
+      // Borde en vez de color de fondo: contraste alto en cualquier tema
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.onSurface, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.touch_app, size: 28, color: scheme.onSurface),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Para quien ayuda',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Para poder tocar la pantalla desde el otro dispositivo, hay que '
+              'activar la opción de accesibilidad en este teléfono:\n'
+              'Ajustes → Accesibilidad → Aplicaciones instaladas → lamb → Activar.\n'
+              'Sin ella solo se puede ver la pantalla.',
+              style: TextStyle(fontSize: 18, color: scheme.onSurface),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -1,7 +1,11 @@
 package com.accessibilityapp.lamb
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.os.BatteryManager
 import android.provider.Settings
 import android.util.DisplayMetrics
@@ -28,6 +32,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "com.accessibilityapp/foreground_service"
         private const val WHATSAPP_CHANNEL = "com.accessibilityapp/whatsapp"
         private const val SYSTEM_INFO_CHANNEL = "com.accessibilityapp/system_info"
+        private const val PHONE_STATUS_CHANNEL = "com.accessibilityapp/phone_status"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
     }
 
@@ -162,6 +167,27 @@ class MainActivity : FlutterActivity() {
                 else -> {
                     result.notImplemented()
                 }
+            }
+        }
+
+        // MethodChannel para "Estado del teléfono": ajustes que no gestiona
+        // permission_handler (servicio de accesibilidad y batería)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            PHONE_STATUS_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isAccessibilityServiceEnabled" -> result.success(isAccessibilityServiceEnabled())
+                "openAccessibilityServiceSettings" -> result.success(openAccessibilityServiceSettings())
+                "isIgnoringBatteryOptimizations" -> {
+                    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    result.success(power.isIgnoringBatteryOptimizations(packageName))
+                }
+                "requestIgnoreBatteryOptimizations" -> result.success(requestIgnoreBatteryOptimizations())
+                "openBatterySettings" -> result.success(
+                    startSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                )
+                else -> result.notImplemented()
             }
         }
 
@@ -383,5 +409,65 @@ class MainActivity : FlutterActivity() {
     private fun getBatteryLevelInternal(): Int {
         val batteryManager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }
+
+    // ---- Estado del teléfono ----
+
+    private fun accessibilityComponent() =
+        ComponentName(this, AssistantAccessibilityService::class.java)
+
+    /**
+     * El servicio está activado en Ajustes. Se lee la lista del sistema (no la
+     * instancia del servicio) porque la instancia es null hasta que se conecta.
+     */
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
+        val component = accessibilityComponent()
+        return enabled.split(':').any {
+            ComponentName.unflattenFromString(it) == component
+        }
+    }
+
+    private fun startSettings(intent: Intent): Boolean {
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open settings ${intent.action}", e)
+            false
+        }
+    }
+
+    /**
+     * Abre la pantalla de este servicio dentro de Accesibilidad (Android 14+).
+     * Si el sistema o el fabricante no la tiene, abre la lista de Accesibilidad.
+     */
+    private fun openAccessibilityServiceSettings(): Boolean {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").apply {
+                putExtra(
+                    "android.provider.extra.ACCESSIBILITY_SERVICE_COMPONENT_NAME",
+                    accessibilityComponent().flattenToString()
+                )
+            }
+            if (startSettings(details)) {
+                Log.d(TAG, "Opened accessibility service details")
+                return true
+            }
+        }
+        Log.d(TAG, "Opening accessibility settings list")
+        return startSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun requestIgnoreBatteryOptimizations(): Boolean {
+        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        if (startSettings(request)) return true
+        return startSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 }

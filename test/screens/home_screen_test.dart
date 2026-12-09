@@ -9,7 +9,10 @@ import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/models/command.dart';
 import 'package:lamb/models/contact.dart';
 import 'package:lamb/providers/contacts_provider.dart';
+import 'package:lamb/models/phone_check.dart';
 import 'package:lamb/providers/device_contacts_provider.dart';
+import 'package:lamb/providers/phone_status_provider.dart';
+import 'package:lamb/screens/phone_status_screen.dart';
 import 'package:lamb/screens/contact_search_screen.dart';
 import 'package:lamb/services/device_contacts_service.dart';
 import 'package:lamb/providers/theme_provider.dart';
@@ -23,6 +26,7 @@ import 'package:lamb/services/whatsapp_service.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/image_reader_fakes.dart';
+import '../helpers/phone_status_fakes.dart';
 import '../helpers/whatsapp_fakes.dart';
 
 void main() {
@@ -38,6 +42,9 @@ void main() {
   late FakeDeviceContactsService deviceService;
   late DeviceContactsProvider deviceContacts;
   late List<Widget> navigated;
+  late FakePhoneStatusService phoneService;
+  late MemoryPhoneStatusStorage phoneStorage;
+  late PhoneStatusProvider phoneStatus;
 
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -65,6 +72,10 @@ void main() {
       deviceContactsProvider: deviceContacts,
     );
     navigated = [];
+    // Por defecto: todo concedido y los permisos ya pedidos (otra vez que se abre la app)
+    phoneService = FakePhoneStatusService();
+    phoneStorage = MemoryPhoneStatusStorage(done: true);
+    phoneStatus = PhoneStatusProvider(service: phoneService, storage: phoneStorage);
     provider.setNavigationCallback(navigated.add);
     // La app lo hace al arrancar (main.dart)
     await contacts.init();
@@ -103,6 +114,7 @@ void main() {
           ChangeNotifierProvider<ContactsProvider>.value(value: contacts),
           ChangeNotifierProvider<DeviceContactsProvider>.value(value: deviceContacts),
           Provider<WhatsAppService>.value(value: whatsapp),
+          ChangeNotifierProvider<PhoneStatusProvider>.value(value: phoneStatus),
         ],
         child: Consumer<ThemeProvider>(
           builder: (_, themeProvider, __) => MaterialApp(
@@ -652,5 +664,112 @@ void main() {
     final tutorial = tts.spoken.last;
     expect(tutorial, contains('Opción 1, Asistencia. Opción 2, Información.'));
     expect(tutorial, contains('para leer tus fotos, toca 1 y luego 3'));
+  });
+
+  group('Estado del teléfono (botón de la cabecera)', () {
+    testWidgets('hay un botón de información arriba a la derecha', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester);
+      await tester.pump();
+
+      // El botón y el título son nodos distintos para TalkBack
+      expect(
+        find.bySemanticsLabel('Estado del teléfono, para quien ayuda'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('¿Qué necesitas?'), findsOneWidget);
+
+      final title = tester.getTopLeft(find.text('¿Qué necesitas?'));
+      final buttonBox = tester.getRect(find.byKey(const ValueKey('phone-status-button')));
+      expect(buttonBox.center.dx, greaterThan(tester.view.physicalSize.width / 2 / tester.view.devicePixelRatio));
+      expect((buttonBox.center.dy - title.dy).abs(), lessThan(60));
+      // Área táctil cómoda
+      final size = tester.getSize(find.byKey(const ValueKey('phone-status-button')));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      handle.dispose();
+    });
+
+    testWidgets('sin nada pendiente no hay punto de aviso', (tester) async {
+      await pumpHome(tester);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('phone-status-missing-dot')), findsNothing);
+    });
+
+    testWidgets('si falta algo, aparece un punto de aviso', (tester) async {
+      phoneService.states[PhoneCheckId.accessibility] = PhoneCheckState.denied;
+      await pumpHome(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('phone-status-missing-dot')), findsOneWidget);
+    });
+
+    testWidgets('al tocarlo abre la pantalla Estado del teléfono', (tester) async {
+      await pumpHome(tester);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('phone-status-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PhoneStatusScreen), findsOneWidget);
+      expect(find.text('Estado del teléfono'), findsWidgets);
+    });
+  });
+
+  group('permisos al abrir la app por primera vez', () {
+    testWidgets('los pide todos, avisando antes por voz', (tester) async {
+      phoneStorage.done = false;
+      for (final id in PhoneCheckId.values) {
+        phoneService.states[id] = PhoneCheckState.denied;
+      }
+      await pumpHome(tester);
+      await tester.pumpAndSettle();
+
+      expect(tts.spoken.first, contains('permisos'));
+      expect(phoneService.requested, [
+        PhoneCheckId.microphone,
+        PhoneCheckId.contacts,
+        PhoneCheckId.photos,
+        PhoneCheckId.notifications,
+      ]);
+    });
+
+    testWidgets('si falta la accesibilidad lo explica y ofrece ir a Ajustes',
+        (tester) async {
+      phoneStorage.done = false;
+      phoneService.states[PhoneCheckId.accessibility] = PhoneCheckState.denied;
+      await pumpHome(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Un último paso'), findsOneWidget);
+      await tester.tap(find.text('Activar ahora'));
+      await tester.pumpAndSettle();
+
+      expect(phoneService.settingsOpened, [PhoneCheckId.accessibility]);
+      expect(find.text('Un último paso'), findsNothing);
+    });
+
+    testWidgets('"Más tarde" cierra el aviso sin abrir Ajustes', (tester) async {
+      phoneStorage.done = false;
+      phoneService.states[PhoneCheckId.accessibility] = PhoneCheckState.denied;
+      await pumpHome(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Más tarde'));
+      await tester.pumpAndSettle();
+
+      expect(phoneService.settingsOpened, isEmpty);
+      expect(find.text('Un último paso'), findsNothing);
+    });
+
+    testWidgets('las veces siguientes no vuelve a pedir nada', (tester) async {
+      phoneService.states[PhoneCheckId.microphone] = PhoneCheckState.denied;
+      await pumpHome(tester);
+      await tester.pumpAndSettle();
+
+      expect(phoneService.requested, isEmpty);
+      expect(tts.spoken, isEmpty);
+      expect(find.text('Un último paso'), findsNothing);
+    });
   });
 }

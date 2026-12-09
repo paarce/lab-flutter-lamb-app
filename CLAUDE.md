@@ -95,6 +95,7 @@ lib/
 │   ├── image_reader_screen.dart          ✅ Lector de fotos (Feature 6.4)
 │   ├── whatsapp_screen.dart              ✅ Mis contactos: recientes de WhatsApp (Feature 5)
 │   ├── contact_search_screen.dart        ✅ Buscar en la agenda del teléfono (Feature 5)
+│   ├── phone_status_screen.dart          ✅ Estado del teléfono: permisos para quien ayuda (Feature 7)
 │   └── remote_control_screen.dart        🔜 Próxima funcionalidad
 ├── services/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
@@ -124,6 +125,7 @@ lib/
 │   ├── whatsapp_service.dart             🔜 Platform Channel → Kotlin
 │   └── preferences_service.dart          🔜 Preferencias
 ├── providers/
+│   ├── phone_status_provider.dart        ✅ Permisos al arrancar + estado del teléfono (Feature 7)
 │   ├── remote_control_provider.dart      ✅ State management control remoto
 │   ├── remote_viewer_provider.dart       ✅ State management viewer
 │   ├── image_reader_provider.dart        ✅ Lector de fotos (dwell + caché + preguntas)

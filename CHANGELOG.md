@@ -7,6 +7,29 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.7.0] - 2026-12-09
+
+### 🔐 Funcionalidad 7: Permisos al iniciar y "Estado del teléfono"
+
+#### Agregado
+- **Permisos al abrir la app por primera vez**: micrófono, contactos, fotos y avisos, uno tras otro, con un aviso por voz antes ("En cada aviso, toca Permitir"). Se hace una sola vez; si una actualización añade permisos se vuelve a pedir (clave `permissions_startup_v1`)
+- Si falta el servicio de accesibilidad, un diálogo ("Un último paso") ofrece abrir Ajustes en su pantalla (Android 14+) o, si no existe, en la lista de Accesibilidad
+- **Botón de información en la cabecera** de la home (arriba a la derecha) que abre **Estado del teléfono**, con un punto rojo si falta algo
+- **Pantalla Estado del teléfono** para quien ayuda: por cada permiso/ajuste, concedido / en parte / falta (icono + texto, no solo color), si es necesario o recomendado, para qué sirve y un botón para arreglarlo. Se actualiza sola al volver de Ajustes
+  - Ayuda para "Ajuste restringido": las apps instaladas desde un archivo (no desde `flutter run`) tienen bloqueado el servicio de accesibilidad hasta que se permiten los "ajustes restringidos" en la información de la app
+- Canal nativo `com.accessibilityapp/phone_status` (servicio de accesibilidad activo, batería sin restricciones)
+- Aviso visual "Para quien ayuda" en la pantalla del código del control remoto (no se lee en voz alta)
+- Permisos Android `POST_NOTIFICATIONS` (sin él no se ve el aviso del servicio de captura en Android 13+) y `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+- Colores de estado en `AppColors` (`statusOk`, `statusMissing`, `statusPartial`) y sus pares de contraste
+
+#### Cambiado
+- La home ya no muestra el diálogo de error al denegar el micrófono: el estado se ve en "Estado del teléfono"
+
+#### Corregido
+- `test/widgets/phone_choice_sheet_test.dart` no compilaba (`spokenNumber` estaba en la clase privada); ahora es `PhoneChoiceSheet.spokenNumber`
+
+---
+
 ## [1.6.0] - 2026-12-09
 
 ### 💬 Funcionalidad 5: Integración de WhatsApp (contactos del dispositivo y recientes)

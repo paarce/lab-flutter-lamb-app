@@ -1,15 +1,19 @@
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_colors.dart';
 import '../models/home_menu.dart';
+import '../models/phone_check.dart';
+import '../providers/phone_status_provider.dart';
 import '../providers/voice_command_provider.dart';
-import '../services/error_handler_service.dart';
+import '../services/tts/tts_service.dart';
+import '../widgets/accessible_button.dart';
 import '../widgets/menu_scaffold.dart';
 import '../widgets/numbered_menu_button.dart';
 import 'menu_category_screen.dart';
+import 'phone_status_screen.dart';
 
 /// Pantalla principal (Funcionalidad 3.1): menú numerado + botón de voz
 ///
@@ -44,34 +48,76 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<VoiceCommandProvider>().setNavigationCallback((screen) {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
       });
-      _checkMicrophonePermission();
+      _requestPermissionsAtStartup();
     });
   }
 
-  /// Pide el permiso de micrófono al abrir la app (para el botón de voz)
-  Future<void> _checkMicrophonePermission() async {
+  /// Primera vez que se abre la app: pide los permisos del sistema, uno tras
+  /// otro (micrófono, contactos, fotos, avisos). Si falta la accesibilidad,
+  /// lo explica al final. Las veces siguientes solo actualiza el estado.
+  Future<void> _requestPermissionsAtStartup() async {
     try {
-      final status = await Permission.microphone.status;
-      if (status.isGranted) return;
+      final status = context.read<PhoneStatusProvider>();
+      final tts = context.read<TTSService>();
 
-      final result = await Permission.microphone.request();
-      if (!result.isGranted && mounted) {
-        await ErrorHandlerService.handleError(
-          context: context,
-          error: Exception('Permiso de micrófono denegado'),
-          service: 'HomeScreen',
-          canRetry: false,
-        );
+      if (!await status.willRequestAtStartup()) {
+        await status.refresh();
+        return;
       }
-    } catch (e) {
-      // Sin plugin de permisos (tests) o error de plataforma: el botón de voz
-      // volverá a pedirlo al usarse
-      developer.log(
-        'Microphone permission check failed',
-        name: 'HomeScreen',
-        error: e,
+
+      await tts.speak(
+        'Voy a pedirte unos permisos para que la aplicación funcione. '
+        'En cada aviso, toca Permitir.',
       );
+      final needsAccessibility = await status.requestAtStartup();
+      if (needsAccessibility && mounted) await _explainAccessibility();
+    } catch (e) {
+      // Sin plugins (tests) o error de plataforma: "Estado del teléfono"
+      // permite pedirlos después, uno a uno
+      developer.log('Startup permissions failed', name: 'HomeScreen', error: e);
     }
+  }
+
+  Future<void> _explainAccessibility() async {
+    final status = context.read<PhoneStatusProvider>();
+    final activate = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Semantics(
+          header: true,
+          child: const Text('Un último paso', style: TextStyle(fontSize: 28)),
+        ),
+        content: const Text(
+          'Para que tu familiar pueda tocar la pantalla a distancia, hay que '
+          'activar una opción en Ajustes. Quien te ayude puede hacerlo ahora.',
+          style: TextStyle(fontSize: 24),
+        ),
+        actionsOverflowDirection: VerticalDirection.down,
+        actions: [
+          AccessibleButton(
+            label: 'Activar ahora',
+            icon: Icons.settings_accessibility,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+          const SizedBox(height: 8),
+          AccessibleButton(
+            label: 'Más tarde',
+            backgroundColor: AppColors.menuBack,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+        ],
+      ),
+    );
+    if (activate == true) {
+      await status.openSettings(PhoneCheckId.accessibility);
+    }
+  }
+
+  void _openPhoneStatus() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const PhoneStatusScreen()),
+    );
   }
 
   void _openCategory(int number, MenuCategory category) {
@@ -91,17 +137,27 @@ class _HomeScreenState extends State<HomeScreen> {
     return MenuScaffold(
       // Solo el título: así las 4 opciones caben sin desplazarse. La
       // instrucción ya está en el botón de voz; TalkBack la lee como pista.
-      header: Semantics(
-        header: true,
-        hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
-        child: Text(
-          '¿Qué necesitas?',
-          style: TextStyle(
-            fontSize: 36,
-            fontWeight: FontWeight.w900,
-            color: onSurface,
+      header: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              header: true,
+              hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
+              child: Text(
+                '¿Qué necesitas?',
+                style: TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w900,
+                  color: onSurface,
+                ),
+              ),
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          _PhoneStatusButton(onPressed: _openPhoneStatus),
+        ],
       ),
       children: [
         for (var i = 0; i < HomeMenu.categories.length; i++)
@@ -117,6 +173,76 @@ class _HomeScreenState extends State<HomeScreen> {
                 busy ? null : () => _openCategory(i + 1, HomeMenu.categories[i]),
           ),
       ],
+    );
+  }
+}
+
+/// Botón de información de la cabecera (arriba a la derecha): abre "Estado del
+/// teléfono", para quien ayuda al usuario. Un punto rojo avisa si falta algo.
+class _PhoneStatusButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _PhoneStatusButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasMissing = context.select<PhoneStatusProvider, bool>((p) => p.hasMissing);
+
+    return Semantics(
+      // Nodo propio: si no, TalkBack lo funde con el título y no se puede enfocar
+      container: true,
+      button: true,
+      label: 'Estado del teléfono, para quien ayuda',
+      value: hasMissing ? 'Falta activar algo' : null,
+      hint: 'Toca dos veces para ver los permisos y ajustes',
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: Tooltip(
+        message: 'Estado del teléfono',
+        child: InkWell(
+          key: const ValueKey('phone-status-button'),
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: theme.colorScheme.onSurface, width: 3),
+                  ),
+                  child: Icon(
+                    Icons.info_outline,
+                    size: 36,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                if (hasMissing)
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: Container(
+                      key: const ValueKey('phone-status-missing-dot'),
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: AppColors.statusMissing,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: theme.colorScheme.surface, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
