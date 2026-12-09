@@ -30,6 +30,12 @@ enum CommandType {
   /// "volumen al mínimo" / "silencio" → Establece volumen TTS a 0%
   setVolumeMin,
 
+  /// "habla más despacio" → Baja la velocidad de la voz
+  decreaseSpeechSpeed,
+
+  /// "habla más rápido" → Sube la velocidad de la voz
+  increaseSpeechSpeed,
+
   /// "volumen al X%" → Establece volumen TTS a porcentaje específico
   setVolumePercentage,
 

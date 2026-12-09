@@ -11,7 +11,9 @@ import '../services/tts/tts_service.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
-import '../widgets/contact_card.dart';
+import '../widgets/numbered_menu_button.dart';
+import '../config/app_colors.dart';
+import '../config/menu_layout.dart';
 import '../widgets/contacts_permission_prompt.dart';
 import 'contact_search_screen.dart';
 
@@ -114,12 +116,21 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
           ),
         )
       else
-        for (final contact in recents.contacts)
-          ContactCard(
-            contact: contact,
-            onTap: () => _openChat(contact),
-            onLongPress: () => _confirmRemove(contact),
+        // Botones numerados y de colores distintos: 1 es el más reciente
+        for (var i = 0; i < recents.contacts.length; i++) ...[
+          if (i > 0) const SizedBox(height: MenuLayout.listItemGap),
+          NumberedMenuButton(
+            number: i + 1,
+            label: recents.contacts[i].name,
+            subtitle: recents.contacts[i].phoneNumber,
+            icon: Icons.chat,
+            color: AppColors.contactColor(i),
+            hint: 'Toca dos veces para abrir el chat de ${recents.contacts[i].name}. '
+                'Mantén presionado para quitarlo de los recientes.',
+            onPressed: () => _openChat(recents.contacts[i]),
+            onLongPress: () => _confirmRemove(recents.contacts[i]),
           ),
+        ],
       if (device.hasLimitedAccess)
         Padding(
           padding: const EdgeInsets.only(top: 16),

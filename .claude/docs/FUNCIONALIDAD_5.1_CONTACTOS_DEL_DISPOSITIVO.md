@@ -27,7 +27,13 @@ La app **lee la agenda del teléfono** y saca de ahí el número para abrir el c
 **Qué número se usa** (`DeviceContact.autoPhone`):
 1. Si el contacto tiene **un único móvil** → ese, sin preguntar.
 2. Si no tiene móvil y tiene **un único número** → ese.
-3. En cualquier otro caso (varios móviles, o varios números y ningún móvil) → **se pregunta**, con botones grandes. Si hay varios móviles se ofrecen solo los móviles.
+3. En cualquier otro caso (varios móviles, o varios números y ningún móvil) → **se pregunta** en un modal pensado para baja visión (`PhoneChoiceSheet`). Si hay varios móviles se ofrecen solo los móviles.
+
+**El modal de elegir número:**
+- Cada número es un **botón numerado (1, 2, 3...) y de un color distinto**, con el número tal como está en la agenda y debajo su tipo (Casa, Trabajo).
+- **No hay botón "Cancelar"**. Se cierra con: tocar fuera; el **botón Atrás o el gesto de volver de Android**; o **deslizar desde el borde izquierdo hacia la derecha** (el gesto de volver de iOS). iOS solo ofrece ese gesto a las pantallas, no a los paneles emergentes, así que el panel es una ruta propia (`showGeneralDialog`) con su propia zona de gesto en el borde.
+- Un botón **gris, sin número**, *Escuchar opciones*, **fijo en la parte de abajo** (solo se desplazan el título y las opciones, así que siempre está a mano aunque haya muchos números), lee en voz alta las opciones en orden ("Opción 1, Casa, 9 1 2 3 4 5 6 7 8…"), dígito a dígito. También se leen **solas al abrir**, salvo con TalkBack activo. Al cerrar, se corta la voz.
+- Los botones con texto de dos líneas **ya no se cortan**: `AccessibleButton` tenía una altura fija de 80 dp; ahora es un mínimo de 80 dp y crece con el texto (importante con la letra grande del sistema).
 
 Un número se considera móvil si la **etiqueta** de la agenda lo dice (Móvil, iPhone, Trabajo móvil) **o** si por su **rango** lo es (en Venezuela, 412, 414, 416, 424 y 426).
 
@@ -45,6 +51,8 @@ Un número se considera móvil si la **etiqueta** de la agenda lo dice (Móvil, 
 3. - Un contacto con número claro → abre el chat.
    - Varios contactos, o un contacto que necesita elegir número → abre la búsqueda ya filtrada, y lo dice: *"Encontré 3 contactos. Elige uno."*
    - Ninguno → *"No encontré a Pedro en tus contactos."* (también visible en pantalla).
+
+**Aspecto de las listas (baja visión).** Los recientes y los resultados de la búsqueda son los **mismos botones numerados del menú**: botón grande (≥ 100 dp), **número** (1 = el más reciente), icono y nombre en 28 sp, con el teléfono debajo. Cada posición tiene **un color distinto** (8 colores oscuros que se repiten en ciclo, y nunca dos vecinos iguales), con texto blanco (contraste ≥ 4,5:1). En alto contraste: negro con borde blanco y texto amarillo. Los colores salen de `AppColors.contactColors`, el único sitio donde cambiarlos.
 
 ## 3. Privacidad
 
@@ -64,6 +72,7 @@ Un número se considera móvil si la **etiqueta** de la agenda lo dice (Móvil, 
 | `lib/screens/whatsapp_screen.dart` | Mis contactos: recientes y acceso a la búsqueda |
 | `lib/screens/contact_search_screen.dart` | Búsqueda en la agenda; tocar un contacto abre su chat (pregunta el número solo si hace falta) |
 | `lib/widgets/contacts_permission_prompt.dart` | Explicación y botones de permiso |
+| `lib/widgets/numbered_menu_button.dart` | Botón numerado de cada contacto (con teléfono y pulsación larga) |
 | `lib/providers/voice_command_provider.dart` | `_openFromDeviceContacts`: "chat de María" |
 
 **Android:** `READ_CONTACTS`. **iOS:** `NSContactsUsageDescription`.
@@ -77,7 +86,8 @@ Paquetes: `flutter_contacts` (MIT) y `phone_numbers_parser`.
 | `test/models/device_contact_test.dart` | Qué número se usa y cuándo se pregunta |
 | `test/providers/device_contacts_provider_test.dart` | Permiso (una vez, denegado, para siempre, limitado, concedido en Ajustes) y búsqueda |
 | `test/providers/contacts_provider_recents_test.dart` | Orden por recientes, sin duplicados, límite de 8 (se expulsa el más antiguo), datos antiguos, fallo de guardado |
-| `test/screens/whatsapp_contacts_test.dart` | Explicación de permiso, lista de recientes, búsqueda, elegir número, chat abierto = reciente, chat fallido no se anota |
+| `test/screens/whatsapp_contacts_test.dart` | Explicación de permiso, lista de recientes, búsqueda, modal de elegir número (numerado, sin Cancelar, lectura en voz alta, TalkBack), chat abierto = reciente, chat fallido no se anota |
+| `test/widgets/accessible_button_test.dart` | Un texto de dos líneas con letra grande no se corta (el test falla con la altura fija antigua) |
 | `test/screens/home_screen_test.dart` | Voz: contacto único, ambiguo, varios números, sin resultados, sin permiso, recientes primero, chat por voz queda anotado |
 
 ## 6. Casos de prueba manuales
@@ -91,7 +101,8 @@ Paquetes: `flutter_contacts` (MIT) y `phone_numbers_parser`.
 | G3 | P0 | Rechazar el permiso | Se queda la explicación. Tras denegar para siempre: *Abrir Ajustes* y *Ya lo activé* |
 | G4 | P0 | Buscar un contacto con un solo móvil y **tocarlo** | Abre **ese chat** en WhatsApp directamente, sin menús intermedios |
 | G5 | P0 | Contacto con móvil **y** fijo | Se usa el móvil sin preguntar |
-| G6 | P0 | Contacto con dos fijos y ningún móvil | Pregunta cuál número, con botones grandes; abre el elegido |
+| G6 | P0 | Contacto con dos fijos y ningún móvil | Modal con los números **numerados y de colores distintos**, sin botón Cancelar, y un botón gris *Escuchar opciones*. Se leen solos al abrir. Se cierra sin abrir nada con: tocar fuera, **botón Atrás / gesto de volver (Android)** y **deslizar desde el borde izquierdo (iPhone)**. Elegir uno abre ese chat |
+| G6b | P0 | Con la **letra del sistema al máximo**: ver un botón con dos líneas | La segunda línea se ve entera (no se corta) |
 | G7 | P0 | Contacto con número **sin prefijo** de país y con 0 inicial (`0414 123 4567`) | El chat se abre con el número correcto, `+58 414 123 4567`, sin el 0 |
 | G7b | P0 | Con el móvil en **español de España** o en **inglés**, repetir G7 | Funciona igual (el país no depende del idioma) |
 | G8 | P0 | Búsqueda sin acentos: escribir `maria` | Encuentra "María…" |
@@ -107,4 +118,5 @@ Paquetes: `flutter_contacts` (MIT) y `phone_numbers_parser`.
 | G16 | P1 | Voz: nombre que no existe | *"No encontré a X en tus contactos."* |
 | G17 | P1 | Voz sin el permiso concedido | Lo explica y lleva a *Mis contactos*; no muestra el diálogo del sistema |
 | G18 | P1 | iOS 18+: compartir solo algunos contactos | La app avisa de que solo ve los compartidos |
-| G19 | P1 | TalkBack | Los contactos se anuncian con nombre y número; los botones tienen sugerencia |
+| G19 | P1 | TalkBack | Cada contacto se anuncia como "Opción 1, nombre", con sugerencia |
+| G20 | P0 | Vista de la lista de Recientes y de la búsqueda con el usuario real | Distingue cada contacto: botón grande, número y color distinto. Anotar qué colores le cuestan (se cambian en `AppColors.contactColors`) |

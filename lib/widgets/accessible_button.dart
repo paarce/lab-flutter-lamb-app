@@ -60,9 +60,10 @@ class AccessibleButton extends StatelessWidget {
       hint: semanticHint,
       button: true,
       enabled: onPressed != null,
-      child: SizedBox(
-        height: 80, // Minimum 80dp height
-        width: double.infinity,
+      // Altura MÍNIMA de 80 dp, no fija: un texto de dos líneas (24 sp) necesita
+      // más de 80 dp y con altura fija se cortaba la segunda línea
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: 80),
         child: ElevatedButton(
           onPressed: onPressed,
           style: ElevatedButton.styleFrom(

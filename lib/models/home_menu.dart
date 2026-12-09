@@ -257,6 +257,29 @@ class HomeMenu {
           hint: 'Toca dos veces para cambiar los colores de la pantalla',
           voicePhrase: 'alto contraste',
         )),
+        // Al final, para no cambiar los números que ya conoce el usuario
+        MenuEntry(
+          label: 'Velocidad de la voz',
+          icon: Icons.speed,
+          actions: [
+            MenuAction(
+              label: 'Más lenta',
+              semanticLabel: 'Voz más lenta',
+              icon: Icons.slow_motion_video,
+              command: CommandType.decreaseSpeechSpeed,
+              hint: 'Toca dos veces para que la voz hable más despacio',
+              voicePhrase: 'habla más despacio',
+            ),
+            MenuAction(
+              label: 'Más rápida',
+              semanticLabel: 'Voz más rápida',
+              icon: Icons.fast_forward,
+              command: CommandType.increaseSpeechSpeed,
+              hint: 'Toca dos veces para que la voz hable más rápido',
+              voicePhrase: 'habla más rápido',
+            ),
+          ],
+        ),
       ],
     ),
   ];
@@ -266,19 +289,26 @@ class HomeMenu {
   // ========================================
 
   /// "1, Asistencia. 2, Información. 3, WhatsApp. 4, Configuración."
+  ///
+  /// Cada número va precedido de **"Opción"**: dicho en voz alta, un "1" suelto
+  /// tras una pausa se oye pegado al final de la frase anterior ("...abrir
+  /// WhatsApp, uno") y parece que el número va detrás de la opción.
   static String get spokenOverview => [
         for (var i = 0; i < categories.length; i++)
-          '${i + 1}, ${categories[i].label}.',
+          'Opción ${i + 1}, ${categories[i].label}.',
       ].join(' ');
 
   /// Lo que se lee al entrar en una opción:
-  /// "Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos."
+  /// "Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. Opción 2,
+  /// tutorial. Opción 3, leer mis fotos."
   static String spokenCategory(MenuCategory category) {
+    final count = category.entries.length;
     final items = [
-      for (var i = 0; i < category.entries.length; i++)
-        '${i + 1}, ${category.entries[i].displayLabel.toLowerCase()}.',
+      for (var i = 0; i < count; i++)
+        'Opción ${i + 1}, ${category.entries[i].displayLabel.toLowerCase()}.',
     ];
-    return '${category.label}. ${items.join(' ')}';
+    final how = count == 1 ? 'Hay una opción.' : 'Hay $count opciones.';
+    return '${category.label}. $how ${items.join(' ')}';
   }
 
   /// Listado de comandos de voz de una opción ("comandos de asistencia")

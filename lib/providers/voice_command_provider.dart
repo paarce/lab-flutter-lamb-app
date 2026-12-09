@@ -14,6 +14,7 @@ import '../screens/whatsapp_screen.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/llm_parser_service.dart';
 import '../services/system_info_service.dart';
+import '../services/tts/tts_config.dart';
 import '../services/tts/tts_service.dart';
 import '../services/whatsapp_service.dart';
 import '../utils/nlp_parser.dart';
@@ -288,6 +289,30 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// Hace la voz más lenta o más rápida un nivel, y lo dice **ya con la nueva
+  /// velocidad** (así se oye cómo queda). Se detiene en el mínimo y el máximo.
+  Future<void> _changeSpeechSpeed({required bool faster}) async {
+    final current = _ttsService.speed;
+    final target = (current + (faster ? TTSConfig.speedStep : -TTSConfig.speedStep))
+        .clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed)
+        .toDouble();
+
+    if ((target - current).abs() < 0.001) {
+      await _say(
+        faster ? 'La voz ya está a la velocidad máxima' : 'La voz ya está a la velocidad mínima',
+        show: true,
+      );
+      return;
+    }
+
+    await _ttsService.setSpeed(target);
+    final level = TTSConfig.speedLevel(target);
+    await _say(
+      '${faster ? 'Voz más rápida' : 'Voz más lenta'}. Velocidad $level de ${TTSConfig.speedLevels}',
+      show: true,
+    );
   }
 
   /// Cambia el volumen de la voz sin bajar de [HomeMenu.minVoiceVolume] y lo
@@ -630,6 +655,16 @@ class VoiceCommandProvider extends ChangeNotifier {
           'Voz al mínimo, 10 por ciento. Así sigues oyendo mis avisos.',
           show: true,
         );
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.decreaseSpeechSpeed:
+        await _changeSpeechSpeed(faster: false);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.increaseSpeechSpeed:
+        await _changeSpeechSpeed(faster: true);
         _resetUnknownCounter();
         break;
 

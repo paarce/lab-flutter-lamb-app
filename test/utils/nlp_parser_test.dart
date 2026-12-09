@@ -190,4 +190,34 @@ void main() {
           CommandType.openImageReader);
     });
   });
+
+  group('NLPParser - velocidad de la voz', () {
+    test('slower', () {
+      for (final phrase in [
+        'habla más despacio',
+        'más lento por favor',
+        'habla más lento',
+        'voz más lenta',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.decreaseSpeechSpeed,
+            reason: phrase);
+      }
+    });
+
+    test('faster', () {
+      for (final phrase in [
+        'habla más rápido',
+        'más rápido',
+        'voz más rápida',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.increaseSpeechSpeed,
+            reason: phrase);
+      }
+    });
+
+    test('volume commands are not confused with speed', () {
+      expect(NLPParser.parse('subir volumen').type, CommandType.adjustVolumeUp);
+      expect(NLPParser.parse('bajar volumen').type, CommandType.adjustVolumeDown);
+    });
+  });
 }

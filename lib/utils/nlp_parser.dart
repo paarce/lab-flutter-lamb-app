@@ -80,6 +80,29 @@ class NLPParser {
     'cancela',
   ];
 
+  /// Velocidad de la voz de la app (no el volumen)
+  static const _speechSlowerKeywords = [
+    'más despacio',
+    'mas despacio',
+    'habla despacio',
+    'más lento',
+    'mas lento',
+    'habla más lento',
+    'voz más lenta',
+    'voz mas lenta',
+  ];
+
+  static const _speechFasterKeywords = [
+    'más rápido',
+    'mas rápido',
+    'mas rapido',
+    'más rapido',
+    'habla rápido',
+    'habla rapido',
+    'voz más rápida',
+    'voz mas rapida',
+  ];
+
   static const _volumeUpKeywords = [
     'subir volumen',
     'sube volumen',
@@ -325,6 +348,20 @@ class NLPParser {
     }
 
     // Sub-prioridad 5c: Comandos incrementales
+    // Velocidad de la voz (antes del volumen: "más rápido" no es "más fuerte")
+    if (_matchesAny(normalized, _speechSlowerKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.decreaseSpeechSpeed,
+        originalText: recognizedText,
+      );
+    }
+    if (_matchesAny(normalized, _speechFasterKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.increaseSpeechSpeed,
+        originalText: recognizedText,
+      );
+    }
+
     if (_matchesAny(normalized, _volumeUpKeywords)) {
       return VoiceCommand.now(
         type: CommandType.adjustVolumeUp,

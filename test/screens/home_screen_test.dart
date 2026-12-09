@@ -17,6 +17,7 @@ import 'package:lamb/providers/voice_command_provider.dart';
 import 'package:lamb/screens/home_screen.dart';
 import 'package:lamb/screens/whatsapp_screen.dart';
 import 'package:lamb/services/system_info_service.dart';
+import 'package:lamb/services/tts/tts_config.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/whatsapp_service.dart';
 import 'package:provider/provider.dart';
@@ -259,7 +260,8 @@ void main() {
       expect(find.bySemanticsLabel('Opción 3, Leer mis fotos'), findsOneWidget);
       expect(
         tts.spoken.last,
-        'Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos.',
+        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
+        'Opción 2, tutorial. Opción 3, leer mis fotos.',
       );
       expect(find.text('Mantén presionado para hablar'), findsOneWidget,
           reason: 'voice button also in submenus');
@@ -352,7 +354,8 @@ void main() {
       expect(find.bySemanticsLabel('Opción 1, Abrir WhatsApp'), findsOneWidget);
       expect(find.bySemanticsLabel('Opción 2, Mis contactos'), findsOneWidget);
       expect(tts.spoken.last,
-          'WhatsApp. 1, abrir whatsapp. 2, mis contactos.');
+          'WhatsApp. Hay 2 opciones. Opción 1, abrir whatsapp. '
+              'Opción 2, mis contactos.');
     });
 
     testWidgets('"Mis contactos" opens the contacts screen', (tester) async {
@@ -583,6 +586,63 @@ void main() {
     });
   });
 
+  group('4 · Configuración: velocidad de la voz', () {
+    testWidgets('has "Más lenta" and "Más rápida" as the last option (5)',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+      // La quinta opción queda debajo: la lista solo dibuja lo visible
+      await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
+
+      expect(find.bySemanticsLabel('Opción 5, Velocidad de la voz'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Voz más lenta'), findsOneWidget);
+      expect(find.bySemanticsLabel('Voz más rápida'), findsOneWidget);
+    });
+
+    test('"más lenta" lowers one step and says the new level', () async {
+      final before = tts.speed;
+      await provider.runCommand(CommandType.decreaseSpeechSpeed);
+
+      expect(tts.speed, closeTo(before - TTSConfig.speedStep, 0.001));
+      final level = TTSConfig.speedLevel(tts.speed);
+      expect(tts.spoken.last,
+          'Voz más lenta. Velocidad $level de ${TTSConfig.speedLevels}');
+      expect(provider.lastResponse, tts.spoken.last);
+    });
+
+    test('"más rápida" raises one step', () async {
+      final before = tts.speed;
+      await provider.runCommand(CommandType.increaseSpeechSpeed);
+
+      expect(tts.speed, closeTo(before + TTSConfig.speedStep, 0.001));
+      expect(tts.spoken.last, startsWith('Voz más rápida'));
+    });
+
+    test('it stops at the slowest and the fastest', () async {
+      await tts.setSpeed(TTSConfig.minSpeed);
+      await provider.runCommand(CommandType.decreaseSpeechSpeed);
+      expect(tts.speed, TTSConfig.minSpeed);
+      expect(tts.spoken.last, 'La voz ya está a la velocidad mínima');
+
+      await tts.setSpeed(TTSConfig.maxSpeed);
+      await provider.runCommand(CommandType.increaseSpeechSpeed);
+      expect(tts.speed, TTSConfig.maxSpeed);
+      expect(tts.spoken.last, 'La voz ya está a la velocidad máxima');
+    });
+
+    test('many presses never leave the allowed range', () async {
+      for (var i = 0; i < 30; i++) {
+        await provider.runCommand(CommandType.increaseSpeechSpeed);
+      }
+      expect(tts.speed, TTSConfig.maxSpeed);
+      for (var i = 0; i < 30; i++) {
+        await provider.runCommand(CommandType.decreaseSpeechSpeed);
+      }
+      expect(tts.speed, TTSConfig.minSpeed);
+    });
+  });
+
   testWidgets('tutorial explains the numbered menu', (tester) async {
     await pumpHome(tester);
     await openCategory(tester, 'Asistencia');
@@ -590,7 +650,7 @@ void main() {
     await tapText(tester, 'Tutorial');
 
     final tutorial = tts.spoken.last;
-    expect(tutorial, contains('1, Asistencia. 2, Información.'));
+    expect(tutorial, contains('Opción 1, Asistencia. Opción 2, Información.'));
     expect(tutorial, contains('para leer tus fotos, toca 1 y luego 3'));
   });
 }

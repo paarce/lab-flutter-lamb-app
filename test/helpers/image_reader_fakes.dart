@@ -8,6 +8,7 @@ import 'package:lamb/models/image_description.dart';
 import 'package:lamb/services/contact_storage_service.dart';
 import 'package:lamb/services/elevenlabs_service.dart';
 import 'package:lamb/services/gallery_service.dart';
+import 'package:lamb/services/tts/tts_config.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/image_reader_service.dart';
 
@@ -138,6 +139,7 @@ class FakeTTSService implements TTSService {
   int stops = 0;
   bool _speaking = false;
   double _volume = 1.0;
+  double _speed = TTSConfig.speed;
 
   @override
   Future<void> speak(
@@ -165,6 +167,13 @@ class FakeTTSService implements TTSService {
 
   @override
   double get volume => _volume;
+
+  @override
+  double get speed => _speed;
+
+  @override
+  Future<void> setSpeed(double speed) async =>
+      _speed = speed.clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed).toDouble();
 
   @override
   Future<void> setVolume(double volume) async =>

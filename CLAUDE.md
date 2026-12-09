@@ -201,7 +201,7 @@ Ver `.claude/docs/FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md`.
 
 - `MenuScaffold` - lista + respuesta visible + botón de voz fijo + errores de comandos
 - **Colores: solo en `lib/config/app_colors.dart`. Espaciados: solo en `lib/config/menu_layout.dart`.** No poner `Color(0x...)` ni `Colors.*` sueltos en el menú (el test de contraste comprueba `AppColors.contrastPairs`)
-- `NumberedMenuButton` - botón con número grande, color de categoría (≥ 4.5:1), "Opción N, X" para TalkBack
+- `NumberedMenuButton` - botón con número grande, color (≥ 4.5:1), subtítulo y pulsación larga opcionales, "Opción N, X" para TalkBack. También lo usan las listas de contactos (`AppColors.contactColors`)
 - `NumberedMenuActionRow` - varias acciones bajo un número (ej. Bajar / Subir volumen)
 - `VoiceCommandButton` - "Mantén presionado para hablar"
 - Los botones llaman a `VoiceCommandProvider.runCommand(CommandType)`: misma lógica que la voz
@@ -533,7 +533,7 @@ await ttsService.speak('Hola mundo');
 class TTSConfig {
   static const String language = 'es-ES';
   static const double pitch = 1.0;
-  static const double speed = 1.0;
+  static const double speed = 0.4;  // 0.5 = normal en Android e iOS; 1.0 = doble/máximo
   static const double volume = 1.0;
 }
 ```

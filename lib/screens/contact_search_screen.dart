@@ -3,6 +3,8 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_colors.dart';
+import '../config/menu_layout.dart';
 import '../models/device_contact.dart';
 import '../providers/contacts_provider.dart';
 import '../providers/device_contacts_provider.dart';
@@ -12,6 +14,8 @@ import '../services/whatsapp_service.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
 import '../widgets/contacts_permission_prompt.dart';
+import '../widgets/numbered_menu_button.dart';
+import '../widgets/phone_choice_sheet.dart';
 
 /// Buscar en la agenda del teléfono y abrir el chat de WhatsApp (Feature 5)
 ///
@@ -136,11 +140,21 @@ class _ContactSearchScreenState extends State<ContactSearchScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        for (final contact in shown)
-          _DeviceContactCard(
-            contact: contact,
-            onTap: () => _onContactTap(contact),
+        // Cada resultado: número, color distinto y botón grande
+        for (var i = 0; i < shown.length; i++) ...[
+          if (i > 0) const SizedBox(height: MenuLayout.listItemGap),
+          NumberedMenuButton(
+            number: i + 1,
+            label: shown[i].name,
+            subtitle: shown[i].phones.length == 1
+                ? shown[i].phones.first.international
+                : '${shown[i].phones.length} números',
+            icon: Icons.chat,
+            color: AppColors.contactColor(i),
+            hint: 'Toca dos veces para abrir el chat de ${shown[i].name} en WhatsApp',
+            onPressed: () => _onContactTap(shown[i]),
           ),
+        ],
         if (results.length > shown.length)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -164,46 +178,12 @@ class _ContactSearchScreenState extends State<ContactSearchScreen> {
     await _openChat(contact, phone);
   }
 
-  /// "¿A cuál número?" cuando hay varios móviles o ningún móvil
+  /// "¿Cuál número uso?" cuando hay varios móviles o ningún móvil
   Future<DevicePhone?> _choosePhone(DeviceContact contact) {
-    return showModalBottomSheet<DevicePhone>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                liveRegion: true,
-                child: Text(
-                  '${contact.name} tiene varios números. ¿Cuál uso?',
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 16),
-              for (final phone in contact.phoneChoices) ...[
-                AccessibleButton(
-                  label: '${phone.label ?? 'Número'}: ${phone.international}',
-                  icon: Icons.phone,
-                  semanticHint: 'Toca dos veces para usar este número',
-                  onPressed: () => Navigator.of(sheetContext).pop(phone),
-                ),
-                const SizedBox(height: 16),
-              ],
-              AccessibleButton(
-                label: 'Cancelar',
-                icon: Icons.close,
-                semanticHint: 'Toca dos veces para volver sin elegir',
-                onPressed: () => Navigator.of(sheetContext).pop(),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return PhoneChoiceSheet.show(
+      context,
+      contact: contact,
+      tts: context.read<TTSService>(),
     );
   }
 
@@ -236,69 +216,5 @@ class _ContactSearchScreenState extends State<ContactSearchScreen> {
         );
       }
     }
-  }
-}
-
-/// Tarjeta de un contacto de la agenda (botón grande, ≥ 80 dp)
-class _DeviceContactCard extends StatelessWidget {
-  final DeviceContact contact;
-  final VoidCallback onTap;
-
-  const _DeviceContactCard({
-    required this.contact,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final phones = contact.phones.length == 1
-        ? contact.phones.first.international
-        : '${contact.phones.length} números';
-
-    return Semantics(
-      button: true,
-      label: '${contact.name}. $phones',
-      hint: 'Toca dos veces para abrir el chat de ${contact.name} en WhatsApp',
-      excludeSemantics: true,
-      child: Card(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 88),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        contact.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        phones,
-                        style: TextStyle(
-                          fontSize: 20,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right, size: 36, color: theme.colorScheme.onSurface),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

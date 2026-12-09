@@ -9,6 +9,10 @@ class MenuLayout {
   /// Separación vertical entre opciones numeradas (antes 16)
   static const double optionGap = 28;
 
+  /// Separación entre contactos en las listas largas (recientes, búsqueda): algo
+  /// menor que [optionGap] para que quepan más sin perder claridad
+  static const double listItemGap = 20;
+
   /// Separación entre la cabecera (título o "Volver") y la primera opción
   static const double headerGap = 28;
 

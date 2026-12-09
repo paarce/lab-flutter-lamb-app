@@ -54,18 +54,22 @@ void main() {
       );
     });
 
-    test('4 · Configuración: volumen (bajar/subir), máximo, silencio, contraste',
+    test('4 · Configuración: volumen, máximo, silencio, contraste, velocidad',
         () {
       final entries = HomeMenu.categories[3].entries;
-      expect(entries, hasLength(4));
+      expect(entries, hasLength(5));
       expect(entries[0].displayLabel, 'Volumen de la voz');
       expect(entries[0].allActions.map((a) => a.command),
           [CommandType.adjustVolumeDown, CommandType.adjustVolumeUp]);
-      expect(entries.skip(1).map((e) => e.allActions.single.command), [
+      expect(entries.skip(1).take(3).map((e) => e.allActions.single.command), [
         CommandType.setVolumeMax,
         CommandType.setVolumeMin,
         CommandType.toggleContrast,
       ]);
+      // Al final, para no cambiar los números que ya conoce el usuario
+      expect(entries[4].displayLabel, 'Velocidad de la voz');
+      expect(entries[4].allActions.map((a) => a.command),
+          [CommandType.decreaseSpeechSpeed, CommandType.increaseSpeechSpeed]);
     });
 
     test('every command appears only once in the menu', () {
@@ -99,6 +103,16 @@ void main() {
       }
     });
 
+    test('contact list colors: 8 different ones, neighbors never repeat', () {
+      expect(AppColors.contactColors.toSet(), hasLength(8));
+      for (var i = 0; i < 20; i++) {
+        expect(AppColors.contactColor(i), isNot(AppColors.contactColor(i + 1)),
+            reason: 'items $i and ${i + 1} must be told apart');
+      }
+      // A partir del 9.º se repite en ciclo
+      expect(AppColors.contactColor(8), AppColors.contactColor(0));
+    });
+
     test('the menu uses the colors defined in AppColors', () {
       expect(HomeMenu.categories.map((c) => c.color), [
         AppColors.assistance,
@@ -128,14 +142,16 @@ void main() {
     test('overview reads the numbered options', () {
       expect(
         HomeMenu.spokenOverview,
-        '1, Asistencia. 2, Información. 3, WhatsApp. 4, Configuración.',
+        'Opción 1, Asistencia. Opción 2, Información. Opción 3, WhatsApp. '
+        'Opción 4, Configuración.',
       );
     });
 
     test('category summary read when entering a submenu', () {
       expect(
         HomeMenu.spokenCategory(HomeMenu.categories[0]),
-        'Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos.',
+        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
+        'Opción 2, tutorial. Opción 3, leer mis fotos.',
       );
     });
 
@@ -144,7 +160,9 @@ void main() {
       expect(text, startsWith('Opción 4 del menú, Configuración.'));
       expect(text, contains('"bajar volumen"'));
       expect(text, contains('"subir volumen"'));
-      expect(text, contains('y "alto contraste".'));
+      expect(text, contains('"alto contraste"'));
+      expect(text, contains('"habla más despacio"'));
+      expect(text, contains('y "habla más rápido".'));
     });
 
     test('WhatsApp voice commands also mention "chat de María"', () {

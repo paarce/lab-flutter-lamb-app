@@ -44,6 +44,13 @@ abstract class TTSService {
   /// [step] Cantidad a decrementar (default: 0.1 = 10%)
   Future<void> decreaseVolume({double step = 0.1});
 
+  /// Velocidad de la voz (escala de `TTSConfig`: 0.5 = normal)
+  double get speed;
+
+  /// Establece la velocidad (se limita a `TTSConfig.minSpeed`..`maxSpeed`) y la
+  /// recuerda para la próxima vez que se abra la app
+  Future<void> setSpeed(double speed);
+
   /// Indica si el TTS está actualmente hablando
   ///
   /// Útil para:
