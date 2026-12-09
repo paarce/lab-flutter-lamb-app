@@ -547,7 +547,11 @@ class NLPParser {
     for (final pattern in patterns) {
       if (text.contains(pattern)) {
         final startIndex = text.indexOf(pattern) + pattern.length;
-        var contactName = text.substring(startIndex).trim();
+        var contactName = text
+            .substring(startIndex)
+            .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
 
         // Remove trailing common words that aren't part of the name
         final trailingWords = [
@@ -564,9 +568,16 @@ class NLPParser {
           }
         }
 
+        // La transcripción añade puntuación ("ángela cordero.") que no es
+        // parte del nombre y rompería la búsqueda en la agenda.
+        contactName = contactName
+            .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+
         // Only return if we have a meaningful name (at least 2 chars)
         if (contactName.length >= 2) {
-          return contactName.trim();
+          return contactName;
         }
       }
     }
