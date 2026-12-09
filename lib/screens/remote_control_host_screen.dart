@@ -78,6 +78,16 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
     final provider = context.read<RemoteControlProvider>();
 
+    // Canceló el aviso del sistema "¿Compartir tu pantalla?": salir sin
+    // mostrar ni decir ningún error
+    if (provider.captureDeclined) {
+      provider.consumeCaptureDeclined();
+      _userManuallyEndedSession = true;
+      TTSFactory.getInstance().stop();
+      Navigator.of(context).maybePop();
+      return;
+    }
+
     // If session ended normally (no error) and user didn't manually end it
     if (provider.status == RemoteControlStatus.ended &&
         provider.lastError == null &&

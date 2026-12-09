@@ -9,7 +9,8 @@
         para ayudar a personas con baja visión a recibir soporte remoto de familiares.\n\n
         La aplicación puede:\n
         • Simular toques en la pantalla durante sesiones remotas\n
-        • Permitir control remoto temporal\n\n
+        • Permitir control remoto temporal\n
+        • Aceptar por ti el aviso de "Compartir pantalla" cuando pides ayuda\n\n
         NO recopila ni envía ningún dato. Todas las acciones son locales y
         solicitadas por el usuario.
     </string>

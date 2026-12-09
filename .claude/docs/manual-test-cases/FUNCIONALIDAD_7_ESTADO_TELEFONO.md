@@ -18,3 +18,7 @@ Instalar con `flutter run` **no** reproduce el bloqueo de "ajustes restringidos"
 | P11 | iPhone | Abrir la app en iPhone | Solo micrófono, contactos y fotos; sin accesibilidad ni batería |
 | P12 | Letra grande | Ajustes → Tamaño de fuente al máximo | Nada se corta ni se solapa en la lista |
 | P13 | Aviso del código | Control remoto → iniciar sesión | Tarjeta "Para quien ayuda" con la ruta de Ajustes; TalkBack no la lee |
+| P14 | Auto-aceptar captura | Accesibilidad activada; Asistencia → Compartir pantalla, sin tocar nada más | El aviso del sistema cambia solo a "Compartir toda la pantalla" y se acepta; aparece el código y el chip rojo de grabación |
+| P15 | Sin accesibilidad | Servicio desactivado; Compartir pantalla | El aviso se queda para que el usuario lo use a mano (no se acepta solo) |
+| P16 | Cancelar el aviso | Pulsar Cancelar en el aviso del sistema | La app vuelve al menú de Asistencia sin mostrar ni decir ningún error |
+| P17 | Forzar detención | Ajustes → Apps → lamb → Forzar detención, abrir la app | Estado del teléfono muestra la accesibilidad como pendiente |

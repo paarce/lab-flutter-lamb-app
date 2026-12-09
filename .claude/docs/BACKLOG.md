@@ -1066,8 +1066,8 @@ Para no tener que hacer una captura, abrir la galería y buscarla
 > **Estado (9 dic 2026):** implementado en parte, con otro enfoque (ver `CHANGELOG.md` 1.7.0).
 > En lugar de un tutorial con capturas, la app **pide todos los permisos al arrancar la primera vez** y
 > ofrece la pantalla **Estado del teléfono** (botón de información en la cabecera) como checklist
-> para quien ayuda. Pendiente: **auto-aceptar el diálogo de captura de pantalla** con el servicio de
-> accesibilidad (rama aparte, empezando por un experimento en Android 16).
+> para quien ayuda. **Auto-aceptar el diálogo de captura de pantalla**: hecho (CHANGELOG 1.8.0),
+> verificado en Samsung Android 16; falta probar en otras marcas/versiones.
 
 #### Historia de Usuario
 ```

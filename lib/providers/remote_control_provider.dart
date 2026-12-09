@@ -66,6 +66,14 @@ class RemoteControlProvider extends ChangeNotifier {
   AppError? get lastError => _lastError;
 
   /// Clears the last error
+  bool _captureDeclined = false;
+
+  /// El usuario canceló el aviso "¿Compartir tu pantalla?" (se consume una vez)
+  bool get captureDeclined => _captureDeclined;
+
+  /// La pantalla lo marca como atendido al cerrarse
+  void consumeCaptureDeclined() => _captureDeclined = false;
+
   void clearError() {
     _lastError = null;
     _errorMessage = null;
@@ -106,6 +114,7 @@ class RemoteControlProvider extends ChangeNotifier {
       // Clear previous errors and reset cancellation flag
       _errorMessage = null;
       _isCancelled = false;
+      _captureDeclined = false;
 
       _setStatus(RemoteControlStatus.creatingSession);
 
@@ -170,6 +179,23 @@ class RemoteControlProvider extends ChangeNotifier {
 
       notifyListeners();
       return _currentSession!.sessionCode;
+    } on ScreenCaptureDeclinedException {
+      // Canceló el aviso del sistema: sin error, sin voz; la pantalla se cierra
+      developer.log('Screen capture declined by user', name: 'RemoteControlProvider');
+      final code = _currentSession?.sessionCode;
+      if (code != null) {
+        try {
+          await _signalingService.endSession(code);
+        } catch (e) {
+          developer.log('Could not end declined session', name: 'RemoteControlProvider', error: e);
+        }
+      }
+      _errorMessage = null;
+      _lastError = null;
+      _captureDeclined = true;
+      await _cleanup();
+      _setStatus(RemoteControlStatus.idle);
+      return null;
     } on Exception catch (e) {
       // Parse user-friendly error messages from exceptions
       String errorMessage = e.toString();
@@ -407,8 +433,10 @@ class RemoteControlProvider extends ChangeNotifier {
           // Announce session code digit by digit
           final code = _currentSession!.sessionCode;
           final digits = code.split('').join(', ');
-          message = 'Sesión remota iniciada. Código: $digits. '
-              'Comparte este código con tu familiar para que se conecte.';
+          // Primero qué hacer con el código, para que esté atento al oírlo
+          message = 'Sesión remota iniciada. Ahora te diré un código: '
+              'díselo a tu familiar para que se conecte. '
+              'El código es: $digits.';
         } else {
           message = 'Esperando conexión de tu familiar';
         }
