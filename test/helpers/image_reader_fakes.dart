@@ -135,6 +135,7 @@ class FakeTTSService implements TTSService {
   final List<String> spoken = [];
   int stops = 0;
   bool _speaking = false;
+  double _volume = 1.0;
 
   @override
   Future<void> speak(
@@ -161,10 +162,11 @@ class FakeTTSService implements TTSService {
   Future<void> resume() async {}
 
   @override
-  double get volume => 1.0;
+  double get volume => _volume;
 
   @override
-  Future<void> setVolume(double volume) async {}
+  Future<void> setVolume(double volume) async =>
+      _volume = volume.clamp(0.0, 1.0).toDouble();
 
   @override
   Future<void> increaseVolume({double step = 0.1}) async {}

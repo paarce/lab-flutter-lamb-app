@@ -1,0 +1,407 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/config/menu_layout.dart';
+import 'package:lamb/errors/app_error.dart';
+import 'package:lamb/errors/error_category.dart';
+import 'package:lamb/providers/theme_provider.dart';
+import 'package:lamb/providers/voice_command_provider.dart';
+import 'package:lamb/screens/home_screen.dart';
+import 'package:lamb/services/system_info_service.dart';
+import 'package:lamb/services/tts/tts_service.dart';
+import 'package:lamb/services/whatsapp_service.dart';
+import 'package:provider/provider.dart';
+
+import '../helpers/image_reader_fakes.dart';
+
+class FakeWhatsAppService implements WhatsAppService {
+  int opened = 0;
+  AppError? error;
+
+  @override
+  Future<void> openWhatsApp() async {
+    if (error != null) throw error!;
+    opened++;
+  }
+
+  @override
+  Future<bool> isInstalled() async => error == null;
+}
+
+void main() {
+  const systemInfoChannel = MethodChannel('com.accessibilityapp/system_info');
+  // ErrorHandlerService usa el TTS real (TTSFactory): sin plugin en tests
+  const flutterTtsChannel = MethodChannel('flutter_tts');
+
+  late FakeTTSService tts;
+  late ThemeProvider theme;
+  late FakeWhatsAppService whatsapp;
+  late VoiceCommandProvider provider;
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(flutterTtsChannel, (_) async => 1);
+    tts = FakeTTSService();
+    theme = ThemeProvider();
+    whatsapp = FakeWhatsAppService();
+    provider = VoiceCommandProvider(
+      sttService: FakeSpeechService(),
+      ttsService: tts,
+      themeProvider: theme,
+      systemInfoService: SystemInfoService(),
+      whatsAppService: whatsapp,
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(systemInfoChannel, (call) async {
+      switch (call.method) {
+        case 'getTime':
+          return '10:30';
+        case 'getDate':
+          return 'martes 9 de diciembre';
+        case 'getBatteryLevel':
+          return 80;
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(systemInfoChannel, null)
+      ..setMockMethodCallHandler(flutterTtsChannel, null);
+  });
+
+  Future<void> pumpHome(WidgetTester tester) async {
+    // Tamaño de un móvil real (Samsung A17: 1080x2340)
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<TTSService>.value(value: tts),
+          ChangeNotifierProvider<ThemeProvider>.value(value: theme),
+          ChangeNotifierProvider<VoiceCommandProvider>.value(value: provider),
+        ],
+        child: Consumer<ThemeProvider>(
+          builder: (_, themeProvider, __) => MaterialApp(
+            theme: themeProvider.currentTheme,
+            home: const HomeScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  /// Una sola línea: la altura no llega a dos veces el tamaño de letra
+  bool isSingleLine(RenderParagraph paragraph) {
+    final fontSize = paragraph.text.style!.fontSize!;
+    return paragraph.size.height < fontSize * 1.8;
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pump();
+    await tester.tap(find.text(text));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> openCategory(WidgetTester tester, String label) async {
+    await tapText(tester, label);
+    await tester.pumpAndSettle();
+  }
+
+  group('home', () {
+    testWidgets('shows the 4 numbered options and the voice button',
+        (tester) async {
+      await pumpHome(tester);
+
+      expect(find.text('¿Qué necesitas?'), findsOneWidget);
+      for (final (number, label) in [
+        (1, 'Asistencia'),
+        (2, 'Información'),
+        (3, 'WhatsApp'),
+        (4, 'Configuración'),
+      ]) {
+        expect(find.bySemanticsLabel('Opción $number, $label'), findsOneWidget);
+        expect(find.text('$number'), findsOneWidget);
+      }
+      expect(find.text('Mantén presionado para hablar'), findsOneWidget);
+    });
+
+    testWidgets('no app bar and no "Volver" on the first screen',
+        (tester) async {
+      await pumpHome(tester);
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Volver'), findsNothing);
+    });
+
+    testWidgets('the 4 options fit above the voice button without scrolling',
+        (tester) async {
+      await pumpHome(tester);
+
+      final voiceButtonTop =
+          tester.getRect(find.text('Mantén presionado para hablar')).top;
+      final lastOption =
+          tester.getRect(find.bySemanticsLabel('Opción 4, Configuración'));
+      expect(lastOption.bottom, lessThan(voiceButtonTop),
+          reason: 'option 4 was hidden behind the footer');
+    });
+
+    testWidgets('options are separated by MenuLayout.optionGap', (tester) async {
+      await pumpHome(tester);
+
+      final first =
+          tester.getRect(find.bySemanticsLabel('Opción 1, Asistencia'));
+      final second =
+          tester.getRect(find.bySemanticsLabel('Opción 2, Información'));
+      final third = tester.getRect(find.bySemanticsLabel('Opción 3, WhatsApp'));
+
+      expect(second.top - first.bottom, closeTo(MenuLayout.optionGap, 0.5));
+      expect(third.top - second.bottom, closeTo(MenuLayout.optionGap, 0.5));
+      expect(MenuLayout.optionGap, greaterThan(16),
+          reason: 'was 16: the product owner asked for more separation');
+    });
+
+    testWidgets('no word is split across lines ("Configuració / n")',
+        (tester) async {
+      await pumpHome(tester);
+
+      // Cada palabra del menú cabe entera en la anchura de su línea
+      final labels = [
+        for (final element in find.byType(RichText).evaluate())
+          element.renderObject! as RenderParagraph,
+      ].where((p) => p.text.toPlainText() == 'Configuración');
+      expect(labels, isNotEmpty);
+      for (final paragraph in labels) {
+        expect(isSingleLine(paragraph), isTrue, reason: 'home button');
+      }
+
+      await openCategory(tester, 'Configuración');
+      final title = find
+          .byType(RichText)
+          .evaluate()
+          .map((e) => e.renderObject! as RenderParagraph)
+          .where((p) => p.text.toPlainText() == 'Configuración');
+      expect(title, isNotEmpty);
+      for (final paragraph in title) {
+        expect(isSingleLine(paragraph), isTrue, reason: 'submenu title');
+      }
+    });
+
+    testWidgets('option buttons are large (>= 96dp) touch targets',
+        (tester) async {
+      await pumpHome(tester);
+
+      for (final label in ['Asistencia', 'Configuración']) {
+        final button = find.bySemanticsLabel(RegExp('Opción \\d, $label'));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(96),
+            reason: label);
+      }
+    });
+
+    testWidgets('TalkBack hint says what each option contains',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpHome(tester);
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Opción 1, Asistencia')),
+        matchesSemantics(
+          label: 'Opción 1, Asistencia',
+          hint: 'Toca dos veces para ver: '
+              'compartir pantalla, tutorial y leer mis fotos',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+  });
+
+  group('submenus', () {
+    testWidgets('1 · Asistencia lists its options and reads them aloud',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Asistencia');
+
+      expect(find.text('Volver'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 1, Asistencia'), findsOneWidget,
+          reason: 'title with the option number');
+      expect(find.bySemanticsLabel('Opción 1, Compartir pantalla'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 2, Tutorial'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 3, Leer mis fotos'), findsOneWidget);
+      expect(
+        tts.spoken.last,
+        'Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos.',
+      );
+      expect(find.text('Mantén presionado para hablar'), findsOneWidget,
+          reason: 'voice button also in submenus');
+    });
+
+    testWidgets('with TalkBack on, the submenu is not read by the app',
+        (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+      await pumpHome(tester);
+      await openCategory(tester, 'Asistencia');
+
+      expect(tts.spoken, isNot(contains(startsWith('Asistencia.'))));
+    });
+
+    testWidgets('"Volver" returns to the home', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'WhatsApp');
+      expect(find.text('¿Qué necesitas?'), findsNothing);
+
+      await tester.tap(find.text('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Qué necesitas?'), findsOneWidget);
+    });
+
+    testWidgets('2 · Información: the time is spoken and shown big',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Información');
+
+      await tapText(tester, 'Qué hora es');
+
+      expect(tts.spoken.last, 'Son las 10:30');
+      expect(find.text('Son las 10:30'), findsOneWidget);
+    });
+
+    testWidgets('the shown answer is cleared when going back', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Información');
+      await tapText(tester, 'Batería');
+      expect(find.text('Tienes 80 por ciento de batería'), findsOneWidget);
+
+      await tester.tap(find.text('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tienes 80 por ciento de batería'), findsNothing);
+    });
+
+    testWidgets('3 · WhatsApp really opens WhatsApp', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'WhatsApp');
+
+      await tapText(tester, 'Abrir WhatsApp');
+
+      expect(whatsapp.opened, 1);
+      expect(tts.spoken, contains('Abriendo WhatsApp'));
+    });
+
+    testWidgets('WhatsApp not installed shows the accessible error dialog',
+        (tester) async {
+      whatsapp.error = AppError(
+        category: ErrorCategory.platformChannel,
+        code: 'NOT_FOUND',
+        userMessage: 'WhatsApp no está instalado en este dispositivo',
+      );
+      await pumpHome(tester);
+      await openCategory(tester, 'WhatsApp');
+
+      await tapText(tester, 'Abrir WhatsApp');
+      // ErrorHandlerService habla con el TTS real antes del diálogo: su canal
+      // nativo responde con tiempo real, no con el reloj del test
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('WhatsApp no está instalado en este dispositivo'),
+          findsWidgets);
+    });
+  });
+
+  group('4 · Configuración', () {
+    testWidgets('volume row has separate "Bajar" and "Subir" buttons',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+
+      expect(find.bySemanticsLabel('Opción 1, Volumen de la voz'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Bajar volumen'), findsOneWidget);
+      expect(find.bySemanticsLabel('Subir volumen'), findsOneWidget);
+      expect(
+        tester.getSize(find.bySemanticsLabel('Subir volumen')).height,
+        greaterThanOrEqualTo(80),
+      );
+    });
+
+    testWidgets('"Silencio" leaves the voice at 10% (never fully silent)',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+
+      await tapText(tester, 'Silencio');
+
+      expect(tts.volume, closeTo(0.1, 0.001));
+      expect(tts.spoken.last, contains('10 por ciento'));
+    });
+
+    testWidgets('"Bajar" never goes below 10%', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+      await tapText(tester, 'Silencio');
+
+      await tapText(tester, 'Bajar');
+
+      expect(tts.volume, closeTo(0.1, 0.001));
+      expect(tts.spoken.last, 'La voz ya está al mínimo, 10 por ciento');
+    });
+
+    testWidgets('"Subir" raises the voice volume and says the new level',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+      await tapText(tester, 'Silencio');
+
+      await tapText(tester, 'Subir');
+
+      expect(tts.volume, closeTo(0.2, 0.001));
+      expect(tts.spoken.last, 'Volumen al 20 por ciento');
+      expect(find.text('Volumen al 20 por ciento'), findsOneWidget);
+    });
+
+    testWidgets('"Alto contraste" switches the theme', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+
+      await tapText(tester, 'Alto contraste');
+      await tester.pumpAndSettle();
+
+      expect(theme.isHighContrast, isTrue);
+      expect(tts.spoken.last, 'Cambiando a alto contraste');
+
+      // El menú sigue usable en alto contraste (la respuesta visible acorta
+      // la lista: hay que desplazarse hasta la última opción)
+      await tester.scrollUntilVisible(find.text('Alto contraste'), 100);
+      expect(find.bySemanticsLabel('Opción 4, Alto contraste'), findsOneWidget);
+    });
+  });
+
+  testWidgets('tutorial explains the numbered menu', (tester) async {
+    await pumpHome(tester);
+    await openCategory(tester, 'Asistencia');
+
+    await tapText(tester, 'Tutorial');
+
+    final tutorial = tts.spoken.last;
+    expect(tutorial, contains('1, Asistencia. 2, Información.'));
+    expect(tutorial, contains('para leer tus fotos, toca 1 y luego 3'));
+  });
+}

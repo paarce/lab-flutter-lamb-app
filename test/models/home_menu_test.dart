@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/config/app_colors.dart';
+import 'package:lamb/models/app_theme.dart';
+import 'package:lamb/models/command.dart';
+import 'package:lamb/models/home_menu.dart';
+
+/// Contraste WCAG entre dos colores (1:1 a 21:1)
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final (light, dark) = la > lb ? (la, lb) : (lb, la);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+void main() {
+  group('menu structure (agreed with the product owner)', () {
+    test('home has 4 numbered options in this order', () {
+      expect(
+        HomeMenu.categories.map((c) => c.label),
+        ['Asistencia', 'Información', 'WhatsApp', 'Configuración'],
+      );
+    });
+
+    test('1 · Asistencia: compartir pantalla, tutorial, leer mis fotos', () {
+      final entries = HomeMenu.categories[0].entries;
+      expect(entries.map((e) => e.displayLabel),
+          ['Compartir pantalla', 'Tutorial', 'Leer mis fotos']);
+      expect(entries.map((e) => e.allActions.single.command), [
+        CommandType.shareScreen,
+        CommandType.playTutorial,
+        CommandType.openImageReader,
+      ]);
+    });
+
+    test('2 · Información: hora, fecha, batería, qué puedo decir', () {
+      expect(
+        HomeMenu.categories[1].entries
+            .map((e) => e.allActions.single.command),
+        [
+          CommandType.getTime,
+          CommandType.getDate,
+          CommandType.getBatteryLevel,
+          CommandType.listCommands,
+        ],
+      );
+    });
+
+    test('3 · WhatsApp: abrir WhatsApp', () {
+      expect(
+        HomeMenu.categories[2].entries.single.allActions.single.command,
+        CommandType.openWhatsApp,
+      );
+    });
+
+    test('4 · Configuración: volumen (bajar/subir), máximo, silencio, contraste',
+        () {
+      final entries = HomeMenu.categories[3].entries;
+      expect(entries, hasLength(4));
+      expect(entries[0].displayLabel, 'Volumen de la voz');
+      expect(entries[0].allActions.map((a) => a.command),
+          [CommandType.adjustVolumeDown, CommandType.adjustVolumeUp]);
+      expect(entries.skip(1).map((e) => e.allActions.single.command), [
+        CommandType.setVolumeMax,
+        CommandType.setVolumeMin,
+        CommandType.toggleContrast,
+      ]);
+    });
+
+    test('every command appears only once in the menu', () {
+      final commands = [
+        for (final c in HomeMenu.categories)
+          for (final e in c.entries)
+            for (final a in e.allActions) a.command,
+      ];
+      expect(commands.toSet(), hasLength(commands.length));
+    });
+
+    test('every action has a hint and a voice phrase', () {
+      for (final c in HomeMenu.categories) {
+        for (final e in c.entries) {
+          for (final a in e.allActions) {
+            expect(a.hint, startsWith('Toca dos veces'), reason: a.label);
+            expect(a.voicePhrase, isNotEmpty, reason: a.label);
+          }
+        }
+      }
+    });
+  });
+
+  group('colors (WCAG 2.1 AA, white text)', () {
+    test('every text/background pair of the palette has >= 4.5:1 contrast',
+        () {
+      // La lista sale de lib/config/app_colors.dart (único sitio de colores)
+      for (final (name, text, background) in AppColors.contrastPairs) {
+        expect(contrast(text, background), greaterThanOrEqualTo(4.5),
+            reason: '$name: ${contrast(text, background).toStringAsFixed(2)}:1');
+      }
+    });
+
+    test('the menu uses the colors defined in AppColors', () {
+      expect(HomeMenu.categories.map((c) => c.color), [
+        AppColors.assistance,
+        AppColors.information,
+        AppColors.whatsapp,
+        AppColors.settings,
+      ]);
+    });
+
+    test('category colors are all different', () {
+      final colors = HomeMenu.categories.map((c) => c.color).toSet();
+      expect(colors, hasLength(HomeMenu.categories.length));
+    });
+
+    test('standard theme app bar title is readable (was white on white)', () {
+      final appBar = AppTheme.buildStandardTheme().appBarTheme;
+      expect(appBar.backgroundColor, AppColors.primary);
+      expect(
+        contrast(appBar.backgroundColor!, appBar.titleTextStyle!.color!),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(appBar.foregroundColor, AppColors.onPrimary);
+    });
+  });
+
+  group('spoken texts', () {
+    test('overview reads the numbered options', () {
+      expect(
+        HomeMenu.spokenOverview,
+        '1, Asistencia. 2, Información. 3, WhatsApp. 4, Configuración.',
+      );
+    });
+
+    test('category summary read when entering a submenu', () {
+      expect(
+        HomeMenu.spokenCategory(HomeMenu.categories[0]),
+        'Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos.',
+      );
+    });
+
+    test('voice commands of a category mention its number and phrases', () {
+      final text = HomeMenu.spokenVoiceCommands(HomeMenu.categories[3]);
+      expect(text, startsWith('Opción 4 del menú, Configuración.'));
+      expect(text, contains('"bajar volumen"'));
+      expect(text, contains('"subir volumen"'));
+      expect(text, contains('y "alto contraste".'));
+    });
+
+    test('pathTo gives the "press 1, then 3" route', () {
+      expect(HomeMenu.pathTo(CommandType.openImageReader), 'toca 1 y luego 3');
+      expect(HomeMenu.pathTo(CommandType.adjustVolumeUp), 'toca 4 y luego 1');
+      expect(HomeMenu.pathTo(CommandType.cancel), isNull);
+    });
+
+    test('contents summary for TalkBack hints', () {
+      expect(HomeMenu.categories[0].contentsSummary,
+          'compartir pantalla, tutorial y leer mis fotos');
+    });
+  });
+}

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_colors.dart';
+
 /// Modos de tema disponibles en la app
 enum AppThemeMode {
   /// Tema estandar con colores accesibles
@@ -14,21 +16,22 @@ class AppTheme {
   /// Construye el tema estandar
   static ThemeData buildStandardTheme() {
     // Colores con buen contraste
-    const primaryColor = Color(0xFF1565C0); // Azul oscuro
-    const accentColor = Color(0xFFFF6F00); // Naranja oscuro
-    const backgroundColor = Colors.white;
-    const textColor = Colors.black87;
+    // Los colores viven en `lib/config/app_colors.dart`
+    const primaryColor = AppColors.primary;
+    const accentColor = AppColors.secondary;
+    const backgroundColor = AppColors.background;
+    const textColor = AppColors.text;
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorScheme: ColorScheme.light(
+      colorScheme: const ColorScheme.light(
         primary: primaryColor,
         secondary: accentColor,
         surface: backgroundColor,
-        error: Colors.red[700]!,
-        onPrimary: Colors.white,
-        onSecondary: Colors.white,
+        error: AppColors.error,
+        onPrimary: AppColors.onPrimary,
+        onSecondary: AppColors.onSecondary,
         onSurface: textColor,
       ),
       textTheme: _buildAccessibleTextTheme(textColor),
@@ -36,7 +39,7 @@ class AppTheme {
       textButtonTheme: _buildTextButtonTheme(),
       iconButtonTheme: _buildIconButtonTheme(),
       inputDecorationTheme: _buildInputDecorationTheme(primaryColor),
-      appBarTheme: _buildAppBarTheme(),
+      appBarTheme: _buildAppBarTheme(primaryColor),
       cardTheme: _buildCardTheme(),
       listTileTheme: _buildListTileTheme(),
     );
@@ -45,11 +48,11 @@ class AppTheme {
   /// Construye el tema de alto contraste (Modo Oscuro Invertido)
   static ThemeData buildHighContrastTheme() {
     // Colores con contraste maximo - Fondo negro + elementos brillantes
-    const primaryColor = Color(0xFFFFFF00); // Amarillo brillante
-    const accentColor = Color(0xFFFFFFFF); // Blanco puro
-    const backgroundColor = Color(0xFF000000); // Negro puro
-    const textColor = Color(0xFFFFFFFF); // Blanco puro
-    const surfaceColor = Color(0xFF1A1A1A); // Gris muy oscuro para cards
+    const primaryColor = AppColors.highContrastAccent;
+    const accentColor = AppColors.highContrastText;
+    const backgroundColor = AppColors.highContrastBackground;
+    const textColor = AppColors.highContrastText;
+    const surfaceColor = AppColors.highContrastSurface;
 
     return ThemeData(
       useMaterial3: true,
@@ -63,12 +66,12 @@ class AppTheme {
         secondary: accentColor,
         surface: surfaceColor,
         background: backgroundColor,
-        error: Color(0xFFFF0000), // Rojo puro
-        onPrimary: Colors.black, // Texto negro sobre amarillo
-        onSecondary: Colors.black,
+        error: AppColors.highContrastError,
+        onPrimary: AppColors.highContrastOnAccent,
+        onSecondary: AppColors.highContrastOnAccent,
         onSurface: textColor,
         onBackground: textColor,
-        onError: Colors.white,
+        onError: AppColors.highContrastText,
       ),
       textTheme: _buildAccessibleTextTheme(textColor),
       elevatedButtonTheme: _buildHighContrastElevatedButtonTheme(),
@@ -162,22 +165,32 @@ class AppTheme {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.red[700]!, width: 3),
+        borderSide: BorderSide(color: AppColors.error, width: 3),
       ),
       labelStyle: const TextStyle(fontSize: 20),
       hintStyle: TextStyle(fontSize: 20, color: Colors.grey[600]),
     );
   }
 
-  static AppBarTheme _buildAppBarTheme() {
-    return const AppBarTheme(
+  /// Barra superior azul oscuro con texto blanco (5.75:1).
+  ///
+  /// Antes solo definía texto e iconos blancos sin color de fondo: Material 3
+  /// usaba su fondo claro por defecto y el título quedaba blanco sobre blanco.
+  static AppBarTheme _buildAppBarTheme(Color primaryColor) {
+    return AppBarTheme(
       centerTitle: true,
-      titleTextStyle: TextStyle(
+      backgroundColor: primaryColor,
+      foregroundColor: AppColors.onPrimary,
+      // Sin tinte de Material 3 al desplazar (cambiaría el color de fondo)
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      titleTextStyle: const TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.bold,
-        color: Colors.white,
+        color: AppColors.onPrimary,
       ),
-      iconTheme: IconThemeData(size: 32, color: Colors.white),
+      iconTheme: const IconThemeData(size: 32, color: AppColors.onPrimary),
+      actionsIconTheme: const IconThemeData(size: 32, color: AppColors.onPrimary),
     );
   }
 
@@ -204,11 +217,11 @@ class AppTheme {
         minimumSize: const Size(200, 80),
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
         textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
-        backgroundColor: const Color(0xFFFFFF00), // Amarillo brillante
-        foregroundColor: Colors.black, // Texto negro
+        backgroundColor: AppColors.highContrastAccent, // Amarillo brillante
+        foregroundColor: AppColors.highContrastOnAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Colors.white, width: 3),
+          side: const BorderSide(color: AppColors.highContrastBorder, width: 3),
         ),
       ),
     );
@@ -220,10 +233,10 @@ class AppTheme {
         minimumSize: const Size(150, 80),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
-        foregroundColor: const Color(0xFFFFFF00), // Texto amarillo
+        foregroundColor: AppColors.highContrastAccent, // Texto amarillo
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Colors.white, width: 2),
+          side: const BorderSide(color: AppColors.highContrastBorder, width: 2),
         ),
       ),
     );
@@ -234,7 +247,7 @@ class AppTheme {
       style: IconButton.styleFrom(
         minimumSize: const Size(80, 80),
         iconSize: 40,
-        foregroundColor: const Color(0xFFFFFF00), // Íconos amarillos
+        foregroundColor: AppColors.highContrastAccent, // Íconos amarillos
       ),
     );
   }
@@ -242,51 +255,51 @@ class AppTheme {
   static InputDecorationTheme _buildHighContrastInputDecorationTheme() {
     return InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF1A1A1A), // Gris muy oscuro
+      fillColor: AppColors.highContrastSurface, // Gris muy oscuro
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.white, width: 3),
+        borderSide: const BorderSide(color: AppColors.highContrastBorder, width: 3),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.white, width: 3),
+        borderSide: const BorderSide(color: AppColors.highContrastBorder, width: 3),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFFFFF00), width: 4),
+        borderSide: const BorderSide(color: AppColors.highContrastAccent, width: 4),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFFF0000), width: 4),
+        borderSide: const BorderSide(color: AppColors.highContrastError, width: 4),
       ),
-      labelStyle: const TextStyle(fontSize: 20, color: Colors.white),
-      hintStyle: const TextStyle(fontSize: 20, color: Color(0xFFAAAAAA)),
+      labelStyle: const TextStyle(fontSize: 20, color: AppColors.highContrastBorder),
+      hintStyle: const TextStyle(fontSize: 20, color: AppColors.highContrastHint),
     );
   }
 
   static AppBarTheme _buildHighContrastAppBarTheme() {
     return const AppBarTheme(
       centerTitle: true,
-      backgroundColor: Color(0xFF000000), // Negro puro
-      foregroundColor: Color(0xFFFFFF00), // Amarillo
+      backgroundColor: AppColors.highContrastBackground, // Negro puro
+      foregroundColor: AppColors.highContrastAccent, // Amarillo
       titleTextStyle: TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.bold,
-        color: Color(0xFFFFFF00),
+        color: AppColors.highContrastAccent,
       ),
-      iconTheme: IconThemeData(size: 32, color: Color(0xFFFFFF00)),
+      iconTheme: IconThemeData(size: 32, color: AppColors.highContrastAccent),
     );
   }
 
   static CardTheme _buildHighContrastCardTheme() {
     return CardTheme(
       elevation: 0, // Sin sombra, usamos bordes
-      color: const Color(0xFF1A1A1A), // Gris muy oscuro
+      color: AppColors.highContrastSurface, // Gris muy oscuro
       margin: const EdgeInsets.all(16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Colors.white, width: 3),
+        side: const BorderSide(color: AppColors.highContrastBorder, width: 3),
       ),
     );
   }
@@ -295,8 +308,8 @@ class AppTheme {
     return const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       minVerticalPadding: 16,
-      textColor: Colors.white,
-      iconColor: Color(0xFFFFFF00),
+      textColor: AppColors.highContrastBorder,
+      iconColor: AppColors.highContrastAccent,
     );
   }
 }
