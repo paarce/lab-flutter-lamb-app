@@ -6,12 +6,14 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'models/contact.dart';
 import 'providers/contacts_provider.dart';
 import 'providers/device_contacts_provider.dart';
+import 'providers/phone_status_provider.dart';
 import 'providers/remote_control_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/voice_command_provider.dart';
 import 'screens/home_screen.dart';
 import 'services/contact_storage_service.dart';
 import 'services/device_contacts_service.dart';
+import 'services/phone_status_service.dart';
 import 'services/elevenlabs_service.dart';
 import 'firebase_options.dart';
 import 'services/firebase_signaling_service.dart';
@@ -120,6 +122,20 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider<DeviceContactsProvider>(
           create: (context) => DeviceContactsProvider(
             service: context.read<DeviceContactsService>(),
+          ),
+        ),
+
+        // Estado del teléfono (Feature 7): permisos al arrancar y checklist
+        Provider<PhoneStatusService>(
+          create: (context) => PlatformPhoneStatusService(
+            contacts: context.read<DeviceContactsService>(),
+          ),
+        ),
+
+        ChangeNotifierProvider<PhoneStatusProvider>(
+          create: (context) => PhoneStatusProvider(
+            service: context.read<PhoneStatusService>(),
+            storage: HivePhoneStatusStorage(),
           ),
         ),
 

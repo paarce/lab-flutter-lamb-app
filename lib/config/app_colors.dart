@@ -112,6 +112,18 @@ class AppColors {
   static const Color highContrastHint = Color(0xFFAAAAAA);
 
   // ========================================
+  // Estado del teléfono (permisos): icono blanco sobre estos colores
+  // ========================================
+
+  /// Concedido / activado
+  static const Color statusOk = Color(0xFF1B5E20); // verde
+  /// Falta (el icono además cambia de forma: no depende solo del color)
+  static const Color statusMissing = Color(0xFFB71C1C); // rojo oscuro
+  /// Concedido solo en parte
+  static const Color statusPartial = Color(0xFFBF360C); // naranja oscuro
+  static const Color onStatus = Colors.white;
+
+  // ========================================
   // Combinaciones que comprueba el test de contraste
   // ========================================
 
@@ -128,6 +140,9 @@ class AppColors {
     ('Botón de voz en reposo', onPrimary, primary),
     ('Botón de voz escuchando', onError, error),
     ('Barra superior', onPrimary, primary),
+    ('Estado: concedido', onStatus, statusOk),
+    ('Estado: falta', onStatus, statusMissing),
+    ('Estado: parcial', onStatus, statusPartial),
     ('Alto contraste: texto', highContrastText, highContrastBackground),
     ('Alto contraste: amarillo', highContrastAccent, highContrastBackground),
     ('Alto contraste: sobre amarillo', highContrastOnAccent, highContrastAccent),

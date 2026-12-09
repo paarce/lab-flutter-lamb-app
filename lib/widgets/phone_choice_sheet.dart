@@ -63,6 +63,15 @@ class PhoneChoiceSheet extends StatefulWidget {
     );
   }
 
+  /// Dígito a dígito, para que la voz no lea "cuatrocientos catorce millones...".
+  /// Si empieza por "+" dice "más": así se entiende que lo primero es el
+  /// prefijo del país ("más 5 8, 4 1 4 ...").
+  static String spokenNumber(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '').split('').join(' ');
+    final hasPlus = RegExp(r'^[^\d]*\+').hasMatch(raw);
+    return hasPlus ? 'más $digits' : digits;
+  }
+
   @override
   State<PhoneChoiceSheet> createState() => _PhoneChoiceSheetState();
 }
@@ -92,18 +101,9 @@ class _PhoneChoiceSheetState extends State<PhoneChoiceSheet> {
   String get spokenText {
     final options = [
       for (var i = 0; i < _choices.length; i++)
-        'Opción ${i + 1}, ${_choices[i].label ?? 'número'}, ${spokenNumber(_choices[i].raw)}.',
+        'Opción ${i + 1}, ${_choices[i].label ?? 'número'}, ${PhoneChoiceSheet.spokenNumber(_choices[i].raw)}.',
     ];
     return '${widget.contact.name} tiene varios números. Elige uno. ${options.join(' ')}';
-  }
-
-  /// Dígito a dígito, para que la voz no lea "cuatrocientos catorce millones...".
-  /// Si empieza por "+" dice "más": así se entiende que lo primero es el
-  /// prefijo del país ("más 5 8, 4 1 4 ...").
-  static String spokenNumber(String raw) {
-    final digits = raw.replaceAll(RegExp(r'\D'), '').split('').join(' ');
-    final hasPlus = RegExp(r'^[^\d]*\+').hasMatch(raw);
-    return hasPlus ? 'más $digits' : digits;
   }
 
   Future<void> _readAloud() async {
