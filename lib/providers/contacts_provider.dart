@@ -1,7 +1,6 @@
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
 import '../models/contact.dart';
 import '../services/contact_storage_service.dart';
@@ -21,7 +20,6 @@ import '../services/contact_storage_service.dart';
 /// ```
 class ContactsProvider extends ChangeNotifier {
   final ContactStorageService _storageService;
-  final Uuid _uuid = const Uuid();
 
   List<Contact> _contacts = [];
   bool _isLoading = false;
@@ -61,7 +59,7 @@ class ContactsProvider extends ChangeNotifier {
       notifyListeners();
 
       await _storageService.init();
-      _contacts = _storageService.getAll();
+      _contacts = _sorted(_storageService.getAll());
 
       developer.log(
         'Loaded ${_contacts.length} contacts',
@@ -93,7 +91,7 @@ class ContactsProvider extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
-      _contacts = _storageService.getAll();
+      _contacts = _sorted(_storageService.getAll());
     } catch (e, stackTrace) {
       developer.log(
         'Failed to load contacts',
@@ -108,56 +106,65 @@ class ContactsProvider extends ChangeNotifier {
     }
   }
 
-  /// Adds a new contact
+  /// Anota que se acaba de abrir el chat de un contacto (**recientes**)
   ///
-  /// Returns the created contact, or null if failed
-  /// Throws [StateError] if max contacts reached
-  Future<Contact?> addContact({
+  /// Se llama sola después de abrir un chat con éxito: el usuario no tiene que
+  /// guardar nada. Se conservan los [maxContacts] últimos; si ya hay 8 y este es
+  /// nuevo, se descarta el más antiguo. Abrir de nuevo un contacto ya guardado lo
+  /// sube al principio (sin duplicarlo) y actualiza su número por si cambió en la
+  /// agenda.
+  ///
+  /// [id] es el identificador del contacto en la agenda del teléfono. [phoneNumber]
+  /// debe venir ya en formato internacional (`+584141234567`).
+  ///
+  /// Nunca lanza: si falla el guardado solo se registra, porque no debe impedir
+  /// que el chat se abra.
+  Future<void> recordChatOpened({
+    required String id,
     required String name,
     required String phoneNumber,
+    DateTime? openedAt,
   }) async {
-    developer.log(
-      'Adding contact: $name',
-      name: 'ContactsProvider',
-    );
-
-    if (!canAddMore) {
-      _error = 'No puedes agregar más de $maxContacts contactos';
-      notifyListeners();
-      return null;
-    }
-
     try {
-      _error = null;
+      final saved = _sorted(_storageService.getAll());
+      final existing = _storageService.getById(id);
 
-      final contact = Contact(
-        id: _uuid.v4(),
+      if (existing == null && saved.length >= maxContacts) {
+        // El más antiguo es el último de la lista ordenada por recientes
+        await _storageService.delete(saved.last.id);
+      }
+
+      await _storageService.save(Contact(
+        id: id,
         name: name.trim(),
-        phoneNumber: _sanitizePhoneNumber(phoneNumber),
-        sortOrder: _contacts.length,
-      );
+        phoneNumber: phoneNumber,
+        createdAt: existing?.createdAt,
+        lastOpenedAt: openedAt ?? DateTime.now(),
+      ));
 
-      await _storageService.save(contact);
-      _contacts = _storageService.getAll();
-
-      developer.log(
-        'Contact added: ${contact.id}',
-        name: 'ContactsProvider',
-      );
-
+      _error = null;
+      _contacts = _sorted(_storageService.getAll());
       notifyListeners();
-      return contact;
     } catch (e, stackTrace) {
       developer.log(
-        'Failed to add contact',
+        'Failed to record recent chat',
         name: 'ContactsProvider',
         error: e,
         stackTrace: stackTrace,
       );
-      _error = 'Error guardando contacto';
-      notifyListeners();
-      return null;
     }
+  }
+
+  /// Más reciente primero. Los guardados antes de existir `lastOpenedAt` van al
+  /// final.
+  List<Contact> _sorted(List<Contact> contacts) {
+    final sorted = List<Contact>.of(contacts);
+    sorted.sort((a, b) {
+      final byRecency = (b.lastOpenedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(a.lastOpenedAt ?? DateTime.fromMillisecondsSinceEpoch(0));
+      return byRecency != 0 ? byRecency : a.name.compareTo(b.name);
+    });
+    return sorted;
   }
 
   /// Updates an existing contact
@@ -171,7 +178,7 @@ class ContactsProvider extends ChangeNotifier {
       _error = null;
 
       await _storageService.save(contact);
-      _contacts = _storageService.getAll();
+      _contacts = _sorted(_storageService.getAll());
 
       developer.log(
         'Contact updated: ${contact.name}',
@@ -204,7 +211,7 @@ class ContactsProvider extends ChangeNotifier {
       _error = null;
 
       await _storageService.delete(id);
-      _contacts = _storageService.getAll();
+      _contacts = _sorted(_storageService.getAll());
 
       developer.log(
         'Contact deleted',
@@ -268,24 +275,6 @@ class ContactsProvider extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
-  }
-
-  /// Sanitizes phone number by removing spaces and dashes
-  String _sanitizePhoneNumber(String phone) {
-    // Remove spaces, dashes, parentheses
-    var sanitized = phone.replaceAll(RegExp(r'[\s\-\(\)]'), '');
-
-    // Ensure it starts with + for international format
-    if (!sanitized.startsWith('+')) {
-      // Assume Mexico if no country code
-      if (!sanitized.startsWith('52')) {
-        sanitized = '+52$sanitized';
-      } else {
-        sanitized = '+$sanitized';
-      }
-    }
-
-    return sanitized;
   }
 
   /// Normalizes a string for fuzzy matching

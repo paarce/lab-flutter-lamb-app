@@ -9,7 +9,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [1.6.0] - 2026-12-09
 
-### 💬 Funcionalidad 5: Integración de WhatsApp (contactos favoritos)
+### 💬 Funcionalidad 5: Integración de WhatsApp (contactos del dispositivo y recientes)
 
 #### Agregado
 - **Contactos favoritos de WhatsApp** (hasta 8): pantalla para verlos, añadirlos, editarlos y quitarlos, guardados en el dispositivo con Hive
@@ -17,6 +17,16 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
   - Si el nombre no está en favoritos, la app lo explica y dice dónde añadirlo
 - Opción **3 · WhatsApp → 2 · Mis contactos** en el menú numerado, y comando de voz "mis contactos"
 - `CommandType.openWhatsAppContacts` y `runCommand(..., parameters:)` para ejecutar desde un botón lo mismo que el parser de voz
+
+#### Cambiado (contactos del dispositivo)
+- **Los contactos se leen de la agenda del teléfono**: ya no se teclea ningún número. Se elimina el formulario manual (`contact_configuration_screen`)
+- Permiso de contactos (`READ_CONTACTS` / `NSContactsUsageDescription`) pedido **una sola vez**, con explicación previa, al entrar en "Mis contactos"
+- "Chat de María" busca primero en favoritos y luego en **toda** la agenda: un contacto con un único móvil se abre directamente; varios resultados o varios números sin móvil abren la búsqueda para elegir
+- Los números se normalizan a formato internacional con `phone_numbers_parser`. País por defecto: **Venezuela (+58)**, fijo y no dependiente del idioma del teléfono; se quita el 0 nacional (`0414 123 4567` → `+584141234567`). Antes, `ContactsProvider` suponía **México (+52)** para cualquier número sin prefijo
+- **Recientes automáticos** en lugar de favoritos manuales: cada chat abierto con éxito desde la app (por botones o por voz) queda anotado solo, y "Mis contactos" muestra los 8 últimos. El usuario no tiene que teclear ni guardar nada. Abrir de nuevo un contacto lo sube al principio sin duplicarlo; el 9º expulsa al más antiguo; un chat que falla no se anota
+- Tocar un contacto en la búsqueda abre su chat directamente (se elimina la hoja de acciones)
+- `Contact` gana el campo opcional `lastOpenedAt` (Hive campo 5; compatible con lo ya guardado)
+- Se elimina la dependencia `uuid`; se añaden `flutter_contacts` y `phone_numbers_parser`
 
 #### Cambiado
 - Rama actualizada con `main` tras el menú numerado: se elimina `voice_command_screen.dart`, y el tutorial y los listados "comandos de WhatsApp" salen de `HomeMenu`

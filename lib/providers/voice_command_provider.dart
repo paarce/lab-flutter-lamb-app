@@ -8,6 +8,7 @@ import '../errors/app_error.dart';
 import '../models/command.dart';
 import '../models/home_menu.dart';
 import '../screens/image_reader_screen.dart';
+import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
 import '../screens/whatsapp_screen.dart';
 import '../services/elevenlabs_service.dart';
@@ -17,6 +18,7 @@ import '../services/tts/tts_service.dart';
 import '../services/whatsapp_service.dart';
 import '../utils/nlp_parser.dart';
 import 'contacts_provider.dart';
+import 'device_contacts_provider.dart';
 import 'theme_provider.dart';
 
 /// Estados del sistema de comandos de voz
@@ -56,8 +58,11 @@ class VoiceCommandProvider extends ChangeNotifier {
   final LLMParserService? _llmParserService;
   final WhatsAppService _whatsAppService;
 
-  /// Contactos favoritos de WhatsApp ("chat de María")
+  /// Chats recientes de WhatsApp (los 8 últimos abiertos desde la app)
   final ContactsProvider? _contactsProvider;
+
+  /// Agenda del teléfono: "chat de María" busca aquí si no está en los recientes
+  final DeviceContactsProvider? _deviceContactsProvider;
 
   /// Callback para navegacion (configurado por la screen)
   void Function(Widget screen)? _navigationCallback;
@@ -105,13 +110,15 @@ class VoiceCommandProvider extends ChangeNotifier {
     LLMParserService? llmParserService,
     WhatsAppService? whatsAppService,
     ContactsProvider? contactsProvider,
+    DeviceContactsProvider? deviceContactsProvider,
   })  : _sttService = sttService,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
         _llmParserService = llmParserService,
         _whatsAppService = whatsAppService ?? WhatsAppService(),
-        _contactsProvider = contactsProvider;
+        _contactsProvider = contactsProvider,
+        _deviceContactsProvider = deviceContactsProvider;
 
   // ========================================
   // Menú numerado (Funcionalidad 3.1)
@@ -153,7 +160,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// comparten implementación.
   ///
   /// [parameters] son los mismos que extrae el parser de voz (por ejemplo
-  /// `{'contact': 'María'}` para abrir el chat de un favorito).
+  /// `{'contact': 'María'}` para abrir el chat de un contacto reciente).
   Future<void> runCommand(
     CommandType type, {
     Map<String, dynamic>? parameters,
@@ -186,9 +193,13 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Ejecuta una acción de WhatsApp; si falla, publica el error para que la
   /// pantalla visible lo muestre con `ErrorHandlerService` (diálogo + voz)
-  Future<void> _runWhatsApp(Future<void> Function() action) async {
+  ///
+  /// Devuelve `true` si la acción terminó bien (así se puede anotar el chat como
+  /// reciente solo cuando de verdad se abrió).
+  Future<bool> _runWhatsApp(Future<void> Function() action) async {
     try {
       await action();
+      return true;
     } on AppError catch (e) {
       developer.log(
         'WhatsApp action failed: ${e.code}',
@@ -197,7 +208,77 @@ class VoiceCommandProvider extends ChangeNotifier {
       );
       _pendingError = e;
       notifyListeners();
+      return false;
     }
+  }
+
+  /// "Chat de María" cuando María no está entre los recientes: busca en la agenda del teléfono
+  ///
+  /// - Un contacto con un número claro (su único móvil) → abre el chat.
+  /// - Varios contactos con ese nombre, o un contacto con varios números sin
+  ///   móvil → abre la pantalla de búsqueda ya filtrada para elegir.
+  /// - Sin resultados → lo dice y lo deja visible.
+  /// - Sin permiso → lo explica y lleva a "Mis contactos", que lo pide.
+  Future<void> _openFromDeviceContacts(String name) async {
+    final device = _deviceContactsProvider;
+    if (device == null) {
+      await _say('No encontré a $name.', show: true);
+      return;
+    }
+
+    await device.ensureLoaded();
+    if (!device.hasAccess) {
+      await _ttsService.speak(
+        'Para buscar a $name necesito ver tus contactos. '
+        'Te llevo a Mis contactos para dar el permiso.',
+      );
+      _navigate(const WhatsAppScreen());
+      return;
+    }
+
+    final matches = device.search(name);
+    developer.log(
+      'Device contacts matching "$name": ${matches.length}',
+      name: 'VoiceCommandProvider',
+    );
+
+    if (matches.isEmpty) {
+      await _say('No encontré a $name en tus contactos.', show: true);
+      return;
+    }
+
+    final only = matches.length == 1 ? matches.first : null;
+    final phone = only?.autoPhone;
+    if (only != null && phone != null) {
+      await _ttsService.speak('Abriendo chat de ${only.name}');
+      final opened = await _runWhatsApp(
+        () => _whatsAppService.openChatByPhone(phone.international),
+      );
+      if (opened) {
+        await _contactsProvider?.recordChatOpened(
+          id: only.id,
+          name: only.name,
+          phoneNumber: phone.international,
+        );
+      }
+      return;
+    }
+
+    await _ttsService.speak(
+      only != null
+          ? '${only.name} tiene varios números. Elige cuál usar.'
+          : 'Encontré ${matches.length} contactos. Elige uno.',
+    );
+    _navigate(ContactSearchScreen(initialQuery: name));
+  }
+
+  void _navigate(Widget screen) {
+    final callback = _navigationCallback;
+    if (callback == null) {
+      developer.log('Navigation callback not set', name: 'VoiceCommandProvider');
+      return;
+    }
+    callback(screen);
   }
 
   /// Habla [text] y, si [show], lo deja visible en pantalla
@@ -475,19 +556,20 @@ class VoiceCommandProvider extends ChangeNotifier {
               'Opening WhatsApp chat for contact: ${contact.name}',
               name: 'VoiceCommandProvider',
             );
-            await _runWhatsApp(
+            final opened = await _runWhatsApp(
               () => _whatsAppService.openChatByPhone(contact.phoneNumber),
             );
+            if (opened) {
+              // Sube al principio de los recientes
+              await _contactsProvider?.recordChatOpened(
+                id: contact.id,
+                name: contact.name,
+                phoneNumber: contact.phoneNumber,
+              );
+            }
           } else {
-            developer.log(
-              'Contact not found in favorites: $contactName',
-              name: 'VoiceCommandProvider',
-            );
-            await _say(
-              'No encontré a $contactName en tus contactos favoritos. '
-              'Puedes agregarlo en WhatsApp, opción 2, Mis contactos.',
-              show: true,
-            );
+            // No está entre los recientes: buscar en toda la agenda del teléfono
+            await _openFromDeviceContacts(contactName);
           }
         }
         _resetUnknownCounter();

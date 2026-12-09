@@ -3,41 +3,26 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/config/menu_layout.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/models/command.dart';
 import 'package:lamb/models/contact.dart';
 import 'package:lamb/providers/contacts_provider.dart';
+import 'package:lamb/providers/device_contacts_provider.dart';
+import 'package:lamb/screens/contact_search_screen.dart';
+import 'package:lamb/services/device_contacts_service.dart';
 import 'package:lamb/providers/theme_provider.dart';
 import 'package:lamb/providers/voice_command_provider.dart';
 import 'package:lamb/screens/home_screen.dart';
+import 'package:lamb/screens/whatsapp_screen.dart';
 import 'package:lamb/services/system_info_service.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/whatsapp_service.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/image_reader_fakes.dart';
-
-class FakeWhatsAppService implements WhatsAppService {
-  int opened = 0;
-  final List<String> chatsOpened = [];
-  AppError? error;
-
-  @override
-  Future<void> openWhatsApp() async {
-    if (error != null) throw error!;
-    opened++;
-  }
-
-  @override
-  Future<void> openChatByPhone(String phoneNumber) async {
-    if (error != null) throw error!;
-    chatsOpened.add(phoneNumber);
-  }
-
-  @override
-  Future<bool> isInstalled() async => error == null;
-}
+import '../helpers/whatsapp_fakes.dart';
 
 void main() {
   const systemInfoChannel = MethodChannel('com.accessibilityapp/system_info');
@@ -49,6 +34,9 @@ void main() {
   late FakeWhatsAppService whatsapp;
   late VoiceCommandProvider provider;
   late ContactsProvider contacts;
+  late FakeDeviceContactsService deviceService;
+  late DeviceContactsProvider deviceContacts;
+  late List<Widget> navigated;
 
   setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -61,6 +49,11 @@ void main() {
         Contact(id: '1', name: 'María', phoneNumber: '+34600111222'),
       ]),
     );
+    deviceService = FakeDeviceContactsService(
+      contacts: [lopez, perez, gomez, ruiz],
+    );
+    deviceContacts = DeviceContactsProvider(service: deviceService);
+    await deviceContacts.refresh();
     provider = VoiceCommandProvider(
       sttService: FakeSpeechService(),
       ttsService: tts,
@@ -68,7 +61,10 @@ void main() {
       systemInfoService: SystemInfoService(),
       whatsAppService: whatsapp,
       contactsProvider: contacts,
+      deviceContactsProvider: deviceContacts,
     );
+    navigated = [];
+    provider.setNavigationCallback(navigated.add);
     // La app lo hace al arrancar (main.dart)
     await contacts.init();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -104,6 +100,8 @@ void main() {
           ChangeNotifierProvider<ThemeProvider>.value(value: theme),
           ChangeNotifierProvider<VoiceCommandProvider>.value(value: provider),
           ChangeNotifierProvider<ContactsProvider>.value(value: contacts),
+          ChangeNotifierProvider<DeviceContactsProvider>.value(value: deviceContacts),
+          Provider<WhatsAppService>.value(value: whatsapp),
         ],
         child: Consumer<ThemeProvider>(
           builder: (_, themeProvider, __) => MaterialApp(
@@ -346,7 +344,7 @@ void main() {
     });
   });
 
-  group('3 · WhatsApp (contactos favoritos)', () {
+  group('3 · WhatsApp (recientes y agenda)', () {
     testWidgets('has "Abrir WhatsApp" and "Mis contactos"', (tester) async {
       await pumpHome(tester);
       await openCategory(tester, 'WhatsApp');
@@ -368,7 +366,7 @@ void main() {
           reason: 'the favorites screen lists the saved contact');
     });
 
-    test('"chat de María" opens that favorite\'s chat by phone number',
+    test('"chat de María" opens that recent chat by phone number',
         () async {
       await provider.runCommand(
         CommandType.openWhatsApp,
@@ -380,17 +378,117 @@ void main() {
       expect(tts.spoken.last, 'Abriendo chat de María');
     });
 
-    test('a contact that is not a favorite is explained, not opened', () async {
-      await provider.runCommand(
-        CommandType.openWhatsApp,
-        parameters: {'contact': 'Pedro'},
-      );
+    group('"chat de ..." searches the whole phone agenda', () {
+      test('a single contact with one mobile opens its chat directly', () async {
+        // "Pérez" no es reciente, pero sí un contacto de la agenda
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
 
-      expect(whatsapp.chatsOpened, isEmpty);
-      expect(whatsapp.opened, 0);
-      expect(tts.spoken.last, contains('No encontré a Pedro'));
-      expect(tts.spoken.last, contains('opción 2, Mis contactos'));
-      expect(provider.lastResponse, contains('Pedro'));
+        expect(whatsapp.chatsOpened, ['+34600333444']);
+        expect(tts.spoken.last, 'Abriendo chat de María Pérez');
+        expect(navigated, isEmpty);
+      });
+
+      test('a chat opened by voice is saved as a recent by itself', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(contacts.contacts.first.name, 'María Pérez');
+        expect(contacts.contacts.first.phoneNumber, '+34600333444');
+      });
+
+      test('a chat that fails to open is not saved as a recent', () async {
+        whatsapp.error = AppError(
+          category: ErrorCategory.platformChannel,
+          code: 'NOT_FOUND',
+          userMessage: 'WhatsApp no está instalado en este dispositivo',
+        );
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(contacts.contacts.any((c) => c.name == 'María Pérez'), isFalse);
+      });
+
+      test('several contacts match: opens the search to choose', () async {
+        // "z" aparece en López, Pérez, Gómez y Ruiz, y en ningún reciente
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'z'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty, reason: 'ambiguous: nothing opened');
+        final screen = navigated.single as ContactSearchScreen;
+        expect(screen.initialQuery, 'z');
+        expect(tts.spoken.last, 'Encontré 4 contactos. Elige uno.');
+      });
+
+      test('one contact with several numbers and no mobile: asks which', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'gómez'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect((navigated.single as ContactSearchScreen).initialQuery, 'gómez');
+        expect(tts.spoken.last, contains('varios números'));
+      });
+
+      test('one contact with two mobiles: asks which', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'ruiz'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(navigated.single, isA<ContactSearchScreen>());
+      });
+
+      test('nobody with that name: says so and shows it', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'Pedro'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(navigated, isEmpty);
+        expect(tts.spoken.last, 'No encontré a Pedro en tus contactos.');
+        expect(provider.lastResponse, contains('Pedro'));
+      });
+
+      test('no permission: explains and goes to "Mis contactos" (no dialog)',
+          () async {
+        deviceService.access = ContactsAccess.notDetermined;
+        await deviceContacts.refresh();
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(deviceService.requests, 0,
+            reason: 'the system dialog is only shown from the contacts screen');
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(tts.spoken.last, contains('necesito ver tus contactos'));
+        expect(navigated.single, isA<WhatsAppScreen>());
+      });
+
+      test('recent chats still win over the agenda', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'maria'},
+        );
+
+        // El reciente "María" (+34600111222) se abre sin buscar en la agenda
+        expect(whatsapp.chatsOpened, ['+34600111222']);
+        expect(navigated, isEmpty);
+      });
     });
 
     test('no contact: just opens WhatsApp', () async {

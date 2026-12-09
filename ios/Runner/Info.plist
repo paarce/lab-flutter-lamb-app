@@ -32,6 +32,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Para la ayuda remota de un familiar.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Para abrir el chat de WhatsApp de la persona que elijas. Tus contactos no salen del teléfono.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Para que puedas hablarle a la aplicación y hacer preguntas sobre tus fotos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

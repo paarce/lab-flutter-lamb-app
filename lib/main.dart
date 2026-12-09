@@ -5,11 +5,13 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 import 'models/contact.dart';
 import 'providers/contacts_provider.dart';
+import 'providers/device_contacts_provider.dart';
 import 'providers/remote_control_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/voice_command_provider.dart';
 import 'screens/home_screen.dart';
 import 'services/contact_storage_service.dart';
+import 'services/device_contacts_service.dart';
 import 'services/elevenlabs_service.dart';
 import 'firebase_options.dart';
 import 'services/firebase_signaling_service.dart';
@@ -109,6 +111,18 @@ class MyApp extends StatelessWidget {
           create: (_) => ContactStorageService(),
         ),
 
+        // Agenda del teléfono (Feature 5): el permiso se pide al entrar en
+        // "Mis contactos", no al arrancar
+        Provider<DeviceContactsService>(
+          create: (_) => FlutterDeviceContactsService(),
+        ),
+
+        ChangeNotifierProvider<DeviceContactsProvider>(
+          create: (context) => DeviceContactsProvider(
+            service: context.read<DeviceContactsService>(),
+          ),
+        ),
+
         // Contacts Provider (Feature 5 - WhatsApp Integration)
         ChangeNotifierProvider<ContactsProvider>(
           create: (context) {
@@ -143,6 +157,7 @@ class MyApp extends StatelessWidget {
             whatsAppService: context.read<WhatsAppService>(),
             llmParserService: context.read<LLMParserService>(),
             contactsProvider: context.read<ContactsProvider>(),
+            deviceContactsProvider: context.read<DeviceContactsProvider>(),
           ),
         ),
       ],

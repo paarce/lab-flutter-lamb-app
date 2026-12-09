@@ -37,12 +37,18 @@ class Contact extends HiveObject {
   @HiveField(4)
   final DateTime createdAt;
 
+  /// Última vez que se abrió su chat desde la app. Ordena los **recientes**.
+  /// Es `null` en los contactos guardados antes de existir este campo.
+  @HiveField(5)
+  DateTime? lastOpenedAt;
+
   Contact({
     required this.id,
     required this.name,
     required this.phoneNumber,
     this.sortOrder,
     DateTime? createdAt,
+    this.lastOpenedAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   /// Creates a copy of this contact with optional field updates
@@ -50,6 +56,7 @@ class Contact extends HiveObject {
     String? name,
     String? phoneNumber,
     int? sortOrder,
+    DateTime? lastOpenedAt,
   }) {
     return Contact(
       id: id,
@@ -57,6 +64,7 @@ class Contact extends HiveObject {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
     );
   }
 

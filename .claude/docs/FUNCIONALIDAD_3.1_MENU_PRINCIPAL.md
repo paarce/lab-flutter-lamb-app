@@ -26,7 +26,7 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 2 → 4 | Qué puedo decir | "comandos disponibles" |
 | **3** | **WhatsApp** | |
 | 3 → 1 | Abrir WhatsApp | "abrir WhatsApp" |
-| 3 → 2 | Mis contactos (contactos favoritos de WhatsApp) | "mis contactos". Además, sin botón: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese favorito |
+| 3 → 2 | Mis contactos (chats recientes y búsqueda en la agenda del teléfono) | "mis contactos". Además, sin botón: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese contacto (ver [FUNCIONALIDAD_5.1](./FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md)) |
 | **4** | **Configuración** | |
 | 4 → 1 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |
 | 4 → 2 | Volumen máximo | "volumen al máximo" |

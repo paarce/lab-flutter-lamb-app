@@ -5,22 +5,25 @@ import 'package:provider/provider.dart';
 
 import '../models/contact.dart';
 import '../providers/contacts_provider.dart';
+import '../providers/device_contacts_provider.dart';
 import '../services/error_handler_service.dart';
 import '../services/tts/tts_service.dart';
 import '../services/whatsapp_service.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
 import '../widgets/contact_card.dart';
-import 'contact_configuration_screen.dart';
+import '../widgets/contacts_permission_prompt.dart';
+import 'contact_search_screen.dart';
 
-/// WhatsApp favorite contacts screen
+/// Mis contactos de WhatsApp (Feature 5)
 ///
-/// Features:
-/// - Display up to 8 favorite contacts
-/// - Tap contact to open WhatsApp chat
-/// - Long-press to edit contact
-/// - Add new contacts button
-/// - Full accessibility support
+/// - **Recientes** (los 8 últimos chats abiertos desde la app) arriba, en botones
+///   grandes: tocar abre el chat. Se llenan solos, el usuario no guarda nada;
+///   mantener pulsado permite quitar uno que no quiera ver.
+/// - **Buscar en mis contactos** abre la agenda del teléfono: no se teclea ningún
+///   número, se leen del dispositivo.
+/// - El permiso de contactos se pide aquí, una sola vez, con una explicación
+///   antes del diálogo del sistema.
 class WhatsAppScreen extends StatefulWidget {
   const WhatsAppScreen({super.key});
 
@@ -33,197 +36,127 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
   void initState() {
     super.initState();
 
-    // Announce screen for TalkBack
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final tts = context.read<TTSService>();
-      tts.speak('Pantalla de WhatsApp. Tus contactos favoritos.');
+      if (!mounted) return;
+      // Si ya hay permiso, carga la agenda; si no, no pregunta (lo hace el botón)
+      context.read<DeviceContactsProvider>().refresh();
+      context.read<TTSService>().speak('Mis contactos de WhatsApp.');
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ContactsProvider>(
-      builder: (context, contactsProvider, _) {
+    return Consumer2<ContactsProvider, DeviceContactsProvider>(
+      builder: (context, recents, device, _) {
         return BaseScreenLayout(
-          title: 'WhatsApp',
-          showBackButton: true,
-          content: _buildContent(contactsProvider),
-          footerActions: _buildFooterActions(contactsProvider),
+          title: 'Mis contactos',
+          content: _buildContent(recents, device),
+          footerActions: device.hasAccess
+              ? [
+                  AccessibleButton(
+                    label: 'Buscar en mis contactos',
+                    icon: Icons.search,
+                    semanticHint: 'Toca dos veces para buscar un contacto de tu agenda y abrir su chat',
+                    onPressed: _openSearch,
+                  ),
+                ]
+              : const [],
         );
       },
     );
   }
 
-  List<Widget> _buildContent(ContactsProvider provider) {
-    final widgets = <Widget>[];
+  List<Widget> _buildContent(ContactsProvider recents, DeviceContactsProvider device) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    // Loading state
-    if (provider.isLoading) {
-      widgets.add(
-        const Center(
-          child: Padding(
-            padding: EdgeInsets.all(32.0),
-            child: CircularProgressIndicator(),
-          ),
-        ),
-      );
-      return widgets;
+    // Sin permiso: explicar y pedirlo (no se ve nada más hasta decidir)
+    if (!device.hasAccess) {
+      return [ContactsPermissionPrompt(provider: device)];
     }
 
-    // Error state
-    if (provider.error != null) {
-      widgets.add(
-        Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              provider.error!,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-                fontSize: 20,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      );
+    if (recents.isLoading) {
+      return const [
+        Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())),
+      ];
     }
 
-    // Header
-    widgets.add(
+    return [
       Semantics(
         header: true,
         child: Text(
-          'Contactos Favoritos',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
+          'Recientes',
+          style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: onSurface),
         ),
       ),
-    );
-
-    widgets.add(const SizedBox(height: 8));
-
-    // Contact count
-    widgets.add(
-      Semantics(
-        readOnly: true,
-        child: Text(
-          '${provider.count} de ${provider.maxContacts} contactos',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                fontSize: 20,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      ),
-    );
-
-    widgets.add(const SizedBox(height: 16));
-
-    // Contact list
-    if (provider.contacts.isEmpty) {
-      widgets.add(
+      const SizedBox(height: 16),
+      if (recents.contacts.isEmpty)
         Semantics(
           readOnly: true,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32.0),
+            padding: const EdgeInsets.symmetric(vertical: 24),
             child: Column(
               children: [
-                Icon(
-                  Icons.people_outline,
-                  size: 64,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                Icon(Icons.history, size: 64, color: onSurface),
                 const SizedBox(height: 16),
                 Text(
-                  'No tienes contactos favoritos',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: 24,
-                      ),
+                  'Aún no has abierto ningún chat',
                   textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: onSurface),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Agrega hasta 8 contactos para abrirlos por voz',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontSize: 18,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  'Busca un contacto de tu agenda y abre su chat. Aparecerá aquí para la próxima vez.',
                   textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, color: onSurface),
                 ),
               ],
             ),
           ),
-        ),
-      );
-    } else {
-      for (final contact in provider.contacts) {
-        widgets.add(
+        )
+      else
+        for (final contact in recents.contacts)
           ContactCard(
             contact: contact,
             onTap: () => _openChat(contact),
-            onLongPress: () => _editContact(contact),
+            onLongPress: () => _confirmRemove(contact),
           ),
-        );
-      }
-    }
-
-    // Add some bottom padding for the footer
-    widgets.add(const SizedBox(height: 100));
-
-    return widgets;
+      if (device.hasLimitedAccess)
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Text(
+            'Solo ves los contactos que compartiste con la aplicación.',
+            style: TextStyle(fontSize: 20, color: onSurface),
+          ),
+        ),
+      // Espacio para que el contenido no quede detrás del botón fijo
+      const SizedBox(height: 100),
+    ];
   }
 
-  List<Widget> _buildFooterActions(ContactsProvider provider) {
-    final actions = <Widget>[];
-
-    // Add contact button (if not at max)
-    if (provider.canAddMore) {
-      actions.add(
-        AccessibleButton(
-          label: 'Agregar Contacto',
-          icon: Icons.person_add,
-          semanticHint: 'Toca dos veces para agregar un nuevo contacto favorito',
-          onPressed: () => _addContact(),
-        ),
-      );
-    } else {
-      actions.add(
-        Semantics(
-          readOnly: true,
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              'Has alcanzado el máximo de ${provider.maxContacts} contactos',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    fontSize: 20,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return actions;
+  void _openSearch() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ContactSearchScreen()),
+    );
   }
 
   Future<void> _openChat(Contact contact) async {
-    developer.log(
-      'Opening chat for: ${contact.name}',
-      name: 'WhatsAppScreen',
-    );
+    developer.log('Opening chat for: ${contact.name}', name: 'WhatsAppScreen');
 
     final tts = context.read<TTSService>();
-    final whatsAppService = context.read<WhatsAppService>();
+    final whatsApp = context.read<WhatsAppService>();
+
+    final recents = context.read<ContactsProvider>();
 
     await tts.speak('Abriendo chat de ${contact.name}');
-
     try {
-      await whatsAppService.openChatByPhone(contact.phoneNumber);
+      await whatsApp.openChatByPhone(contact.phoneNumber);
+      // Sube al principio de los recientes
+      await recents.recordChatOpened(
+        id: contact.id,
+        name: contact.name,
+        phoneNumber: contact.phoneNumber,
+      );
     } catch (e, stackTrace) {
       developer.log(
         'Failed to open chat',
@@ -231,7 +164,6 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
         error: e,
         stackTrace: stackTrace,
       );
-
       if (mounted) {
         await ErrorHandlerService.handleError(
           context: context,
@@ -242,28 +174,47 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
     }
   }
 
-  void _editContact(Contact contact) {
-    developer.log(
-      'Editing contact: ${contact.name}',
-      name: 'WhatsAppScreen',
-    );
+  Future<void> _confirmRemove(Contact contact) async {
+    final recents = context.read<ContactsProvider>();
+    final tts = context.read<TTSService>();
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ContactConfigurationScreen(contact: contact),
+    final remove = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Semantics(
+          liveRegion: true,
+          child: Text(
+            '¿Quitar a ${contact.name} de los recientes?',
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          ),
+        ),
+        content: const Text(
+          'Seguirá en la agenda de tu teléfono y podrás volver a abrir su chat.',
+          style: TextStyle(fontSize: 22),
+        ),
+        actions: [
+          AccessibleButton(
+            label: 'Quitar',
+            icon: Icons.delete_outline,
+            isDestructive: true,
+            semanticHint: 'Toca dos veces para quitarlo de los recientes',
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+          const SizedBox(height: 16),
+          AccessibleButton(
+            label: 'Cancelar',
+            icon: Icons.close,
+            semanticHint: 'Toca dos veces para dejarlo como está',
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+        ],
       ),
     );
-  }
 
-  void _addContact() {
-    developer.log('Adding new contact', name: 'WhatsAppScreen');
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const ContactConfigurationScreen(),
-      ),
-    );
+    if (remove == true) {
+      final ok = await recents.deleteContact(contact.id);
+      if (ok) await tts.speak('${contact.name} ya no está en los recientes');
+    }
   }
 }

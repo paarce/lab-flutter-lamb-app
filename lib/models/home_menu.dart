@@ -196,8 +196,8 @@ class HomeMenu {
           label: 'Mis contactos',
           icon: Icons.people,
           command: CommandType.openWhatsAppContacts,
-          hint: 'Toca dos veces para ver, añadir o quitar tus contactos '
-              'favoritos de WhatsApp',
+          hint: 'Toca dos veces para ver tus chats recientes y buscar '
+              'en tu agenda el chat que quieres abrir',
           voicePhrase: 'mis contactos',
         )),
       ],

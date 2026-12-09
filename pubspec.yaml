@@ -65,8 +65,9 @@ dependencies:
   # Permisos
   permission_handler: ^11.1.0
 
-  # UUID generation for unique IDs
-  uuid: ^4.2.1
+  # Contactos del dispositivo (WhatsApp): leer la agenda y sacar los números
+  flutter_contacts: ^2.6.4
+  phone_numbers_parser: ^9.2.5
 
   # Screen wakelock para mantener pantalla activa durante TTS
   wakelock_plus: ^1.2.1

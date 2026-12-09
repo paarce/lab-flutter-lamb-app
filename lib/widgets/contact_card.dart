@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/contact.dart';
 
-/// Accessible card widget for displaying a favorite WhatsApp contact
+/// Accessible card widget for displaying a recent WhatsApp contact
 ///
 /// Features:
 /// - 80dp minimum height for touch target
@@ -41,7 +41,7 @@ class ContactCard extends StatelessWidget {
 
     return Semantics(
       label: 'Contacto ${contact.name}',
-      hint: 'Toca dos veces para abrir chat. Mantén presionado para editar.',
+      hint: 'Toca dos veces para abrir el chat. Mantén presionado para quitarlo de los recientes.',
       button: true,
       child: Card(
         elevation: 2,

@@ -1,5 +1,8 @@
 # 📋 MANUAL TEST CASES - Funcionalidad 5: WhatsApp Integration
 
+> ⚠️ **Parcialmente obsoleto.** Los casos que hablan de **"Agregar Contacto"**, del formulario de contacto, del teléfono tecleado a mano o de editar un contacto describen el diseño anterior. Los contactos ahora se leen de la agenda del teléfono: usa [FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md](../FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md) para esos casos.
+
+
 **Versión:** 1.0.0
 **Funcionalidad:** Integración completa de WhatsApp con comandos de voz y gestión de contactos favoritos
 **Plataforma:** Android 7.0+ (API 24+)

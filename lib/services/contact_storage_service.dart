@@ -99,7 +99,7 @@ class ContactStorageService {
         name: 'ContactStorageService',
       );
       throw StateError(
-        'No puedes agregar más de $maxContacts contactos favoritos',
+        'No puedes guardar más de $maxContacts contactos recientes',
       );
     }
 
