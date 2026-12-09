@@ -36,7 +36,7 @@ class AppTheme {
       textButtonTheme: _buildTextButtonTheme(),
       iconButtonTheme: _buildIconButtonTheme(),
       inputDecorationTheme: _buildInputDecorationTheme(primaryColor),
-      appBarTheme: _buildAppBarTheme(),
+      appBarTheme: _buildAppBarTheme(primaryColor),
       cardTheme: _buildCardTheme(),
       listTileTheme: _buildListTileTheme(),
     );
@@ -169,15 +169,25 @@ class AppTheme {
     );
   }
 
-  static AppBarTheme _buildAppBarTheme() {
-    return const AppBarTheme(
+  /// Barra superior azul oscuro con texto blanco (5.75:1).
+  ///
+  /// Antes solo definía texto e iconos blancos sin color de fondo: Material 3
+  /// usaba su fondo claro por defecto y el título quedaba blanco sobre blanco.
+  static AppBarTheme _buildAppBarTheme(Color primaryColor) {
+    return AppBarTheme(
       centerTitle: true,
-      titleTextStyle: TextStyle(
+      backgroundColor: primaryColor,
+      foregroundColor: Colors.white,
+      // Sin tinte de Material 3 al desplazar (cambiaría el color de fondo)
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      titleTextStyle: const TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.bold,
         color: Colors.white,
       ),
-      iconTheme: IconThemeData(size: 32, color: Colors.white),
+      iconTheme: const IconThemeData(size: 32, color: Colors.white),
+      actionsIconTheme: const IconThemeData(size: 32, color: Colors.white),
     );
   }
 

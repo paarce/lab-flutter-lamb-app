@@ -1,17 +1,19 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../errors/app_error.dart';
 import '../models/command.dart';
+import '../models/home_menu.dart';
 import '../screens/image_reader_screen.dart';
 import '../screens/remote_control_host_screen.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/llm_parser_service.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_service.dart';
+import '../services/whatsapp_service.dart';
 import '../utils/nlp_parser.dart';
 import 'theme_provider.dart';
 
@@ -50,6 +52,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   final ThemeProvider _themeProvider;
   final SystemInfoService _systemInfoService;
   final LLMParserService? _llmParserService;
+  final WhatsAppService _whatsAppService;
 
   /// Callback para navegacion (configurado por la screen)
   void Function(Widget screen)? _navigationCallback;
@@ -95,11 +98,97 @@ class VoiceCommandProvider extends ChangeNotifier {
     required ThemeProvider themeProvider,
     required SystemInfoService systemInfoService,
     LLMParserService? llmParserService,
+    WhatsAppService? whatsAppService,
   })  : _sttService = sttService,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
-        _llmParserService = llmParserService;
+        _llmParserService = llmParserService,
+        _whatsAppService = whatsAppService ?? WhatsAppService();
+
+  // ========================================
+  // Menú numerado (Funcionalidad 3.1)
+  // ========================================
+
+  /// Última respuesta que conviene ver en grande además de oírla
+  /// (hora, fecha, batería, volumen, contraste).
+  String? _lastResponse;
+
+  String? get lastResponse => _lastResponse;
+
+  /// Error pendiente de mostrar con `ErrorHandlerService` (diálogo + voz)
+  AppError? _pendingError;
+
+  /// Hay una escucha o un comando de voz en curso
+  bool get isBusy =>
+      _state == VoiceCommandState.listening ||
+      _state == VoiceCommandState.waitingTranscription ||
+      _state == VoiceCommandState.processing;
+
+  /// Devuelve el error pendiente y lo limpia (lo muestra la pantalla)
+  AppError? takePendingError() {
+    final error = _pendingError;
+    _pendingError = null;
+    return error;
+  }
+
+  /// Oculta la respuesta visible (al cambiar de pantalla)
+  void clearLastResponse() {
+    if (_lastResponse == null) return;
+    _lastResponse = null;
+    notifyListeners();
+  }
+
+  /// Ejecuta un comando desde un botón del menú.
+  ///
+  /// Hace exactamente lo mismo que el comando de voz equivalente
+  /// (confirmación hablada, navegación, cambio de tema...): botones y voz
+  /// comparten implementación.
+  Future<void> runCommand(CommandType type) async {
+    if (isBusy) return;
+    developer.log('Menu command: $type', name: 'VoiceCommandProvider');
+
+    // Corta lo que se esté leyendo (ej. el resumen del submenú)
+    try {
+      await _ttsService.stop();
+    } catch (e) {
+      developer.log('Failed to stop TTS', name: 'VoiceCommandProvider', error: e);
+    }
+
+    try {
+      await _executeCommand(VoiceCommand.now(type: type, originalText: 'menú'));
+    } catch (e, stackTrace) {
+      developer.log(
+        'Menu command failed',
+        name: 'VoiceCommandProvider',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Habla [text] y, si [show], lo deja visible en pantalla
+  Future<void> _say(String text, {bool show = false}) async {
+    if (show) {
+      _lastResponse = text;
+      notifyListeners();
+    }
+    await _ttsService.speak(text);
+  }
+
+  /// Cambia el volumen de la voz sin bajar de [HomeMenu.minVoiceVolume] y lo
+  /// anuncia. [atLimitMessage] se dice si ya estaba en el límite.
+  Future<void> _setVoiceVolume(double target, {String? atLimitMessage}) async {
+    final clamped = target.clamp(HomeMenu.minVoiceVolume, 1.0).toDouble();
+    final current = _ttsService.volume;
+    if (atLimitMessage != null && (clamped - current).abs() < 0.001) {
+      await _say(atLimitMessage, show: true);
+      return;
+    }
+    await _ttsService.setVolume(clamped);
+    final percentage = (clamped * 100).round();
+    await _say('Volumen al $percentage por ciento', show: true);
+  }
 
   /// Configura el callback de navegacion desde la screen
   void setNavigationCallback(void Function(Widget screen) callback) {
@@ -230,8 +319,6 @@ class VoiceCommandProvider extends ChangeNotifier {
       'Processing transcript: $transcript',
       name: 'VoiceCommandProvider',
     );
-    // TEMPORAL DEBUG
-    debugPrint('🎤 [VoiceCommandProvider] Processing transcript: "$transcript"');
 
     _cancelTimeout();
 
@@ -245,8 +332,6 @@ class VoiceCommandProvider extends ChangeNotifier {
         'Local parser result: ${command.type}',
         name: 'VoiceCommandProvider',
       );
-      // TEMPORAL DEBUG
-      debugPrint('🔍 [VoiceCommandProvider] Local parser result: ${command.type}');
 
       // Paso 2: Si unknown, intentar LLM fallback (si está disponible)
       if (command.type == CommandType.unknown && _llmParserService != null) {
@@ -254,9 +339,6 @@ class VoiceCommandProvider extends ChangeNotifier {
           'Local parser returned unknown, trying LLM fallback',
           name: 'VoiceCommandProvider',
         );
-        // TEMPORAL DEBUG - Para testing TC-LLM-001
-        debugPrint('🔵 [VoiceCommandProvider] Local parser returned unknown, trying LLM fallback');
-        debugPrint('🔵 [VoiceCommandProvider] Transcript: "$transcript"');
 
         final llmCommand = await _llmParserService!.parse(transcript);
         if (llmCommand != null && llmCommand.type != CommandType.unknown) {
@@ -265,15 +347,11 @@ class VoiceCommandProvider extends ChangeNotifier {
             'LLM parsed command: ${command.type} with params: ${command.parameters}',
             name: 'VoiceCommandProvider',
           );
-          // TEMPORAL DEBUG
-          debugPrint('✅ [VoiceCommandProvider] LLM parsed command: ${command.type} with params: ${command.parameters}');
         } else {
           developer.log(
             'LLM also returned unknown or null',
             name: 'VoiceCommandProvider',
           );
-          // TEMPORAL DEBUG
-          debugPrint('❌ [VoiceCommandProvider] LLM also returned unknown or null');
         }
       }
 
@@ -352,38 +430,32 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.openWhatsApp:
         final contact = command.parameters?['contact'] as String?;
-        if (contact != null && contact.isNotEmpty) {
-          await _ttsService.speak('Abriendo chat de $contact');
-          developer.log(
-            'Opening WhatsApp chat for contact: $contact',
-            name: 'VoiceCommandProvider',
-          );
-        } else {
-          await _ttsService.speak('Abriendo WhatsApp');
-          developer.log(
-            'Opening WhatsApp (no specific contact)',
-            name: 'VoiceCommandProvider',
-          );
-        }
-        // TODO: Llamar platform channel para abrir WhatsApp
-        // Nota: Este TODO se implementará en Feature 5 (WhatsApp Integration)
-        developer.log(
-          'TODO: Call platform channel to open WhatsApp',
-          name: 'VoiceCommandProvider',
+        // Todavía no se puede abrir un chat concreto: no prometerlo
+        await _ttsService.speak(
+          contact != null && contact.isNotEmpty
+              ? 'Abriendo WhatsApp. Busca el chat de $contact.'
+              : 'Abriendo WhatsApp',
         );
+        try {
+          await _whatsAppService.openWhatsApp();
+        } on AppError catch (e) {
+          developer.log(
+            'Failed to open WhatsApp: ${e.code}',
+            name: 'VoiceCommandProvider',
+            error: e,
+          );
+          _pendingError = e;
+          notifyListeners();
+        }
         _resetUnknownCounter();
         break;
 
       case CommandType.toggleContrast:
-        // Toggle del tema
         _themeProvider.toggleContrast();
-
-        // Anunciar nuevo estado
         final newMode = _themeProvider.isHighContrast
             ? 'alto contraste'
             : 'contraste normal';
-        await _ttsService.speak('Cambiando a $newMode');
-
+        await _say('Cambiando a $newMode', show: true);
         developer.log(
           'Theme toggled to: ${_themeProvider.currentMode}',
           name: 'VoiceCommandProvider',
@@ -392,65 +464,57 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.adjustVolumeUp:
-        await _ttsService.increaseVolume();
-        final percentageUp = (_ttsService.volume * 100).round();
-        await _ttsService.speak('Volumen al $percentageUp por ciento');
-        developer.log(
-          'Volume increased to: ${_ttsService.volume}',
-          name: 'VoiceCommandProvider',
+        await _setVoiceVolume(
+          _ttsService.volume + 0.1,
+          atLimitMessage: 'La voz ya está al máximo',
         );
         _resetUnknownCounter();
         break;
 
       case CommandType.adjustVolumeDown:
-        await _ttsService.decreaseVolume();
-        final percentageDown = (_ttsService.volume * 100).round();
-        await _ttsService.speak('Volumen al $percentageDown por ciento');
-        developer.log(
-          'Volume decreased to: ${_ttsService.volume}',
-          name: 'VoiceCommandProvider',
+        await _setVoiceVolume(
+          _ttsService.volume - 0.1,
+          atLimitMessage: 'La voz ya está al mínimo, 10 por ciento',
         );
         _resetUnknownCounter();
         break;
 
       case CommandType.setVolumeMax:
         await _ttsService.setVolume(1.0);
-        await _ttsService.speak('Volumen al máximo');
-        developer.log(
-          'Volume set to maximum: 1.0',
-          name: 'VoiceCommandProvider',
-        );
+        await _say('Volumen al máximo', show: true);
         _resetUnknownCounter();
         break;
 
       case CommandType.setVolumeMin:
-        await _ttsService.setVolume(0.0);
-        await _ttsService.speak('Volumen en silencio');
-        developer.log(
-          'Volume set to minimum: 0.0',
-          name: 'VoiceCommandProvider',
+        // No se silencia del todo: sin voz, el usuario no oiría ningún aviso
+        await _ttsService.setVolume(HomeMenu.minVoiceVolume);
+        await _say(
+          'Voz al mínimo, 10 por ciento. Así sigues oyendo mis avisos.',
+          show: true,
         );
         _resetUnknownCounter();
         break;
 
       case CommandType.setVolumePercentage:
         final percentage = command.parameters?['percentage'] as int?;
-        if (percentage != null) {
-          final volume = percentage / 100.0;
-          await _ttsService.setVolume(volume);
-          await _ttsService.speak('Volumen al $percentage por ciento');
+        if (percentage == null) {
           developer.log(
-            'Volume set to percentage: $percentage% ($volume)',
-            name: 'VoiceCommandProvider',
-          );
-          _resetUnknownCounter();
-        } else {
-          developer.log(
-            'ERROR: setVolumePercentage without percentage parameter',
+            'setVolumePercentage without percentage parameter',
             name: 'VoiceCommandProvider',
           );
           await _ttsService.speak('Error al ajustar el volumen');
+          break;
         }
+        if (percentage < HomeMenu.minVoiceVolume * 100) {
+          await _ttsService.setVolume(HomeMenu.minVoiceVolume);
+          await _say(
+            'Pongo la voz al 10 por ciento. No bajo más para que sigas oyendo mis avisos.',
+            show: true,
+          );
+        } else {
+          await _setVoiceVolume(percentage / 100.0);
+        }
+        _resetUnknownCounter();
         break;
 
       case CommandType.playTutorial:
@@ -529,7 +593,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       case CommandType.getTime:
         try {
           final time = await _systemInfoService.getTime();
-          await _ttsService.speak('Son las $time');
+          await _say('Son las $time', show: true);
           developer.log('Time announced: $time', name: 'VoiceCommandProvider');
           _resetUnknownCounter();
         } catch (e) {
@@ -545,7 +609,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       case CommandType.getDate:
         try {
           final date = await _systemInfoService.getDate();
-          await _ttsService.speak('Hoy es $date');
+          await _say('Hoy es $date', show: true);
           developer.log('Date announced: $date', name: 'VoiceCommandProvider');
           _resetUnknownCounter();
         } catch (e) {
@@ -561,7 +625,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       case CommandType.getBatteryLevel:
         try {
           final level = await _systemInfoService.getBatteryLevel();
-          await _ttsService.speak('Tienes $level por ciento de batería');
+          await _say('Tienes $level por ciento de batería', show: true);
           developer.log(
             'Battery level: $level%',
             name: 'VoiceCommandProvider',
@@ -592,9 +656,6 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       // Conversación Rechazada (NUEVO)
       case CommandType.conversationRejected:
-        // DEBUG: Mostrar que se ejecuta este caso
-        debugPrint('🚫 [VoiceCommandProvider] CONVERSATION REJECTED for: "${command.originalText}"');
-        debugPrint('🚫 [VoiceCommandProvider] Counter BEFORE: $_consecutiveUnknownCommands');
 
         await _ttsService.speak(
           'Hola. No puedo mantener conversaciones, pero puedo ayudarte con comandos. '
@@ -606,8 +667,6 @@ class VoiceCommandProvider extends ChangeNotifier {
         );
         _incrementUnknownCounter();
 
-        // DEBUG: Mostrar contador después
-        debugPrint('🚫 [VoiceCommandProvider] Counter AFTER: $_consecutiveUnknownCommands');
         break;
 
       case CommandType.cancel:
@@ -616,18 +675,12 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.unknown:
-        // DEBUG: Mostrar que se ejecuta este caso
-        debugPrint('❓ [VoiceCommandProvider] UNKNOWN COMMAND for: "${command.originalText}"');
-        debugPrint('❓ [VoiceCommandProvider] Counter BEFORE: $_consecutiveUnknownCommands');
 
         _incrementUnknownCounter();
 
-        // DEBUG: Mostrar contador después
-        debugPrint('❓ [VoiceCommandProvider] Counter AFTER: $_consecutiveUnknownCommands');
 
         if (_consecutiveUnknownCommands >= _maxUnknownBeforeHelp) {
           // Ayuda proactiva después de 3 fallos
-          debugPrint('🆘 [VoiceCommandProvider] PROACTIVE HELP TRIGGERED! Counter = $_consecutiveUnknownCommands');
           await _ttsService.speak(
             'No he podido entender tus últimos comandos. '
             'Voy a reproducir la lista de comandos disponibles.',
@@ -646,159 +699,61 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
-  /// Reproduce el tutorial de uso de la app
+  /// Reproduce el tutorial de uso de la app (explica el menú numerado)
   Future<void> _playTutorial() async {
-    const tutorial = '''
-Bienvenido al tutorial de la aplicación.
-
-Esta app te ayuda a comunicarte con tu familia y recibir asistencia remota.
-
-Los comandos principales son:
-
-Primero: Di "compartir pantalla" para que un familiar vea tu pantalla y te ayude.
-
-Segundo: Di "abrir WhatsApp" para abrir la aplicación de mensajes.
-
-Tercero: Di "alto contraste" para cambiar los colores de la pantalla.
-
-Cuarto: Di "subir volumen" o "bajar volumen" para ajustar el sonido.
-
-Quinto: Di "qué hora es" o "cuánta batería tengo" para información del sistema.
-
-Sexto: Di "comandos disponibles" para escuchar la lista completa.
-
-Para cancelar, di "cancelar" en cualquier momento.
-
-Fin del tutorial.
-''';
+    final tutorial = 'Bienvenido. Esta aplicación te ayuda a usar el teléfono. '
+        'En la pantalla principal hay ${HomeMenu.categories.length} opciones '
+        'con números grandes: ${HomeMenu.spokenOverview} '
+        'Toca una opción para ver lo que tiene dentro. '
+        'Por ejemplo, para leer tus fotos, '
+        '${HomeMenu.pathTo(CommandType.openImageReader)}. '
+        'Para volver, toca el botón Volver, arriba de la pantalla. '
+        'También puedes hablarme: mantén presionado el botón de abajo, '
+        'di lo que necesitas y suelta. Por ejemplo: qué hora es. '
+        'Para saber qué puedes decirme, '
+        '${HomeMenu.pathTo(CommandType.listCommands)}.';
 
     await _ttsService.speak(tutorial);
   }
 
-  /// Lista las categorías de comandos disponibles (intro corto)
+  /// Opciones del menú y cómo escuchar sus comandos de voz (intro corto)
   Future<void> _listAvailableCommands() async {
-    const intro = '''
-Hay 5 categorías de comandos: Asistencia, WhatsApp, Volumen, Información y Ajustes.
-
-Di "comandos de" seguido de una categoría para escuchar sus comandos.
-Por ejemplo: di "comandos de asistencia" para conocer esos comandos.
-
-O di "todos los comandos" para escuchar la lista completa.
-''';
+    final intro = 'El menú tiene ${HomeMenu.categories.length} opciones: '
+        '${HomeMenu.spokenOverview} '
+        'Para escuchar lo que puedes decirme en una opción, di "comandos de" '
+        'y su nombre. Por ejemplo: comandos de asistencia. '
+        'O di "todos los comandos" para escuchar la lista completa.';
 
     await _ttsService.speak(intro);
   }
 
-  /// Lista TODOS los comandos disponibles (lista completa)
+  /// Lista TODOS los comandos de voz, por opción del menú
   Future<void> _listAllCommands() async {
-    const commands = '''
-Lista completa de comandos:
-
-Asistencia:
-Compartir pantalla: Abre el control remoto para que alguien vea tu pantalla.
-Tutorial: Escucha una guía sobre cómo usar la app.
-
-WhatsApp:
-Abrir WhatsApp: Abre la aplicación de mensajes.
-
-Volumen:
-Subir volumen o bajar volumen: Ajusta el sonido.
-Volumen al máximo o silencio: Establece el volumen.
-Volumen al cincuenta por ciento: Establece un nivel específico.
-
-Información del sistema:
-Qué hora es: Para saber la hora actual.
-Qué día es hoy: Para saber la fecha.
-Cuánta batería tengo: Para conocer el nivel de batería.
-
-Ajustes:
-Alto contraste: Cambia el tema de colores.
-Cancelar: Detiene el reconocimiento de voz.
-
-Comandos sociales:
-Gracias: Cuando quieras agradecer.
-Adiós: Cuando termines de usar la aplicación.
-''';
-
-    await _ttsService.speak(commands);
-  }
-
-  /// Lista comandos de la categoría Asistencia
-  Future<void> _listCategoryAssistance() async {
-    const text = '''
-Comandos de asistencia:
-
-Compartir pantalla: Permite que un familiar vea tu pantalla y te ayude de forma remota.
-
-Tutorial: Escucha una guía completa de uso de la aplicación.
-
-Leer mis fotos: Te leo en voz alta las fotos de tu galería, como capturas de chats, documentos o resultados de análisis.
-''';
+    final text = [
+      'Lista completa de comandos.',
+      for (final category in HomeMenu.categories)
+        HomeMenu.spokenVoiceCommands(category),
+      'Además, puedes decir: "cancelar", "gracias" o "adiós".',
+    ].join(' ');
 
     await _ttsService.speak(text);
   }
 
-  /// Lista comandos de la categoría WhatsApp
-  Future<void> _listCategoryWhatsapp() async {
-    const text = '''
-Comandos de WhatsApp:
-
-Abrir WhatsApp: Abre la aplicación de mensajes para que puedas comunicarte con tus contactos.
-''';
-
-    await _ttsService.speak(text);
+  Future<void> _listCategory(String label) async {
+    final category = HomeMenu.categories.firstWhere((c) => c.label == label);
+    await _ttsService.speak(HomeMenu.spokenVoiceCommands(category));
   }
 
-  /// Lista comandos de la categoría Volumen
-  Future<void> _listCategoryVolume() async {
-    const text = '''
-Comandos de volumen:
+  Future<void> _listCategoryAssistance() => _listCategory('Asistencia');
 
-Subir volumen: Aumenta el volumen del asistente.
+  Future<void> _listCategoryWhatsapp() => _listCategory('WhatsApp');
 
-Bajar volumen: Reduce el volumen del asistente.
+  /// "Volumen" y "Ajustes" están ahora dentro de Configuración
+  Future<void> _listCategoryVolume() => _listCategory('Configuración');
 
-Volumen al máximo: Pone el volumen al 100 por ciento.
+  Future<void> _listCategoryInfo() => _listCategory('Información');
 
-Silencio: Pone el volumen al 0 por ciento.
-
-Volumen al 50 por ciento: Puedes decir cualquier número del 0 al 100.
-''';
-
-    await _ttsService.speak(text);
-  }
-
-  /// Lista comandos de la categoría Información
-  Future<void> _listCategoryInfo() async {
-    const text = '''
-Comandos de información:
-
-Qué hora es: Te dice la hora actual.
-
-Qué día es hoy: Te dice la fecha de hoy.
-
-Cuánta batería tengo: Te dice el nivel de batería del teléfono.
-''';
-
-    await _ttsService.speak(text);
-  }
-
-  /// Lista comandos de la categoría Ajustes
-  Future<void> _listCategorySettings() async {
-    const text = '''
-Comandos de ajustes:
-
-Alto contraste: Cambia los colores de la pantalla para mejor visibilidad.
-
-Cancelar: Detiene el reconocimiento de voz.
-
-Gracias: Cuando quieras agradecer.
-
-Adiós: Cuando termines de usar la aplicación.
-''';
-
-    await _ttsService.speak(text);
-  }
+  Future<void> _listCategorySettings() => _listCategory('Configuración');
 
   /// Inicia el timer de timeout (10 segundos)
   void _startTimeout() {

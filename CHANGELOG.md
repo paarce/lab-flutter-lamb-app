@@ -7,6 +7,35 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.0] - 2026-12-09
+
+### 🔢 Funcionalidad 3.1: Menú principal numerado
+
+#### Agregado
+- **Pantalla principal tipo centralita**: 1 Asistencia, 2 Información, 3 WhatsApp, 4 Configuración
+  - Botones de ancho completo (≥ 100 dp) con número grande, icono y texto de 28 sp
+  - Un color por categoría con contraste ≥ 4.5:1 comprobado por test; alto contraste en negro/amarillo
+  - Botón de voz "Mantén presionado para hablar" fijo en la home y en todos los submenús
+- **Submenús numerados** con botón "Volver" grande y título con el número de la opción
+  - Al entrar, la app lee el contenido (solo si TalkBack no está activo)
+  - Hora, fecha, batería, volumen y contraste se muestran en grande además de decirse
+- **Menú como fuente única** (`lib/models/home_menu.dart`): tutorial y "comandos de…" se generan desde él
+
+#### Cambiado
+- La barra superior del tema estándar es azul oscuro con texto blanco (antes: blanco sobre blanco)
+- El tutorial explica el menú con números ("para leer tus fotos, toca 1 y luego 3")
+- "Silencio" y "Bajar volumen" no bajan la voz de la app del 10 %
+- El botón de voz corta la lectura en curso en lugar de ignorar el toque
+- `voice_command_screen.dart` sustituido por `home_screen.dart` + `menu_category_screen.dart`
+
+#### Corregido
+- **"Abrir WhatsApp" no abría WhatsApp** (solo lo decía). Ahora llama al canal nativo y declara `com.whatsapp` en `<queries>` (Android 11+)
+- La home mostraba un botón "Volver" sin destino
+- `BaseScreenLayout`: ancho negativo del footer durante el arranque (`BoxConstraints has a negative minimum width`)
+- Eliminados los `debugPrint` temporales con emojis de `VoiceCommandProvider`
+
+---
+
 ## [1.4.0] - 2026-12-08
 
 ### 📷 Funcionalidad 6.4: Lector de Fotos (Fase 2) 🧪

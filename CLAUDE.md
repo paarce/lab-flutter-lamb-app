@@ -88,9 +88,9 @@ lib/
 │   ├── error_category.dart               ✅ Enums de categorías
 │   └── error_codes.dart                  ✅ Códigos de error normalizados
 ├── screens/
-│   ├── home_screen.dart                  ✅ Implementado
+│   ├── home_screen.dart                  ✅ Menú principal numerado + voz (Feature 3.1)
+│   ├── menu_category_screen.dart         ✅ Submenús numerados (Feature 3.1)
 │   ├── image_reader_screen.dart          ✅ Lector de fotos (Feature 6.4)
-│   ├── voice_command_screen.dart         🔜 Próxima funcionalidad
 │   ├── whatsapp_screen.dart              🔜 Próxima funcionalidad
 │   └── remote_control_screen.dart        🔜 Próxima funcionalidad
 ├── services/
@@ -127,6 +127,7 @@ lib/
 │   ├── voice_command_provider.dart       🔜 State management comandos
 │   └── whatsapp_provider.dart            🔜 State management WhatsApp
 ├── models/
+│   ├── home_menu.dart                    ✅ FUENTE ÚNICA del menú numerado (3.1)
 │   ├── remote_session.dart               ✅ Modelo de sesiones remotas
 │   ├── webrtc_signaling_message.dart     ✅ Mensajes WebRTC
 │   ├── command.dart                      🔜 Modelo de comandos
@@ -187,6 +188,21 @@ android/app/src/main/kotlin/
 ---
 
 ## Widgets Reutilizables
+
+### Menú numerado (pantalla principal y submenús)
+
+La home es un menú tipo centralita ("toca 1 y luego 3"). **Se define en
+`lib/models/home_menu.dart`**: añadir una opción es añadir una entrada allí
+(botón, número, lectura en voz, tutorial y "comandos de…" se actualizan solos).
+Ver `.claude/docs/FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md`.
+
+- `MenuScaffold` - lista + respuesta visible + botón de voz fijo + errores de comandos
+- `NumberedMenuButton` - botón con número grande, color de categoría (≥ 4.5:1), "Opción N, X" para TalkBack
+- `NumberedMenuActionRow` - varias acciones bajo un número (ej. Bajar / Subir volumen)
+- `VoiceCommandButton` - "Mantén presionado para hablar"
+- Los botones llaman a `VoiceCommandProvider.runCommand(CommandType)`: misma lógica que la voz
+- Vibración: `AppHaptics.tap()` / `AppHaptics.strong()` (paquete `haptic_feedback`, funciona en Samsung)
+
 
 ### BaseScreenLayout - Layout Base para Pantallas
 

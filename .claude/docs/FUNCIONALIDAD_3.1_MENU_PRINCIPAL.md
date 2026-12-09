@@ -1,0 +1,164 @@
+# Funcionalidad 3.1: Menú principal numerado
+
+**Estado:** Implementada. Pendiente: pruebas manuales en dispositivo con TalkBack.
+**Plataforma:** Android 7.0+ (API 24+)
+
+---
+
+## 1. Qué es y por qué
+
+La pantalla principal es una lista de **opciones grandes y numeradas**, como el menú de una centralita telefónica ("pulse 1, pulse 2"). Cada opción abre un submenú, también numerado. Abajo, fijo en todas las pantallas, está el botón **"Mantén presionado para hablar"**.
+
+El motivo es poder **guiar al usuario** de forma sencilla, también por teléfono: *"toca 1 y luego 2"* lleva siempre al tutorial. Los números no cambian de sitio.
+
+## 2. Mapa del menú
+
+| Ruta | Opción | Comando de voz equivalente |
+|---|---|---|
+| **1** | **Asistencia** | |
+| 1 → 1 | Compartir pantalla | "compartir pantalla" |
+| 1 → 2 | Tutorial | "tutorial" |
+| 1 → 3 | Leer mis fotos | "leer mis fotos" |
+| **2** | **Información** | |
+| 2 → 1 | Qué hora es | "qué hora es" |
+| 2 → 2 | Qué día es hoy | "qué día es hoy" |
+| 2 → 3 | Batería | "cuánta batería tengo" |
+| 2 → 4 | Qué puedo decir | "comandos disponibles" |
+| **3** | **WhatsApp** | |
+| 3 → 1 | Abrir WhatsApp | "abrir WhatsApp" |
+| **4** | **Configuración** | |
+| 4 → 1 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |
+| 4 → 2 | Volumen máximo | "volumen al máximo" |
+| 4 → 3 | Silencio (deja la voz al 10 %) | "silencio" |
+| 4 → 4 | Alto contraste | "alto contraste" |
+
+Solo por voz, sin botón: *"cancelar"*, *"gracias"*, *"adiós"*, *"volumen al 50 por ciento"*.
+
+> **Para familiares:** guarda esta tabla. Para ayudar por teléfono basta con decir *"toca el 4 y luego el 1"*.
+
+## 3. Diseño
+
+### Botones
+- Ancho completo, **mínimo 100 dp de alto** (botones de fila: 84 dp).
+- A la izquierda, un **círculo con el número** (34 sp); después el icono y el texto (28 sp).
+- **Un color por categoría**, oscuro y con texto blanco. Cada submenú usa el color de su categoría.
+
+| Categoría | Color | Contraste con blanco |
+|---|---|---|
+| Asistencia | Azul `#1565C0` | 5,75:1 |
+| Información | Naranja oscuro `#BF360C` | 5,6:1 |
+| WhatsApp | Verde `#1B5E20` | 7,9:1 |
+| Configuración | Morado `#6A1B9A` | 9,4:1 |
+| Botón "Volver" | Gris azulado `#37474F` | 9,7:1 |
+
+- **El color nunca va solo:** siempre hay número, icono y texto. Un test (`test/models/home_menu_test.dart`) falla si un color baja de 4,5:1 (WCAG 2.1 AA).
+- **Alto contraste:** fondo negro, borde blanco de 4 dp, número y texto amarillos.
+- **Vibración** al poner el dedo (paquete `haptic_feedback`, compatible con Samsung).
+
+### Cabecera
+- **Pantalla principal:** sin barra superior. Muestra el título **"¿Qué necesitas?"**. Antes había un botón "Volver" que no llevaba a ningún sitio.
+- **Submenús:** botón **"← Volver"** grande con texto (80 dp), en lugar de una flecha pequeña. Debajo, el título con el número: **"[1] Asistencia"**.
+- **Resto de la app:** la barra superior del tema estándar ahora es azul oscuro con texto blanco. Antes solo definía texto blanco sin fondo, y Material 3 ponía su fondo claro: quedaba blanco sobre blanco.
+
+### Voz
+- Al entrar en un submenú, si **TalkBack no está activo**, la app lee su contenido: *"Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos."* Con TalkBack no lo hace, porque el lector de pantalla ya lo anuncia.
+- Tocar una opción corta lo que se esté leyendo.
+- **Hora, fecha, batería, volumen y contraste** se dicen en voz alta y además **se muestran en grande** encima del botón de voz.
+- El **tutorial** y los listados *"comandos de…"* se generan desde el menú, así que siempre coinciden con los números de la pantalla.
+
+### TalkBack
+- Las opciones se anuncian como **"Opción 1, Asistencia"**, con una sugerencia de lo que contienen: *"Toca dos veces para ver: compartir pantalla, tutorial y leer mis fotos"*.
+- El orden de lectura es el de los números.
+- La fila de volumen tiene dos botones: **"Bajar volumen"** y **"Subir volumen"**.
+
+## 4. Comportamientos que cambian
+
+| Antes | Ahora | Por qué |
+|---|---|---|
+| "Abrir WhatsApp" solo decía "Abriendo WhatsApp" | Abre WhatsApp de verdad. Si no está instalado, muestra un diálogo accesible | El canal nativo existía pero nadie lo llamaba. Además faltaba declarar `com.whatsapp` en `<queries>` del manifiesto: sin eso, en Android 11+ siempre parecería no instalado |
+| *"Abrir chat de María"* decía "Abriendo chat de María" | Dice *"Abriendo WhatsApp. Busca el chat de María."* | Todavía no se puede abrir un chat concreto: no prometerlo |
+| "Silencio" ponía la voz al 0 % | La deja al **10 %** | Sin voz, el usuario no oye ninguna confirmación |
+| "Bajar volumen" podía llegar a 0 % | Se detiene en el 10 % y avisa | Mismo motivo |
+| Con la app hablando, el botón de voz ignoraba el toque | Corta la voz y empieza a escuchar | Al entrar en un submenú la app lee su contenido; no hay que esperar a que termine |
+
+## 5. Arquitectura
+
+```
+HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButton fijo)
+   │              └─ NumberedMenuButton × 4 (categorías)
+   └─► MenuCategoryScreen (por categoría)
+          └─ MenuScaffold
+               ├─ Volver + título numerado
+               └─ NumberedMenuButton / NumberedMenuActionRow
+                        └─► VoiceCommandProvider.runCommand(CommandType)
+                                 (misma lógica que el comando de voz)
+```
+
+| Archivo | Responsabilidad |
+|---|---|
+| `lib/models/home_menu.dart` | **Fuente única del menú**: opciones, colores, textos hablados (resumen, tutorial, "comandos de…"), ruta a un comando ("toca 1 y luego 3") |
+| `lib/screens/home_screen.dart` | Pantalla principal. Sustituye a `voice_command_screen.dart` |
+| `lib/screens/menu_category_screen.dart` | Submenú: Volver, título, opciones, lectura al entrar |
+| `lib/widgets/menu_scaffold.dart` | Estructura común, respuesta visible y errores de comandos con `ErrorHandlerService` |
+| `lib/widgets/numbered_menu_button.dart` | Botón numerado y fila de varias acciones |
+| `lib/widgets/voice_command_button.dart` | Botón fijo "Mantén presionado para hablar" y estado de la escucha |
+| `lib/utils/app_haptics.dart` | Vibración que funciona en Samsung y nunca rompe la app |
+| `lib/providers/voice_command_provider.dart` | `runCommand`, `lastResponse`, `takePendingError`, volumen mínimo, WhatsApp real |
+
+**Añadir una opción** (por ejemplo, en WhatsApp): una entrada más en `HomeMenu.categories`. El botón, el número, la lectura al entrar, el tutorial y el listado de comandos se actualizan solos. Si necesita un comando nuevo, se añade a `CommandType` y a `_executeCommand`.
+
+## 6. Tests
+
+| Test | Cubre |
+|---|---|
+| `test/models/home_menu_test.dart` | Estructura acordada, comandos sin repetir, contraste de colores y de la barra superior, textos hablados, `pathTo` |
+| `test/screens/home_screen_test.dart` | Las 4 opciones, sin barra ni "Volver" en la home, tamaños, sugerencias de TalkBack, submenús, lectura al entrar (y no con TalkBack), Volver, hora visible, WhatsApp real y error, volumen 10 %, alto contraste, tutorial |
+
+## 7. Casos de prueba manuales
+
+**Prerequisito:** dispositivo Android real. Para la sección C, TalkBack activado.
+
+### A. Navegación
+
+| ID | Prioridad | Caso | Resultado esperado |
+|---|---|---|---|
+| A1 | P0 | Abrir la app | "¿Qué necesitas?" y 4 opciones numeradas de colores distintos. Sin barra superior ni "Volver". Botón de voz abajo |
+| A2 | P0 | Tocar **1** | Vibra, abre "Asistencia" y la app lee *"Asistencia. 1, compartir pantalla..."* |
+| A3 | P0 | Tocar **Volver** | Vuelve a la pantalla principal |
+| A4 | P0 | Ruta guiada: "toca 1 y luego 2" | Se reproduce el tutorial, que explica el menú con números |
+| A5 | P1 | Tocar una opción mientras la app lee el submenú | La lectura se corta y se ejecuta la opción |
+| A6 | P1 | Botón Atrás de Android en un submenú | Vuelve a la pantalla principal |
+
+### B. Acciones
+
+| ID | Prioridad | Caso | Resultado esperado |
+|---|---|---|---|
+| B1 | P0 | 2 → 1 Qué hora es | La dice y la muestra en grande encima del botón de voz |
+| B2 | P0 | 3 → 1 Abrir WhatsApp (instalado) | Dice "Abriendo WhatsApp" y **se abre WhatsApp** |
+| B3 | P1 | 3 → 1 sin WhatsApp instalado | Diálogo accesible: *"WhatsApp no está instalado..."* |
+| B4 | P0 | 4 → 3 Silencio | *"Voz al mínimo, 10 por ciento..."* y se sigue oyendo la app |
+| B5 | P0 | 4 → 1 **Bajar** varias veces | Baja de 10 en 10 y se detiene en 10 %: *"La voz ya está al mínimo"* |
+| B6 | P1 | 4 → 1 **Subir** | *"Volumen al X por ciento"*, también visible |
+| B7 | P0 | 4 → 4 Alto contraste | Fondo negro, botones negros con borde blanco y texto amarillo; los números siguen visibles |
+| B8 | P1 | Volver tras ver la hora | La respuesta en grande desaparece |
+
+### C. TalkBack 🦻
+
+| ID | Prioridad | Caso | Resultado esperado |
+|---|---|---|---|
+| C1 | P0 | Deslizar por la home | *"¿Qué necesitas?"*, *"Opción 1, Asistencia. Toca dos veces para ver: compartir pantalla, tutorial y leer mis fotos"*... en orden 1 a 4, después el botón de voz |
+| C2 | P0 | Doble toque en Opción 2 | Abre Información; la app **no** lee el resumen (lo hace TalkBack) |
+| C3 | P0 | En Configuración | *"Opción 1, Volumen de la voz"*, luego *"Bajar volumen"* y *"Subir volumen"* como botones separados |
+| C4 | P1 | Botón Volver | *"Volver. Toca dos veces para volver al menú principal"* |
+
+### D. Voz
+
+| ID | Prioridad | Caso | Resultado esperado |
+|---|---|---|---|
+| D1 | P0 | Desde un submenú, mantener pulsado y decir "qué hora es" | Funciona igual que en la home |
+| D2 | P1 | Decir "comandos de configuración" | *"Opción 4 del menú, Configuración. Puedes tocar el número o decirme: bajar volumen, subir volumen..."* |
+| D3 | P1 | Decir "volumen al 5 por ciento" | Lo deja al 10 % y explica por qué |
+
+## 8. Siguiente paso previsto
+
+Navegar por voz diciendo **"opción 1"**, **"opción 2"** (como en las centralitas). Encaja con esta estructura: `HomeMenu.categories[n - 1]`. Está registrado en el BACKLOG.

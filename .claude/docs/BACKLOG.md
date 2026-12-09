@@ -224,6 +224,36 @@ Para poder usar la aplicación de forma independiente sin necesidad de ver clara
 
 ---
 
+### FUNCIONALIDAD 3.1: Menú Principal Numerado ✅
+
+**Documentación:** [FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md](./FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md)
+
+#### Historia de Usuario
+```
+Como adulto mayor con baja visión
+Quiero que la pantalla principal sea una lista de opciones grandes y numeradas
+Para poder llegar a cada función siguiendo instrucciones simples ("toca 1 y luego 3"),
+como en el menú de una centralita, también cuando un familiar me guía por teléfono
+```
+
+#### Criterios de Aceptación
+- [x] Home: 1 Asistencia, 2 Información, 3 WhatsApp, 4 Configuración + botón de voz fijo
+- [x] Submenús numerados con botón "Volver" grande y título con número
+- [x] Un color por categoría con contraste ≥ 4.5:1 (test automático); número + icono + texto
+- [x] Alto contraste: negro, borde blanco, texto amarillo
+- [x] TalkBack: "Opción N, X" + sugerencia con el contenido
+- [x] Lectura del submenú al entrar (solo sin TalkBack)
+- [x] Botones y voz comparten implementación (`runCommand`)
+- [x] Barra superior con contraste en toda la app (antes blanco sobre blanco)
+- [x] "Abrir WhatsApp" abre WhatsApp de verdad
+- [x] "Silencio" deja la voz al 10 %
+- [ ] Testing manual con TalkBack en dispositivo
+
+#### Siguiente paso
+- [ ] Navegar por voz diciendo "opción 1", "opción 2" (como en una centralita)
+
+---
+
 ### FUNCIONALIDAD 4: Sistema de Comandos de Voz (Voice Commands)
 
 **Visión General:**
