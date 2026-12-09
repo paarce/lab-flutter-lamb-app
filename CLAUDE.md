@@ -96,10 +96,15 @@ lib/
 ├── services/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
-│   ├── vision/                           ✅ IA DE VISIÓN (Feature 6.4)
-│   │   ├── vision_service.dart           ✅ Interfaz abstracta + errores
-│   │   ├── vision_service_factory.dart   ✅ Factory según config
+│   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
+│   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)
+│   │   ├── llm_request.dart / llm_response.dart ✅ Texto + imágenes, caché, uso
+│   │   ├── llm_config.dart               ✅ Proveedor + modelo POR USO
+│   │   ├── llm_client_factory.dart       ✅ Factory según config
+│   │   ├── llm_errors.dart               ✅ HTTP / timeout / red → AppError
 │   │   └── implementations/              ✅ Anthropic (default) + OpenAI-compatible
+│   ├── image_reader_service.dart         ✅ Lector de fotos: describir + preguntas (6.4)
+│   ├── llm_parser_service.dart           ✅ Parser de comandos de voz con IA (4.4)
 │   ├── tts/                              ✅ ABSTRACCIÓN ESCALABLE DE TTS
 │   │   ├── tts_service.dart              ✅ Interfaz abstracta
 │   │   ├── tts_config.dart               ✅ Configuración global
@@ -118,7 +123,7 @@ lib/
 ├── providers/
 │   ├── remote_control_provider.dart      ✅ State management control remoto
 │   ├── remote_viewer_provider.dart       ✅ State management viewer
-│   ├── image_reader_provider.dart        ✅ Lector de fotos (dwell + caché)
+│   ├── image_reader_provider.dart        ✅ Lector de fotos (dwell + caché + preguntas)
 │   ├── voice_command_provider.dart       🔜 State management comandos
 │   └── whatsapp_provider.dart            🔜 State management WhatsApp
 ├── models/
@@ -546,9 +551,20 @@ mediante comandos de voz.
 Permisos:
 - Accesibilidad: Automatizar apertura de chats
 - Notificaciones: Leer mensajes en voz alta
+- Micrófono: Comandos de voz y preguntas sobre las fotos
+- Fotos: Leer en voz alta las fotos que el usuario elige
 
-NO recopilamos datos. Todo es local.
+No guardamos tus datos. Para algunas funciones se envía información
+a servicios externos solo en el momento de usarlas:
+- Tu voz (comandos y preguntas) se transcribe con ElevenLabs.
+- En "Leer mis fotos", la foto que estás viendo y tus preguntas
+  sobre ella se envían a un servicio de IA (Anthropic) para
+  describirla. No guardamos tus fotos, preguntas ni respuestas.
 ```
+
+> La declaración anterior ("NO recopilamos datos. Todo es local.") dejó de
+> ser exacta con el lector de fotos. Ver
+> `.claude/docs/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md` § Privacidad.
 
 **Incluir:**
 - Video demo de uso legítimo

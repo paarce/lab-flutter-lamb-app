@@ -923,14 +923,19 @@ Para entender lo que me envían sin tener que ver la pantalla
 - [x] Errores vía `ErrorHandlerService`, sin reintentos automáticos
 - [x] Tests unitarios y de widget
 
-#### Fase 2 (pendiente)
-- [ ] Preguntar por voz sobre la foto actual ("¿cuánto sale el colesterol?")
-- [ ] Zoom con pellizco
-- [ ] Actualizar declaración de privacidad para Google Play
+#### Fase 2
+- [x] Preguntar por voz sobre la foto actual ("¿cuánto sale el colesterol?")
+  - Botón "Preguntar sobre la foto": mantener pulsado, o tocar/tocar (TalkBack)
+  - Historial por foto en memoria, prompt caching de la imagen
+- [x] Zoom (modo "Ampliar foto" con pellizco y desplazamiento)
+- [x] Actualizar declaración de privacidad (texto en `CLAUDE.md` y en el doc de la funcionalidad)
+- [ ] Reflejarla en la política de privacidad pública y en "Seguridad de los datos" de Play Console (al publicar)
+- [x] Prerrequisito: capa de IA unificada ([ADR-001](./adr/ADR-001-capa-ia-unificada.md))
 
 #### Estatus 6.4
 - [ ] Por hacer
 - [x] Implementación (Fase 1)
+- [x] Implementación (Fase 2)
 - [ ] Testing manual con TalkBack
 
 ---
@@ -938,7 +943,7 @@ Para entender lo que me envían sin tener que ver la pantalla
 ### FUNCIONALIDAD 6.5: Leer Cualquier Pantalla (fuera de la app) 🔮
 
 **Prioridad:** Post-MVP. Evolución de la 6.4.
-**Depende de:** [ADR-001](./adr/ADR-001-capa-ia-unificada.md) (capa de IA unificada), Funcionalidad 8 (AccessibilityService)
+**Depende de:** [ADR-001](./adr/ADR-001-capa-ia-unificada.md) (capa de IA unificada ✅ hecha), Funcionalidad 8 (AccessibilityService)
 
 #### Historia de Usuario
 ```
@@ -952,7 +957,7 @@ Para no tener que hacer una captura, abrir la galería y buscarla
 1. El usuario está en otra app (por ejemplo, un PDF de resultados en el correo).
 2. Activa un **disparador** (ver opciones abajo).
 3. La app **captura la pantalla** sin guardarla en la galería.
-4. Se reutiliza la lógica de la 6.4: `VisionService.describeImage(bytes)` + TTS, con un prompt adaptado ("lee la pantalla actual").
+4. Se reutiliza la lógica de la 6.4: `ImageReaderService.describeImage(bytes)` + TTS, con un prompt adaptado ("lee la pantalla actual").
 5. El usuario sigue en la otra app mientras escucha la lectura.
 
 #### Opciones técnicas de captura
@@ -981,7 +986,8 @@ Para no tener que hacer una captura, abrir la galería y buscarla
 - **Privacidad:** la pantalla puede contener datos sensibles de terceros. Hay que mostrar un aviso claro y obtener consentimiento explícito la primera vez, y declararlo en Google Play.
 
 #### Qué se reutiliza de la 6.4
-- ✅ `VisionService` (recibe bytes, no depende del origen) y sus implementaciones con prompt inyectable
+- ✅ `ImageReaderService` (recibe bytes, no depende del origen, prompt inyectable) sobre la capa `LLMClient`
+- ✅ Preguntas por voz sobre la imagen (`askAboutImage`), útiles también para una pantalla
 - ✅ `ImageDescription` / `ImageKind` (chat, documento, resultados médicos...)
 - ✅ Mapeo de errores y mensajes accesibles
 - ⚠️ `ImageReaderProvider` es específico de la galería. Para la 6.5 conviene extraer un "pipeline de lectura" (bytes → IA → TTS) reutilizable por ambas.

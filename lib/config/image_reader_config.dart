@@ -11,15 +11,7 @@
 /// Ver `.claude/docs/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md` para ejemplos.
 library;
 
-/// Proveedores de IA de visión soportados
-enum VisionProvider {
-  /// Claude (Anthropic) - default. Reutiliza `Secrets.claudeApiKey`.
-  anthropic,
-
-  /// Cualquier API compatible con OpenAI `/chat/completions`:
-  /// OpenAI, DeepSeek, Gemini, OpenRouter, Ollama (local)...
-  openaiCompatible,
-}
+import '../services/llm/llm_request.dart';
 
 class ImageReaderConfig {
   // ========================================
@@ -57,46 +49,40 @@ class ImageReaderConfig {
   static const int jpegQuality = 85;
 
   // ========================================
-  // Proveedor de IA
+  // Petición a la IA
   // ========================================
-
-  /// Proveedor activo: `anthropic` (default) u `openai_compatible`
-  static VisionProvider get provider {
-    const raw = String.fromEnvironment(
-      'VISION_PROVIDER',
-      defaultValue: 'anthropic',
-    );
-    return raw == 'openai_compatible'
-        ? VisionProvider.openaiCompatible
-        : VisionProvider.anthropic;
-  }
-
-  /// Modelo de Claude por defecto (rápido, barato y con visión)
-  static const String defaultAnthropicModel = 'claude-haiku-5-5';
-
-  /// Modelo a usar. Si está vacío se usa el default del proveedor.
-  static const String model = String.fromEnvironment('VISION_MODEL');
-
-  /// URL base para `openai_compatible` (sin `/chat/completions`)
-  ///
-  /// Ejemplos:
-  /// - OpenAI:   https://api.openai.com/v1
-  /// - DeepSeek: https://api.deepseek.com/v1
-  /// - Gemini:   https://generativelanguage.googleapis.com/v1beta/openai
-  /// - Ollama:   http://192.168.1.50:11434/v1  (IP de tu ordenador en la LAN)
-  static const String openaiBaseUrl = String.fromEnvironment(
-    'VISION_BASE_URL',
-    defaultValue: 'https://api.openai.com/v1',
-  );
-
-  /// API key para `openai_compatible` (Ollama no la necesita)
-  static const String openaiApiKey = String.fromEnvironment('VISION_API_KEY');
+  //
+  // El proveedor y el modelo se configuran en `LLMConfig`
+  // (variables `VISION_*`), compartido con el resto de features con IA.
 
   /// Tiempo máximo de espera de la respuesta de la IA
   ///
   /// Generoso porque los informes largos generan bastante texto.
   static const Duration requestTimeout = Duration(seconds: 45);
 
-  /// Límite de tokens de salida (suficiente para leer un informe completo)
-  static const int maxOutputTokens = 1500;
+  /// Límite de tokens de salida.
+  ///
+  /// Incluye el razonamiento del modelo (Claude Haiku 5.5 razona por
+  /// defecto): hay margen para leer un informe completo después de pensar.
+  /// Solo se cobran los tokens realmente generados.
+  static const int maxOutputTokens = 4000;
+
+  /// Nivel de razonamiento: describir y leer texto no necesita pensar mucho,
+  /// y así la lectura es más rápida y barata.
+  static const LLMEffort effort = LLMEffort.low;
+
+  // ========================================
+  // Preguntas sobre la foto (Fase 2)
+  // ========================================
+
+  /// Tiempo de espera de la transcripción final tras soltar "Preguntar"
+  /// (mismo valor que los comandos de voz).
+  static const Duration transcriptGrace = Duration(seconds: 3);
+
+  /// Turnos previos (pregunta + respuesta) que se envían como contexto.
+  /// Limita el coste en conversaciones largas sobre una misma foto.
+  static const int maxHistoryTurns = 6;
+
+  /// Límite de tokens de salida de una respuesta (respuestas breves)
+  static const int maxAnswerTokens = 2000;
 }

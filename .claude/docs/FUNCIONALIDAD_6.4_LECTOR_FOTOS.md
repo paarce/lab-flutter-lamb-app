@@ -1,8 +1,8 @@
 # Funcionalidad 6.4: Lector de Fotos de la Galería
 
-**Estado:** Fase 1 implementada (lectura automática). Fase 2 (preguntas por voz) diseñada, pendiente.
+**Estado:** Fase 1 (lectura automática) y Fase 2 (preguntas por voz + zoom) implementadas. Pendiente: pruebas manuales con TalkBack.
 **Plataforma:** Android 7.0+ (API 24+)
-**Rama:** `feature/7-gallery-image-reader`
+**Ramas:** `feature/7-gallery-image-reader` (Fase 1), `feature/8-image-reader-phase-2` (Fase 2 + capa de IA unificada)
 
 ---
 
@@ -19,6 +19,7 @@ El usuario abre **"Leer mis fotos"** desde la pantalla principal (botón grande 
    - **Resultados médicos:** *"Son los resultados de un análisis de sangre del 3 de mayo. Glucosa: 110 miligramos por decilitro, está por encima del rango normal..."*
    - **Documento / informe:** lee todo el texto relevante (diagnóstico, indicaciones, dosis, fechas).
 5. El texto también se muestra en un panel grande (24sp) bajo la foto, con el tipo de imagen.
+6. **Fase 2:** con la foto ya leída aparece **"Preguntar sobre la foto"**. El usuario pregunta por voz (*"¿cuánto sale el colesterol?"*, *"¿a qué hora es la cita?"*) y la app responde en voz alta sobre esa misma foto. Las preguntas y respuestas se van añadiendo al panel.
 
 ### Controles
 
@@ -27,6 +28,8 @@ El usuario abre **"Leer mis fotos"** desde la pantalla principal (botón grande 
 | Deslizar / **Anterior** / **Siguiente** | Cambia de foto. Detiene la lectura en curso. |
 | Botón central | Cambia según el estado: **Leer foto** (sin esperar) · **Leyendo** · **Detener** · **Repetir** · **Reintentar** |
 | **Ocultar texto** (barra superior) o tocar la foto | Muestra la foto completa sin el panel |
+| **Preguntar sobre la foto** (Fase 2) | **Mantener pulsado** mientras se habla y soltar al terminar, o **tocar** para empezar y tocar otra vez para enviar. Con TalkBack: doble toque para empezar, doble toque para enviar |
+| **Ampliar foto** (barra superior, Fase 2) | Amplía la foto ×2. Se puede pellizcar y mover. Mientras está ampliada no se desliza entre fotos (para que no choquen los gestos); **Quitar zoom** o Anterior/Siguiente vuelven al modo normal |
 | Comando de voz | *"leer mis fotos"*, *"ver fotos"*, *"abre la galería"*, *"leer imagen"*... |
 
 ### Decisiones de UX
@@ -37,6 +40,14 @@ El usuario abre **"Leer mis fotos"** desde la pantalla principal (botón grande 
 - **Error de configuración** (falta API key / key inválida): se muestra **una sola vez** y se pausa la lectura automática para no repetir el diálogo en cada foto.
 - **Respuesta tardía:** si la IA responde cuando el usuario ya cambió de foto, se guarda en caché pero no se lee (no se mezclan descripciones).
 - **Accesibilidad:** botones de 88dp con icono + texto 24sp, `Semantics` en todo, `liveRegion` para estados, respeta "reducir animaciones" del sistema, escala de texto con `FittedBox`.
+- **Preguntas (Fase 2):**
+  - Al empezar a grabar se detiene la lectura (el micrófono la captaría).
+  - Tras soltar se esperan 3 s a la transcripción final (igual que los comandos de voz).
+  - Si no se entendió nada: *"No te escuché. Mantén pulsado el botón Preguntar mientras hablas."*, sin llamar a la IA.
+  - Cambiar de foto cancela la grabación. Si la respuesta llega tarde, se guarda en el historial de esa foto pero no se lee.
+  - El historial vive en memoria y se borra al salir. A la IA solo se envían los últimos 6 turnos.
+  - Errores con `ErrorHandlerService`. *Reintentar* reenvía la última pregunta. Permiso de micrófono denegado: diálogo sin *Reintentar*.
+- **Zoom como modo (botón), no gesto permanente:** un `InteractiveViewer` siempre activo dentro del `PageView` bloquea el deslizamiento entre fotos. Además, el pellizco es difícil con TalkBack; un botón es más fácil de descubrir.
 
 ---
 
@@ -151,7 +162,11 @@ Si aún no la tienes:
 | `VISION_API_KEY` | — | Solo `openai_compatible` (no necesaria para IPs locales) |
 | `IMAGE_READER_DWELL_MS` | `2000` | Milisegundos en una foto antes de leerla |
 
-Otros parámetros (tamaño de imagen enviado, timeout, tokens de salida) están en `lib/config/image_reader_config.dart`.
+El parser de comandos de voz tiene sus propias variables con el mismo formato: `COMMANDS_LLM_PROVIDER`, `COMMANDS_LLM_MODEL`, `COMMANDS_LLM_BASE_URL` y `COMMANDS_LLM_API_KEY` (ver `lib/services/llm/llm_config.dart`).
+
+Otros parámetros (tamaño de imagen enviado, timeout, tokens de salida, esfuerzo de razonamiento, turnos de historial) están en `lib/config/image_reader_config.dart`.
+
+> **Si cambias `VISION_MODEL` a otro modelo de Claude:** las peticiones envían `output_config.effort = low`. Los modelos actuales lo aceptan, pero algunos antiguos (por ejemplo Claude Haiku 4.5) responden con error. En ese caso, cambia `ImageReaderConfig.effort`.
 
 ---
 
@@ -162,66 +177,78 @@ VoiceCommandScreen ──(botón "Leer mis fotos" / comando de voz)──► Ima
                                                                     │
                                                          ImageReaderProvider (ChangeNotifier, scoped a la pantalla)
                                                          ├─ GalleryService ──► PhotoManagerGalleryService (photo_manager)
-                                                         ├─ VisionService  ──► VisionServiceFactory
-                                                         │                     ├─ AnthropicVisionService (default)
-                                                         │                     └─ OpenAICompatibleVisionService
+                                                         ├─ ImageReaderService (prompt + parseo)
+                                                         │    └─ LLMClient ──► LLMClientFactory.create(LLMUse.imageReading)
+                                                         │                     ├─ AnthropicLLMClient (default)
+                                                         │                     └─ OpenAICompatibleLLMClient
+                                                         ├─ ElevenLabsService (STT de las preguntas, compartido por la app)
                                                          └─ TTSService (flutter_tts, ya existente)
 ```
 
+La capa `lib/services/llm/` es común con el parser de comandos de voz (Funcionalidad 4.4). Ver [ADR-001](./adr/ADR-001-capa-ia-unificada.md).
+
 | Archivo | Responsabilidad |
 |---|---|
-| `lib/config/image_reader_config.dart` | Configuración no secreta + lectura de `--dart-define` |
-| `lib/prompts/image_reader_prompt.dart` | Prompt único para todos los proveedores (tipos de imagen, reglas de lectura, formato JSON) |
+| `lib/config/image_reader_config.dart` | Configuración no secreta del lector (UX, imagen, tokens, historial) |
+| `lib/services/llm/llm_config.dart` | Proveedor y modelo por uso (`VISION_*`, `COMMANDS_LLM_*`) |
+| `lib/prompts/image_reader_prompt.dart` | Prompt único para todos los proveedores (tipos de imagen, reglas de lectura y de respuesta a preguntas, formato JSON) |
 | `lib/models/image_description.dart` | `ImageKind` + parser robusto de la respuesta (JSON, JSON en ```` ``` ````, o texto plano) |
-| `lib/services/vision/vision_service.dart` | Interfaz + mapeo de errores HTTP → `AppError` |
-| `lib/services/vision/implementations/*` | Clientes Claude y OpenAI-compatible (paquete `http`, ya en el proyecto) |
+| `lib/models/image_chat_turn.dart` | Pregunta + respuesta (Fase 2) |
+| `lib/services/image_reader_service.dart` | `describeImage` y `askAboutImage` sobre `LLMClient`. Traduce errores genéricos a códigos `VISION_*` |
+| `lib/services/llm/*` | Transporte: clientes Claude y OpenAI-compatible, errores HTTP → `AppError`, prompt caching |
 | `lib/services/gallery_service.dart` | Permisos + carga paginada + JPEG reescalado (1568px) |
-| `lib/providers/image_reader_provider.dart` | Dwell timer, caché, estados, coordinación TTS, paginación |
-| `lib/screens/image_reader_screen.dart` | UI accesible a pantalla completa |
+| `lib/providers/image_reader_provider.dart` | Dwell timer, caché, estados, coordinación TTS/STT, preguntas, paginación |
+| `lib/screens/image_reader_screen.dart` | UI accesible a pantalla completa, botón Preguntar, modo ampliar |
+
+### Preguntas y prompt caching
+
+Cada pregunta envía: `system` + **[imagen + instrucción]** + descripción inicial + últimos turnos + pregunta nueva. El primer mensaje es idéntico al de la lectura y lleva un punto de caché (`cache_control`). Así, con Claude, la imagen y el prompt de sistema se leen de caché (~10 % del precio de entrada y menos latencia) en las preguntas hechas en los 5 minutos siguientes. Para que el prefijo sea idéntico byte a byte, el provider reutiliza los **mismos bytes JPEG** que envió en la lectura.
+
+Para comprobarlo, los logs de `AnthropicLLMClient` muestran `cacheRead=...` en cada petición: en la primera pregunta sobre una foto ya leída debe ser mayor que 0. Se registran con `developer.log`, así que **no aparecen en la consola de `flutter run` ni en `flutter logs`**: hay que abrir la pestaña *Logging* de DevTools (la URL aparece al ejecutar `flutter run`) y filtrar por `AnthropicLLMClient`.
+
+### Razonamiento del modelo (Claude Haiku 5.5)
+
+Claude Haiku 5.5 razona por defecto, y ese razonamiento cuenta para `max_tokens`. El lector envía `effort: low` y deja margen de tokens (4000 para la lectura, 2000 para las respuestas). Solo se cobran los tokens generados.
 
 **Imagen enviada a la IA:** JPEG ~1568px en el lado mayor, calidad 85. Suficiente para leer texto pequeño de informes y mantiene el coste bajo.
 
 **Permisos Android** (`AndroidManifest.xml`): `READ_MEDIA_IMAGES` (13+), `READ_EXTERNAL_STORAGE` (≤12), `READ_MEDIA_VISUAL_USER_SELECTED` (acceso parcial en 14+, se activa al subir `targetSdk` a 34).
 
-**Errores nuevos** (`ErrorCodes`): `VISION_API_KEY_MISSING`, `VISION_REQUEST_FAILED`, `VISION_EMPTY_RESPONSE`, `GALLERY_PERMISSION_DENIED`, `GALLERY_LOAD_FAILED`, con mensajes accesibles en `ErrorMessages`.
+**Errores** (`ErrorCodes`): `VISION_API_KEY_MISSING`, `VISION_REQUEST_FAILED`, `VISION_EMPTY_RESPONSE`, `GALLERY_PERMISSION_DENIED`, `GALLERY_LOAD_FAILED`, `MIC_PERMISSION_DENIED` (Fase 2), con mensajes accesibles en `ErrorMessages`. La capa de IA usa códigos genéricos (`LLM_API_KEY_MISSING`, `LLM_REQUEST_FAILED`, `LLM_TIMEOUT`...) que `ImageReaderService` traduce a los del lector.
 
 ---
 
 ## 5. Privacidad (importante para Google Play)
 
-- Las fotos **solo** se envían a la IA cuando el usuario se detiene en una foto dentro de esta pantalla. No hay envío en segundo plano.
-- No se guarda nada en disco ni en Firebase: las descripciones viven en memoria y se borran al salir de la pantalla.
-- La declaración de privacidad de la app debe **actualizarse**: hoy dice *"NO recopilamos datos. Todo es local"*, y esta función envía la foto a un proveedor externo (Anthropic por defecto) para interpretarla. Propuesta de texto:
+- Las fotos **solo** se envían a la IA cuando el usuario se detiene en una foto dentro de esta pantalla o hace una pregunta sobre ella. No hay envío en segundo plano.
+- **Fase 2:** la voz de la pregunta se transcribe con ElevenLabs (como los comandos de voz) y el texto de la pregunta se envía a la IA junto con la foto.
+- No se guarda nada en disco ni en Firebase: las descripciones, preguntas y respuestas viven en memoria y se borran al salir de la pantalla. La caché de prompts de Anthropic guarda temporalmente la petición en sus servidores (5 minutos) y no se usa para entrenar.
+- **Declaración de privacidad actualizada** en `CLAUDE.md` (sección Google Play). El texto anterior (*"NO recopilamos datos. Todo es local"*) dejó de ser exacto. Texto para la ficha de Google Play y la política de privacidad:
 
-  > *"Cuando usas 'Leer mis fotos', la foto que estás viendo se envía de forma segura a un servicio de inteligencia artificial (Anthropic) solo para describirla en voz alta. No guardamos tus fotos ni sus descripciones."*
+  > *"Cuando usas 'Leer mis fotos', la foto que estás viendo y las preguntas que haces sobre ella se envían de forma segura a un servicio de inteligencia artificial (Anthropic) solo para describirla y responderte en voz alta. Tu voz se convierte en texto con ElevenLabs. No guardamos tus fotos, tus preguntas ni las respuestas."*
+
+  ⚠️ Antes de publicar, la política de privacidad pública (URL de la ficha de Google Play) y el formulario de **Seguridad de los datos** de Play Console deben reflejar este texto: fotos y audio compartidos con terceros para la funcionalidad de la app, sin almacenamiento.
 
 - El prompt prohíbe diagnósticos o consejos médicos e identifica a personas reales; siempre recuerda consultar con el médico.
 
 ---
 
-## 6. Fase 2 (siguiente PR): preguntar sobre la foto
+## 6. Fase 2: preguntar sobre la foto ✅
 
-Diseño propuesto, compatible con lo implementado:
+Implementada en `feature/8-image-reader-phase-2`, siguiendo el diseño previsto:
 
-1. **UI:** botón *"Preguntar"* (press-and-hold, igual que en `VoiceCommandScreen`) en el panel de la foto.
-2. **STT:** reutilizar `ElevenLabsService` para transcribir la pregunta.
-3. **Servicio:** añadir a `VisionService`:
-   ```dart
-   Future<String> askAboutImage(
-     Uint8List jpegBytes,
-     List<ImageChatTurn> history, // descripción inicial + preguntas previas
-     String question,
-   );
-   ```
-   Ambas implementaciones ya envían `messages`; solo hay que añadir los turnos previos.
-4. **Provider:** guardar historial por foto (`Map<String, List<ImageChatTurn>>`) junto a la caché actual.
-5. **Coste:** usar prompt caching de Anthropic para la imagen repetida en preguntas sucesivas.
+1. **UI:** botón *"Preguntar sobre la foto"* (mantener pulsado o tocar/tocar, compatible con TalkBack) sobre los controles.
+2. **STT:** `ElevenLabsService` (el mismo de los comandos de voz).
+3. **Servicio:** `ImageReaderService.askAboutImage(bytes, description:, history:, question:)`.
+4. **Provider:** historial por foto (`Map<String, List<ImageChatTurn>>`) junto a la caché de descripciones.
+5. **Coste:** prompt caching de Anthropic sobre la imagen (ver § 4).
+6. **Extra:** modo ampliar (zoom).
+
+Antes se hizo la unificación de la capa de IA ([ADR-001](./adr/ADR-001-capa-ia-unificada.md)), que también actualizó el modelo del parser de voz (`claude-3-haiku-20240307`, retirado el 20 de abril de 2026).
 
 **Evolución:** leer cualquier pantalla del móvil, no solo la galería, con un disparador desde otras apps. Ver la spec en el BACKLOG (Funcionalidad 6.5).
 
-**Deuda técnica:** el cliente de Claude está duplicado con `LLMParserService`. La unificación está planificada en [ADR-001](./adr/ADR-001-capa-ia-unificada.md).
-
-Otras mejoras candidatas: zoom con pellizco (`InteractiveViewer`), filtrar solo capturas de pantalla (álbum *Screenshots*), compartir la descripción por WhatsApp con un familiar.
+Otras mejoras candidatas: filtrar solo capturas de pantalla (álbum *Screenshots*), compartir la descripción por WhatsApp con un familiar, extraer un "pipeline de lectura" reutilizable para la 6.5.
 
 ---
 
@@ -230,10 +257,12 @@ Otras mejoras candidatas: zoom con pellizco (`InteractiveViewer`), filtrar solo 
 | Test | Cubre |
 |---|---|
 | `test/models/image_description_test.dart` | Parseo JSON / fences / texto plano / limpieza markdown |
-| `test/services/vision/anthropic_vision_service_test.dart` | Request (base64, modelo, prompt), errores 401/429/500, key ausente |
-| `test/services/vision/openai_compatible_vision_service_test.dart` | URL, Bearer, data URL, Ollama sin key, errores |
-| `test/providers/image_reader_provider_test.dart` | Permisos, dwell, cancelación al deslizar, caché, respuesta tardía, sin reintentos automáticos, pausa por error de configuración, paginación, dispose |
-| `test/screens/image_reader_screen_test.dart` | Render, botones ≥80dp, lectura tras dwell, navegación, ocultar texto, permiso denegado |
+| `test/services/llm/anthropic_llm_client_test.dart` | Request (base64, modelo, system, `cache_control`, `effort`), bloques `thinking` ignorados, uso de caché, errores 401/429/500/timeout, key ausente |
+| `test/services/llm/openai_compatible_llm_client_test.dart` | URL, Bearer, data URL, turnos de texto como string, uso cacheado, Ollama sin key, errores |
+| `test/services/image_reader_service_test.dart` | Petición de lectura, prefijo de caché idéntico en preguntas, historial limitado, traducción de errores a `VISION_*` |
+| `test/services/llm_parser_service_test.dart` | Parser de voz sobre `LLMClient`: parseo, caché, `null` ante errores |
+| `test/providers/image_reader_provider_test.dart` | Permisos, dwell, cancelación al deslizar, caché, respuesta tardía, sin reintentos automáticos, pausa por error de configuración, paginación, dispose. **Fase 2:** grabación, transcripción, mismos bytes para la caché, historial, transcripción vacía, micrófono denegado, soltar durante el permiso, cambio de foto, respuesta tardía, reintentar pregunta |
+| `test/screens/image_reader_screen_test.dart` | Render, botones ≥80dp, lectura tras dwell, navegación, ocultar texto, permiso denegado. **Fase 2:** botón Preguntar (toque, mantener pulsado, doble toque de TalkBack), conversación en el panel, modo ampliar |
 | `test/utils/nlp_parser_test.dart` | Comando de voz `openImageReader` |
 
 Casos manuales con TalkBack: [`manual-test-cases/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md`](./manual-test-cases/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md)

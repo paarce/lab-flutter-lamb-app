@@ -2,15 +2,18 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../config/image_reader_config.dart';
 import '../errors/app_error.dart';
 import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
+import '../models/image_chat_turn.dart';
 import '../models/image_description.dart';
+import '../services/elevenlabs_service.dart';
 import '../services/gallery_service.dart';
 import '../services/tts/tts_service.dart';
-import '../services/vision/vision_service.dart';
+import '../services/image_reader_service.dart';
 
 /// Estado general de la pantalla del lector de imágenes
 enum ImageReaderStatus {
@@ -51,6 +54,33 @@ enum AnalysisState {
   failed,
 }
 
+/// Estado de una pregunta por voz sobre la foto actual (Fase 2)
+enum QuestionState {
+  /// Sin pregunta en curso
+  idle,
+
+  /// Grabando la pregunta (el usuario mantiene pulsado "Preguntar")
+  listening,
+
+  /// El usuario soltó el botón: esperando la transcripción final
+  transcribing,
+
+  /// Esperando la respuesta de la IA
+  answering,
+}
+
+/// Qué acción falló, para elegir qué hace el botón "Reintentar"
+enum ImageReaderErrorSource {
+  /// Permiso o carga de la galería → `initialize`
+  gallery,
+
+  /// Lectura de la foto → `retryCurrent`
+  reading,
+
+  /// Pregunta por voz → `retryLastQuestion`
+  question,
+}
+
 class ImageAnalysis {
   final AnalysisState state;
   final ImageDescription? description;
@@ -79,25 +109,44 @@ class ImageAnalysis {
 /// [takePendingError] para que la pantalla lo muestre con
 /// `ErrorHandlerService`, y solo se reintenta con [retryCurrent].
 ///
-/// Este provider es dueño de [VisionService] y lo libera en [dispose].
+/// Fase 2 - preguntas por voz: con la foto ya leída, el usuario mantiene
+/// pulsado "Preguntar" ([startQuestion] / [finishQuestion]), la pregunta se
+/// transcribe con ElevenLabs y la IA responde sobre la misma foto. El
+/// historial de preguntas se guarda por foto, en memoria.
+///
+/// Este provider es dueño de [ImageReaderService] y lo libera en [dispose].
+/// [ElevenLabsService] es compartido por la app: solo se detiene, no se libera.
 class ImageReaderProvider extends ChangeNotifier {
   final GalleryService _gallery;
-  final VisionService _vision;
+  final ImageReaderService _reader;
   final TTSService _tts;
+  final ElevenLabsService? _speech;
+  final Future<bool> Function() _requestMicPermission;
   final Duration _dwellDuration;
+  final Duration _transcriptGrace;
   final int _pageSize;
 
   ImageReaderProvider({
     required GalleryService gallery,
-    required VisionService vision,
+    required ImageReaderService reader,
     required TTSService tts,
+    ElevenLabsService? speech,
+    Future<bool> Function()? requestMicPermission,
     Duration dwellDuration = ImageReaderConfig.dwellDuration,
+    Duration transcriptGrace = ImageReaderConfig.transcriptGrace,
     int pageSize = ImageReaderConfig.pageSize,
   })  : _gallery = gallery,
-        _vision = vision,
+        _reader = reader,
         _tts = tts,
+        _speech = speech,
+        _requestMicPermission =
+            requestMicPermission ?? _defaultRequestMicPermission,
         _dwellDuration = dwellDuration,
+        _transcriptGrace = transcriptGrace,
         _pageSize = pageSize;
+
+  static Future<bool> _defaultRequestMicPermission() async =>
+      (await Permission.microphone.request()).isGranted;
 
   ImageReaderStatus _status = ImageReaderStatus.initial;
   bool _hasLimitedAccess = false;
@@ -117,7 +166,26 @@ class ImageReaderProvider extends ChangeNotifier {
   bool _autoReadEnabled = true;
 
   AppError? _pendingError;
+  ImageReaderErrorSource _lastErrorSource = ImageReaderErrorSource.gallery;
   bool _disposed = false;
+
+  // Fase 2: preguntas por voz
+  final Map<String, List<ImageChatTurn>> _conversations = {};
+  QuestionState _questionState = QuestionState.idle;
+  String _liveTranscript = '';
+  String? _pendingQuestion;
+  String? _lastFailedQuestion;
+  StreamSubscription<String>? _speechSubscription;
+
+  /// Se incrementa al empezar o cancelar una pregunta: las operaciones
+  /// asíncronas de una pregunta anterior lo comparan para saber si siguen
+  /// vigentes.
+  int _questionToken = 0;
+
+  /// Bytes de la última imagen enviada a la IA. Las preguntas reenvían
+  /// exactamente los mismos bytes para aprovechar la caché del proveedor.
+  String? _sentBytesImageId;
+  Uint8List? _sentBytes;
 
   // ========================================
   // Getters
@@ -130,6 +198,35 @@ class ImageReaderProvider extends ChangeNotifier {
   bool get isSpeaking => _isSpeaking;
   bool get autoReadEnabled => _autoReadEnabled;
   GalleryService get gallery => _gallery;
+  QuestionState get questionState => _questionState;
+
+  /// Transcripción en tiempo real mientras se graba la pregunta
+  String get liveTranscript => _liveTranscript;
+
+  /// Pregunta que se está respondiendo (estado `answering`)
+  String? get pendingQuestion => _pendingQuestion;
+
+  /// Qué acción produjo el último error publicado en [takePendingError]
+  ImageReaderErrorSource get lastErrorSource => _lastErrorSource;
+
+  /// Las preguntas por voz están disponibles (hay STT configurado)
+  bool get questionsAvailable => _speech != null;
+
+  /// Se puede empezar una pregunta sobre la foto actual
+  bool get canAsk =>
+      _speech != null &&
+      _status == ImageReaderStatus.ready &&
+      currentAnalysis.state == AnalysisState.done &&
+      _questionState == QuestionState.idle;
+
+  /// Preguntas y respuestas sobre una foto (de la más antigua a la más reciente)
+  List<ImageChatTurn> conversationFor(GalleryImage image) =>
+      List.unmodifiable(_conversations[image.id] ?? const <ImageChatTurn>[]);
+
+  List<ImageChatTurn> get currentConversation {
+    final image = currentImage;
+    return image == null ? const [] : conversationFor(image);
+  }
 
   GalleryImage? get currentImage =>
       _images.isEmpty ? null : _images[_currentIndex];
@@ -161,6 +258,7 @@ class ImageReaderProvider extends ChangeNotifier {
     if (_disposed) return;
 
     if (permission == GalleryPermission.denied) {
+      _lastErrorSource = ImageReaderErrorSource.gallery;
       _pendingError = AppError(
         category: ErrorCategory.platformChannel,
         code: ErrorCodes.galleryPermissionDenied,
@@ -176,6 +274,9 @@ class ImageReaderProvider extends ChangeNotifier {
     _setStatus(ImageReaderStatus.loading);
     _images.clear();
     _analyses.clear();
+    _conversations.clear();
+    _sentBytesImageId = null;
+    _sentBytes = null;
     _currentIndex = 0;
     _nextPage = 0;
     _hasMorePages = true;
@@ -183,6 +284,7 @@ class ImageReaderProvider extends ChangeNotifier {
     try {
       await _loadNextPage();
     } on AppError catch (e) {
+      _lastErrorSource = ImageReaderErrorSource.gallery;
       _pendingError = e;
       _setStatus(ImageReaderStatus.error);
       return;
@@ -206,8 +308,9 @@ class ImageReaderProvider extends ChangeNotifier {
     _currentIndex = index;
     _dwellTimer?.cancel();
 
-    // La lectura de la foto anterior ya no tiene sentido
+    // La lectura y la pregunta de la foto anterior ya no tienen sentido
     if (_isSpeaking) unawaited(stopSpeaking());
+    if (_questionState != QuestionState.idle) unawaited(cancelQuestion());
 
     _notify();
     _maybeLoadMore();
@@ -249,12 +352,241 @@ class ImageReaderProvider extends ChangeNotifier {
     }
   }
 
+  // ========================================
+  // Fase 2: preguntas por voz
+  // ========================================
+
+  /// Empieza a grabar una pregunta sobre la foto actual.
+  ///
+  /// Detiene la lectura en curso (el micrófono la captaría) y pide permiso
+  /// de micrófono si hace falta.
+  Future<void> startQuestion() async {
+    final speech = _speech;
+    final image = currentImage;
+    if (!canAsk || speech == null || image == null) return;
+
+    final token = ++_questionToken;
+    _dwellTimer?.cancel();
+    _questionState = QuestionState.listening;
+    _liveTranscript = '';
+    _lastFailedQuestion = null;
+    _notify();
+    if (_isSpeaking) await stopSpeaking();
+
+    final granted = await _requestMicPermission();
+    if (_disposed) return;
+
+    if (!granted) {
+      if (token == _questionToken) {
+        _questionState = QuestionState.idle;
+        _lastErrorSource = ImageReaderErrorSource.question;
+        _pendingError = AppError(
+          category: ErrorCategory.platformChannel,
+          code: ErrorCodes.micPermissionDenied,
+          technicalMessage: 'Microphone permission denied',
+          userMessage: '',
+          canRetry: false,
+        );
+        _notify();
+      }
+      return;
+    }
+
+    if (token != _questionToken) {
+      // Soltó el botón mientras aparecía el diálogo de permiso
+      await _speak('Listo. Mantén pulsado el botón Preguntar mientras hablas.');
+      return;
+    }
+
+    developer.log('Listening for a question', name: 'ImageReaderProvider');
+    _speechSubscription = speech.startListening().listen(
+      (transcript) {
+        if (transcript.isEmpty || token != _questionToken) return;
+        _liveTranscript = transcript;
+        _notify();
+      },
+      onError: (Object error) {
+        developer.log(
+          'Speech stream error',
+          name: 'ImageReaderProvider',
+          error: error,
+        );
+      },
+    );
+  }
+
+  /// El usuario soltó "Preguntar": transcribe y envía la pregunta a la IA.
+  Future<void> finishQuestion() async {
+    if (_questionState != QuestionState.listening) return;
+    final image = currentImage;
+    final subscription = _speechSubscription;
+
+    if (subscription == null || image == null) {
+      // Aún esperando el permiso de micrófono: se cancela la pregunta
+      _questionToken++;
+      _questionState = QuestionState.idle;
+      _notify();
+      return;
+    }
+
+    final token = _questionToken;
+    _questionState = QuestionState.transcribing;
+    _notify();
+
+    await _speech?.stopListening();
+    // La transcripción final llega unos instantes después del commit
+    await Future<void>.delayed(_transcriptGrace);
+    // Sin await: la cancelación no aporta nada que esperar
+    unawaited(subscription.cancel());
+    if (identical(_speechSubscription, subscription)) _speechSubscription = null;
+    if (_disposed || token != _questionToken) return;
+
+    final question = _liveTranscript.trim();
+    if (question.isEmpty) {
+      developer.log('No question transcribed', name: 'ImageReaderProvider');
+      _questionState = QuestionState.idle;
+      _notify();
+      await _speak(
+        'No te escuché. Mantén pulsado el botón Preguntar mientras hablas.',
+      );
+      return;
+    }
+
+    await _ask(image, question, token);
+  }
+
+  /// Cancela la pregunta en curso (por ejemplo, al cambiar de foto).
+  ///
+  /// Si la IA ya estaba respondiendo, la respuesta se guarda en el
+  /// historial de esa foto, pero no se lee.
+  Future<void> cancelQuestion() async {
+    if (_questionState == QuestionState.idle) return;
+    final wasRecording = _questionState == QuestionState.listening ||
+        _questionState == QuestionState.transcribing;
+    _questionToken++;
+    _questionState = QuestionState.idle;
+    _liveTranscript = '';
+    _pendingQuestion = null;
+    _notify();
+
+    final subscription = _speechSubscription;
+    _speechSubscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
+    if (wasRecording) await _speech?.stopListening();
+  }
+
+  /// Vuelve a enviar la última pregunta que falló (acción del usuario)
+  Future<void> retryLastQuestion() async {
+    final question = _lastFailedQuestion;
+    final image = currentImage;
+    if (question == null || image == null || !canAsk) return;
+    await _ask(image, question, ++_questionToken);
+  }
+
+  Future<void> _ask(GalleryImage image, String question, int token) async {
+    final description = analysisFor(image).description;
+    if (description == null) return;
+
+    developer.log('Asking about ${image.id}', name: 'ImageReaderProvider');
+    _questionState = QuestionState.answering;
+    _pendingQuestion = question;
+    _lastFailedQuestion = null;
+    _notify();
+    unawaited(_speak('Buscando la respuesta.'));
+
+    try {
+      final bytes = await _bytesFor(image);
+      final answer = await _reader.askAboutImage(
+        bytes,
+        description: description,
+        history: conversationFor(image),
+        question: question,
+      );
+      if (_disposed) return;
+
+      _conversations
+          .putIfAbsent(image.id, () => [])
+          .add(ImageChatTurn(question: question, answer: answer));
+
+      if (token != _questionToken) {
+        _notify();
+        return;
+      }
+      _questionState = QuestionState.idle;
+      _pendingQuestion = null;
+      _notify();
+
+      // Solo leer si el usuario sigue mirando esta foto
+      if (currentImage == image) await _speak(answer);
+    } catch (e, stackTrace) {
+      if (_disposed) return;
+      final error = _toAppError(e, stackTrace);
+      developer.log(
+        'Question failed for ${image.id}: ${error.code}',
+        name: 'ImageReaderProvider',
+        error: error,
+      );
+      if (token != _questionToken) return;
+
+      _questionState = QuestionState.idle;
+      _pendingQuestion = null;
+      if (_isSpeaking) await stopSpeaking();
+      if (currentImage == image) {
+        _lastFailedQuestion = question;
+        _lastErrorSource = ImageReaderErrorSource.question;
+        _pendingError = error;
+      }
+      _notify();
+    }
+  }
+
+  /// Bytes JPEG de la foto: reutiliza los enviados en la lectura si es la
+  /// misma foto (misma imagen byte a byte = lectura de caché en la IA).
+  Future<Uint8List> _bytesFor(GalleryImage image) async {
+    if (_sentBytesImageId == image.id && _sentBytes != null) return _sentBytes!;
+
+    final bytes = await _gallery.loadImageBytes(
+      image,
+      maxSide: ImageReaderConfig.maxImageSide,
+      quality: ImageReaderConfig.jpegQuality,
+    );
+    if (bytes == null) {
+      throw AppError(
+        category: ErrorCategory.platformChannel,
+        code: ErrorCodes.galleryLoadFailed,
+        technicalMessage: 'Image ${image.id} no longer available',
+        userMessage: 'Esta foto ya no está disponible.',
+        canRetry: false,
+      );
+    }
+    _sentBytesImageId = image.id;
+    _sentBytes = bytes;
+    return bytes;
+  }
+
+  AppError _toAppError(Object e, StackTrace stackTrace) => e is AppError
+      ? e
+      : AppError(
+          category: ErrorCategory.llm,
+          code: ErrorCodes.visionRequestFailed,
+          technicalMessage: e.toString(),
+          userMessage: '',
+          canRetry: true,
+          stackTrace: stackTrace,
+        );
+
   @override
   void dispose() {
     _disposed = true;
     _dwellTimer?.cancel();
     if (_isSpeaking) unawaited(_tts.stop());
-    _vision.dispose();
+    final subscription = _speechSubscription;
+    _speechSubscription = null;
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+      unawaited(_speech?.stopListening());
+    }
+    _reader.dispose();
     super.dispose();
   }
 
@@ -294,22 +626,8 @@ class ImageReaderProvider extends ChangeNotifier {
     unawaited(_speak('Leyendo la foto, un momento.'));
 
     try {
-      final bytes = await _gallery.loadImageBytes(
-        image,
-        maxSide: ImageReaderConfig.maxImageSide,
-        quality: ImageReaderConfig.jpegQuality,
-      );
-      if (bytes == null) {
-        throw AppError(
-          category: ErrorCategory.platformChannel,
-          code: ErrorCodes.galleryLoadFailed,
-          technicalMessage: 'Image ${image.id} no longer available',
-          userMessage: 'Esta foto ya no está disponible.',
-          canRetry: false,
-        );
-      }
-
-      final description = await _vision.describeImage(bytes);
+      final bytes = await _bytesFor(image);
+      final description = await _reader.describeImage(bytes);
       if (_disposed) return;
 
       _analyses[image.id] = ImageAnalysis.done(description);
@@ -321,16 +639,7 @@ class ImageReaderProvider extends ChangeNotifier {
       }
     } catch (e, stackTrace) {
       if (_disposed) return;
-      final error = e is AppError
-          ? e
-          : AppError(
-              category: ErrorCategory.llm,
-              code: ErrorCodes.visionRequestFailed,
-              technicalMessage: e.toString(),
-              userMessage: '',
-              canRetry: true,
-              stackTrace: stackTrace,
-            );
+      final error = _toAppError(e, stackTrace);
       developer.log(
         'Analysis failed for ${image.id}: ${error.code}',
         name: 'ImageReaderProvider',
@@ -342,7 +651,10 @@ class ImageReaderProvider extends ChangeNotifier {
       if (_isSpeaking) await stopSpeaking();
 
       // Solo molestar al usuario si sigue en esta foto
-      if (currentImage == image) _pendingError = error;
+      if (currentImage == image) {
+        _lastErrorSource = ImageReaderErrorSource.reading;
+        _pendingError = error;
+      }
       _notify();
     }
   }
