@@ -230,6 +230,10 @@ class MainActivity : FlutterActivity() {
                         val uri = android.net.Uri.parse("https://wa.me/$phone")
                         val intent = Intent(Intent.ACTION_VIEW, uri)
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        // Directo a WhatsApp: sin esto el enlace https podría abrirse
+                        // en el navegador, y en Android 11+ resolveActivity no vería
+                        // WhatsApp (visible gracias a <queries> del manifiesto)
+                        intent.setPackage(WHATSAPP_PACKAGE)
 
                         // Check if WhatsApp can handle this intent
                         if (intent.resolveActivity(packageManager) != null) {

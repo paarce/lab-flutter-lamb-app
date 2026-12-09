@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Widget base para crear pantallas con layout consistente.
@@ -98,7 +100,9 @@ class BaseScreenLayout extends StatelessWidget {
       container: true,
       label: 'Acciones principales',
       child: SizedBox(
-        width: MediaQuery.of(context).size.width - 32, // Padding horizontal
+        // Padding horizontal. Nunca negativo: durante el arranque la pantalla
+        // puede medir 0 y daba "BoxConstraints has a negative minimum width".
+        width: math.max(0, MediaQuery.of(context).size.width - 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

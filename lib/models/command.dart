@@ -9,6 +9,12 @@ enum CommandType {
   /// "abrir WhatsApp" → Abre WhatsApp
   openWhatsApp,
 
+  /// "mis contactos de WhatsApp" → Abre la pantalla de contactos favoritos
+  openWhatsAppContacts,
+
+  /// "leer mis fotos" → Abre el lector de imágenes de la galería
+  openImageReader,
+
   /// "alto contraste" → Cambia tema
   toggleContrast,
 

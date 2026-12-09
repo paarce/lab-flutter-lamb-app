@@ -34,11 +34,25 @@ abstract class ErrorCodes {
   static const String netTimeout = 'TIMEOUT';
   static const String netConnectionUnstable = 'CONNECTION_UNSTABLE';
 
-  // LLM PARSER (Feature 4.4)
+  // CAPA DE IA (Feature 4.4, 6.4 - ver ADR-001)
+  static const String llmApiKeyMissing = 'LLM_API_KEY_MISSING';
+  static const String llmRequestFailed = 'LLM_REQUEST_FAILED';
   static const String llmApiKeyInvalid = 'LLM_API_KEY_INVALID';
   static const String llmRateLimitExceeded = 'LLM_RATE_LIMIT_EXCEEDED';
   static const String llmTimeout = 'LLM_TIMEOUT';
   static const String llmParseError = 'LLM_PARSE_ERROR';
+
+  // VISIÓN / LECTOR DE IMÁGENES (Feature 6.4)
+  static const String visionApiKeyMissing = 'VISION_API_KEY_MISSING';
+  static const String visionRequestFailed = 'VISION_REQUEST_FAILED';
+  static const String visionEmptyResponse = 'VISION_EMPTY_RESPONSE';
+
+  // GALERÍA (Feature 6.4)
+  static const String galleryPermissionDenied = 'GALLERY_PERMISSION_DENIED';
+  static const String galleryLoadFailed = 'GALLERY_LOAD_FAILED';
+
+  // MICRÓFONO (preguntas por voz, Feature 6.4 Fase 2)
+  static const String micPermissionDenied = 'MIC_PERMISSION_DENIED';
 
   // UNKNOWN
   static const String unknownError = 'UNKNOWN_ERROR';

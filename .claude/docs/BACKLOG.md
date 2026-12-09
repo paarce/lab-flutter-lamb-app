@@ -224,6 +224,36 @@ Para poder usar la aplicación de forma independiente sin necesidad de ver clara
 
 ---
 
+### FUNCIONALIDAD 3.1: Menú Principal Numerado ✅
+
+**Documentación:** [FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md](./FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md)
+
+#### Historia de Usuario
+```
+Como adulto mayor con baja visión
+Quiero que la pantalla principal sea una lista de opciones grandes y numeradas
+Para poder llegar a cada función siguiendo instrucciones simples ("toca 1 y luego 3"),
+como en el menú de una centralita, también cuando un familiar me guía por teléfono
+```
+
+#### Criterios de Aceptación
+- [x] Home: 1 Asistencia, 2 Información, 3 WhatsApp, 4 Configuración + botón de voz fijo
+- [x] Submenús numerados con botón "Volver" grande y título con número
+- [x] Un color por categoría con contraste ≥ 4.5:1 (test automático); número + icono + texto
+- [x] Alto contraste: negro, borde blanco, texto amarillo
+- [x] TalkBack: "Opción N, X" + sugerencia con el contenido
+- [x] Lectura del submenú al entrar (solo sin TalkBack)
+- [x] Botones y voz comparten implementación (`runCommand`)
+- [x] Barra superior con contraste en toda la app (antes blanco sobre blanco)
+- [x] "Abrir WhatsApp" abre WhatsApp de verdad
+- [x] "Silencio" deja la voz al 10 %
+- [ ] Testing manual con TalkBack en dispositivo
+
+#### Siguiente paso
+- [ ] Navegar por voz diciendo "opción 1", "opción 2" (como en una centralita)
+
+---
+
 ### FUNCIONALIDAD 4: Sistema de Comandos de Voz (Voice Commands)
 
 **Visión General:**
@@ -893,6 +923,111 @@ Para encontrar cosas como mis llaves, medicamentos o control remoto
 - [ ] Testing
 
 ---
+
+### FUNCIONALIDAD 6.4: Lector de Fotos de la Galería 🧪
+
+**Documentación:** [FUNCIONALIDAD_6.4_LECTOR_FOTOS.md](./FUNCIONALIDAD_6.4_LECTOR_FOTOS.md)
+
+#### Historia de Usuario
+```
+Como adulto mayor con baja visión
+Quiero que la app me lea en voz alta las fotos de mi galería
+(capturas de chats, fotos, resultados de análisis e informes médicos)
+Para entender lo que me envían sin tener que ver la pantalla
+```
+
+#### Criterios de Aceptación Funcional (Fase 1)
+- [x] Acceso desde la pantalla principal (botón "Leer mis fotos") y por voz ("leer mis fotos")
+- [x] Pide permiso de fotos y explica cómo activarlo si se deniega
+- [x] Fotos a pantalla completa, navegación deslizando o con botones Anterior/Siguiente
+- [x] Tras 2 s en una foto (configurable) la IA la interpreta y se lee con TTS
+- [x] Identifica el tipo: captura de chat, foto, resultados médicos, documento
+- [x] Resultados médicos: lee cada valor y señala los que están fuera de rango (sin diagnosticar)
+- [x] Feedback audible mientras procesa: "Leyendo la foto, un momento"
+- [x] Botón Repetir / Detener / Reintentar
+
+#### Criterios de Aceptación Técnico
+- [x] `VisionService` abstracto + `VisionServiceFactory` (Claude por defecto, OpenAI-compatible configurable)
+- [x] Imagen reescalada a ~1568px JPEG antes de enviar (reducir costos)
+- [x] Caché de descripciones en memoria (sin coste al volver a una foto)
+- [x] Errores vía `ErrorHandlerService`, sin reintentos automáticos
+- [x] Tests unitarios y de widget
+
+#### Fase 2
+- [x] Preguntar por voz sobre la foto actual ("¿cuánto sale el colesterol?")
+  - Botón "Preguntar sobre la foto": mantener pulsado, o tocar/tocar (TalkBack)
+  - Historial por foto en memoria, prompt caching de la imagen
+- [x] Zoom (modo "Ampliar foto" con pellizco y desplazamiento)
+- [x] Actualizar declaración de privacidad (texto en `CLAUDE.md` y en el doc de la funcionalidad)
+- [ ] Reflejarla en la política de privacidad pública y en "Seguridad de los datos" de Play Console (al publicar)
+- [x] Prerrequisito: capa de IA unificada ([ADR-001](./adr/ADR-001-capa-ia-unificada.md))
+
+#### Estatus 6.4
+- [ ] Por hacer
+- [x] Implementación (Fase 1)
+- [x] Implementación (Fase 2)
+- [ ] Testing manual con TalkBack
+
+---
+
+### FUNCIONALIDAD 6.5: Leer Cualquier Pantalla (fuera de la app) 🔮
+
+**Prioridad:** Post-MVP. Evolución de la 6.4.
+**Depende de:** [ADR-001](./adr/ADR-001-capa-ia-unificada.md) (capa de IA unificada ✅ hecha), Funcionalidad 8 (AccessibilityService)
+
+#### Historia de Usuario
+```
+Como adulto mayor con baja visión
+Quiero que, esté en la app que esté (WhatsApp, el banco, el correo, la web del médico),
+con un gesto o botón la app me lea lo que hay en pantalla
+Para no tener que hacer una captura, abrir la galería y buscarla
+```
+
+#### Flujo propuesto
+1. El usuario está en otra app (por ejemplo, un PDF de resultados en el correo).
+2. Activa un **disparador** (ver opciones abajo).
+3. La app **captura la pantalla** sin guardarla en la galería.
+4. Se reutiliza la lógica de la 6.4: `ImageReaderService.describeImage(bytes)` + TTS, con un prompt adaptado ("lee la pantalla actual").
+5. El usuario sigue en la otra app mientras escucha la lectura.
+
+#### Opciones técnicas de captura
+
+| Opción | Android | Pros | Contras |
+|---|---|---|---|
+| `AccessibilityService.takeScreenshot()` | 11+ (API 30) | Sin diálogo de consentimiento cada vez. El AccessibilityService ya está planificado (Funcionalidad 8). | No llega a Android 7-10 (minSdk 24). Requiere `canTakeScreenshot="true"` y declaración en Google Play. |
+| `MediaProjection` | 5+ | Ya se usa en el control remoto (WebRTC). Cubre todas las versiones. | Diálogo de consentimiento del sistema en cada sesión (más estricto desde Android 14). Requiere foreground service. |
+
+**Recomendación inicial:** `takeScreenshot()` del AccessibilityService en Android 11+, y `MediaProjection` como alternativa para versiones antiguas.
+
+#### Opciones de disparador
+
+| Disparador | Notas |
+|---|---|
+| **Botón de accesibilidad** del sistema (barra de navegación / gesto) | El más natural para el público objetivo y compatible con TalkBack. Viene con el AccessibilityService. |
+| **Burbuja flotante** | Muy visible. Requiere el permiso `SYSTEM_ALERT_WINDOW` ("mostrar sobre otras apps"), que es un paso extra de configuración. |
+| **Mosaico de Ajustes rápidos** (`TileService`) | Accesible desde la cortina de notificaciones. |
+| **Acción en notificación persistente** | Simple, pero ocupa una notificación fija. |
+| Comando de voz siempre activo | ❌ Fuera de alcance: requiere escucha continua (batería y privacidad). |
+
+#### Decisiones abiertas
+- **¿Quién habla?** El TTS está en Flutter. Opciones: (a) mantener un `FlutterEngine` en segundo plano desde el servicio nativo, o (b) leer con el TTS nativo de Android desde Kotlin. La (b) es más simple y no saca al usuario de la otra app.
+- **¿Dónde se llama a la IA?** Desde Dart, que reutiliza la capa de IA, o desde Kotlin, que duplica el cliente. Preferible Dart, con un engine en segundo plano.
+- **Apps protegidas:** las apps con `FLAG_SECURE` (bancos, algunas de salud) devuelven una captura negra. Hay que detectarlo y decir "Esta app no permite leer su pantalla".
+- **Privacidad:** la pantalla puede contener datos sensibles de terceros. Hay que mostrar un aviso claro y obtener consentimiento explícito la primera vez, y declararlo en Google Play.
+
+#### Qué se reutiliza de la 6.4
+- ✅ `ImageReaderService` (recibe bytes, no depende del origen, prompt inyectable) sobre la capa `LLMClient`
+- ✅ Preguntas por voz sobre la imagen (`askAboutImage`), útiles también para una pantalla
+- ✅ `ImageDescription` / `ImageKind` (chat, documento, resultados médicos...)
+- ✅ Mapeo de errores y mensajes accesibles
+- ⚠️ `ImageReaderProvider` es específico de la galería. Para la 6.5 conviene extraer un "pipeline de lectura" (bytes → IA → TTS) reutilizable por ambas.
+
+#### Estatus 6.5
+- [x] Idea / spec inicial
+- [ ] Spike técnico: `takeScreenshot()` + botón de accesibilidad
+- [ ] Implementación
+
+
 
 ### FUNCIONALIDAD 7: Gestión de Permisos
 

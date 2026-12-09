@@ -32,6 +32,23 @@ void main() {
       });
     });
 
+    group('openImageReader command', () {
+      for (final phrase in [
+        'leer mis fotos',
+        'Lee mis fotos por favor',
+        'quiero ver fotos',
+        'abre la galería',
+        'abrir galeria',
+        'leer imagen',
+        'ver fotos de whatsapp',
+      ]) {
+        test('recognizes "$phrase"', () {
+          final command = NLPParser.parse(phrase);
+          expect(command.type, CommandType.openImageReader);
+        });
+      }
+    });
+
     group('openWhatsApp command', () {
       test('recognizes "abrir whatsapp"', () {
         final command = NLPParser.parse('abrir whatsapp');
@@ -127,6 +144,50 @@ void main() {
         expect(command.timestamp, isNotNull);
         expect(command.timestamp.isBefore(DateTime.now().add(Duration(seconds: 1))), true);
       });
+    });
+  });
+
+  group('NLPParser - WhatsApp (contactos favoritos)', () {
+    test('"chat de María" extracts the contact name', () {
+      final command = NLPParser.parse('chat de María');
+      expect(command.type, CommandType.openWhatsApp);
+      expect(command.parameters?['contact'], 'maría');
+    });
+
+    test('other chat phrasings extract the name', () {
+      for (final (phrase, name) in [
+        ('hablar con Juan', 'juan'),
+        ('mensaje a Pedro', 'pedro'),
+        ('abrir chat de la abuela', 'la abuela'),
+        ('llamar a mamá por whatsapp', 'mamá'),
+        ('chat con Luis por favor', 'luis'),
+      ]) {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.openWhatsApp, reason: phrase);
+        expect(command.parameters?['contact'], name, reason: phrase);
+      }
+    });
+
+    test('"abrir WhatsApp" has no contact', () {
+      final command = NLPParser.parse('abrir WhatsApp');
+      expect(command.type, CommandType.openWhatsApp);
+      expect(command.parameters, isNull);
+    });
+
+    test('"mis contactos de WhatsApp" opens the contacts screen', () {
+      for (final phrase in [
+        'mis contactos',
+        'contactos de WhatsApp',
+        'agregar contacto',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.openWhatsAppContacts,
+            reason: phrase);
+      }
+    });
+
+    test('photos still win over WhatsApp ("ver fotos de whatsapp")', () {
+      expect(NLPParser.parse('ver fotos de whatsapp').type,
+          CommandType.openImageReader);
     });
   });
 }

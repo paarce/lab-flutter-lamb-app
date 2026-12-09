@@ -81,6 +81,8 @@ hive_flutter: ^1.1.0
 lib/
 ├── main.dart                             ✅ Implementado
 ├── config/
+│   ├── app_colors.dart                   ✅ PALETA ÚNICA (menú, botón de voz, temas)
+│   ├── menu_layout.dart                  ✅ Espaciados únicos del menú numerado
 │   ├── secrets.dart                      ✅ Implementado (gitignored)
 │   └── secrets.example.dart              ✅ Implementado
 ├── errors/                               ✅ GESTIÓN CENTRALIZADA DE ERRORES
@@ -88,12 +90,24 @@ lib/
 │   ├── error_category.dart               ✅ Enums de categorías
 │   └── error_codes.dart                  ✅ Códigos de error normalizados
 ├── screens/
-│   ├── home_screen.dart                  ✅ Implementado
-│   ├── voice_command_screen.dart         🔜 Próxima funcionalidad
-│   ├── whatsapp_screen.dart              🔜 Próxima funcionalidad
+│   ├── home_screen.dart                  ✅ Menú principal numerado + voz (Feature 3.1)
+│   ├── menu_category_screen.dart         ✅ Submenús numerados (Feature 3.1)
+│   ├── image_reader_screen.dart          ✅ Lector de fotos (Feature 6.4)
+│   ├── whatsapp_screen.dart              ✅ Contactos favoritos de WhatsApp (Feature 5)
+│   ├── contact_configuration_screen.dart ✅ Añadir / editar un favorito (Feature 5)
 │   └── remote_control_screen.dart        🔜 Próxima funcionalidad
 ├── services/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
+│   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
+│   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
+│   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)
+│   │   ├── llm_request.dart / llm_response.dart ✅ Texto + imágenes, caché, uso
+│   │   ├── llm_config.dart               ✅ Proveedor + modelo POR USO
+│   │   ├── llm_client_factory.dart       ✅ Factory según config
+│   │   ├── llm_errors.dart               ✅ HTTP / timeout / red → AppError
+│   │   └── implementations/              ✅ Anthropic (default) + OpenAI-compatible
+│   ├── image_reader_service.dart         ✅ Lector de fotos: describir + preguntas (6.4)
+│   ├── llm_parser_service.dart           ✅ Parser de comandos de voz con IA (4.4)
 │   ├── tts/                              ✅ ABSTRACCIÓN ESCALABLE DE TTS
 │   │   ├── tts_service.dart              ✅ Interfaz abstracta
 │   │   ├── tts_config.dart               ✅ Configuración global
@@ -112,9 +126,11 @@ lib/
 ├── providers/
 │   ├── remote_control_provider.dart      ✅ State management control remoto
 │   ├── remote_viewer_provider.dart       ✅ State management viewer
+│   ├── image_reader_provider.dart        ✅ Lector de fotos (dwell + caché + preguntas)
 │   ├── voice_command_provider.dart       🔜 State management comandos
 │   └── whatsapp_provider.dart            🔜 State management WhatsApp
 ├── models/
+│   ├── home_menu.dart                    ✅ FUENTE ÚNICA del menú numerado (3.1)
 │   ├── remote_session.dart               ✅ Modelo de sesiones remotas
 │   ├── webrtc_signaling_message.dart     ✅ Mensajes WebRTC
 │   ├── command.dart                      🔜 Modelo de comandos
@@ -155,6 +171,8 @@ android/app/src/main/kotlin/
 
 - **BACKLOG.md** - Tareas pendientes del proyecto
 - **ROADMAP.md** - Hoja de ruta del desarrollo
+- **FUNCIONALIDAD_6.4_LECTOR_FOTOS.md** - Lector de fotos con IA: setup de proveedores, costes y privacidad
+- **adr/** - Decisiones de arquitectura (ADR-001: unificar la capa de IA)
 - **SETUP_COMPLETADO.md** - Confirmación de setup inicial (gitignored, solo local)
 
 ### Reglas de Desarrollo (.claude/rules/)
@@ -173,6 +191,22 @@ android/app/src/main/kotlin/
 ---
 
 ## Widgets Reutilizables
+
+### Menú numerado (pantalla principal y submenús)
+
+La home es un menú tipo centralita ("toca 1 y luego 3"). **Se define en
+`lib/models/home_menu.dart`**: añadir una opción es añadir una entrada allí
+(botón, número, lectura en voz, tutorial y "comandos de…" se actualizan solos).
+Ver `.claude/docs/FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md`.
+
+- `MenuScaffold` - lista + respuesta visible + botón de voz fijo + errores de comandos
+- **Colores: solo en `lib/config/app_colors.dart`. Espaciados: solo en `lib/config/menu_layout.dart`.** No poner `Color(0x...)` ni `Colors.*` sueltos en el menú (el test de contraste comprueba `AppColors.contrastPairs`)
+- `NumberedMenuButton` - botón con número grande, color de categoría (≥ 4.5:1), "Opción N, X" para TalkBack
+- `NumberedMenuActionRow` - varias acciones bajo un número (ej. Bajar / Subir volumen)
+- `VoiceCommandButton` - "Mantén presionado para hablar"
+- Los botones llaman a `VoiceCommandProvider.runCommand(CommandType)`: misma lógica que la voz
+- Vibración: `AppHaptics.tap()` / `AppHaptics.strong()` (paquete `haptic_feedback`, funciona en Samsung)
+
 
 ### BaseScreenLayout - Layout Base para Pantallas
 
@@ -538,9 +572,20 @@ mediante comandos de voz.
 Permisos:
 - Accesibilidad: Automatizar apertura de chats
 - Notificaciones: Leer mensajes en voz alta
+- Micrófono: Comandos de voz y preguntas sobre las fotos
+- Fotos: Leer en voz alta las fotos que el usuario elige
 
-NO recopilamos datos. Todo es local.
+No guardamos tus datos. Para algunas funciones se envía información
+a servicios externos solo en el momento de usarlas:
+- Tu voz (comandos y preguntas) se transcribe con ElevenLabs.
+- En "Leer mis fotos", la foto que estás viendo y tus preguntas
+  sobre ella se envían a un servicio de IA (Anthropic) para
+  describirla. No guardamos tus fotos, preguntas ni respuestas.
 ```
+
+> La declaración anterior ("NO recopilamos datos. Todo es local.") dejó de
+> ser exacta con el lector de fotos. Ver
+> `.claude/docs/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md` § Privacidad.
 
 **Incluir:**
 - Video demo de uso legítimo

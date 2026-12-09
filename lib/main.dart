@@ -8,8 +8,8 @@ import 'providers/contacts_provider.dart';
 import 'providers/remote_control_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/voice_command_provider.dart';
+import 'screens/home_screen.dart';
 import 'services/contact_storage_service.dart';
-import 'screens/voice_command_screen.dart';
 import 'services/elevenlabs_service.dart';
 import 'firebase_options.dart';
 import 'services/firebase_signaling_service.dart';
@@ -156,7 +156,7 @@ class MyApp extends StatelessWidget {
             theme: themeProvider.currentTheme,
 
             // Pantalla inicial
-            home: const VoiceCommandScreen(),
+            home: const HomeScreen(),
 
             // Builder para MediaQuery (necesario para accesibilidad)
             builder: (context, child) {

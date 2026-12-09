@@ -38,7 +38,7 @@ Estos prerequisitos aplican para **TODOS** los test cases a menos que se indique
 
 ### **Estado Inicial de la App:**
 - ✅ App instalada y ejecutándose
-- ✅ Usuario está en `VoiceCommandScreen`
+- ✅ Usuario está en `HomeScreen` (pantalla principal con el menú numerado)
 - ✅ Sin contactos favoritos guardados (estado limpio)
 - ✅ Cache limpio (opcional: desinstalar/reinstalar app para limpiar Hive)
 
@@ -75,7 +75,7 @@ flutter pub run build_runner build
 flutter run
 
 # Verificar que compila sin errores
-# Verificar que VoiceCommandScreen se muestra
+# Verificar que HomeScreen se muestra
 ```
 
 ### **Opción 2: Build de Debug**
@@ -91,7 +91,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 ### **Verificación de Setup:**
 
 1. Abrir app
-2. Verificar que `VoiceCommandScreen` se muestra
+2. Verificar que `HomeScreen` (pantalla principal con el menú numerado) se muestra
 3. Verificar que en la sección "WHATSAPP" de comandos disponibles aparece:
    - "Abrir WhatsApp"
    - "Chat de [nombre]"
@@ -135,10 +135,10 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 
 **Prerequisitos adicionales:**
 - WhatsApp instalado en el dispositivo
-- Usuario en `VoiceCommandScreen`
+- Usuario en `HomeScreen` (pantalla principal con el menú numerado)
 
 **Pasos:**
-1. Abrir app en `VoiceCommandScreen`
+1. Abrir app en `HomeScreen` (pantalla principal con el menú numerado)
 2. Mantener presionado botón de micrófono >200ms
 3. Decir claramente: "abrir whatsapp"
 4. Soltar botón
@@ -201,7 +201,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 
 **Pasos:**
 1. Desinstalar WhatsApp del dispositivo
-2. Abrir app en `VoiceCommandScreen`
+2. Abrir app en `HomeScreen` (pantalla principal con el menú numerado)
 3. Mantener presionado botón >200ms
 4. Decir: "abrir whatsapp"
 5. Observar comportamiento
@@ -269,7 +269,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 **Objetivo:** Verificar que se puede agregar un contacto favorito
 
 **Pasos:**
-1. Navegar a WhatsAppScreen (implementar navegación manual si es necesario)
+1. Navegar a WhatsAppScreen: pantalla principal → **3 · WhatsApp** → **2 · Mis contactos**
 2. Verificar que muestra "No tienes contactos favoritos"
 3. Tap en "Agregar Contacto"
 4. En formulario:
@@ -309,7 +309,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 1. Con contacto guardado, cerrar app completamente (swipe up desde recents)
 2. Esperar 3 segundos
 3. Abrir app nuevamente
-4. Navegar a WhatsAppScreen
+4. Navegar a WhatsAppScreen (**3 · WhatsApp** → **2 · Mis contactos**)
 
 **Resultado Esperado:**
 - ✅ Contacto "María García" sigue visible
@@ -689,7 +689,7 @@ adb install build/app/outputs/flutter-apk/app-debug.apk
 - Contacto "María García" guardado con número válido
 
 **Pasos:**
-1. En VoiceCommandScreen, mantener presionado botón >200ms
+1. En HomeScreen, mantener presionado botón >200ms
 2. Decir: "chat de María"
 3. Soltar botón
 4. Observar comportamiento

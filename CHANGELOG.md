@@ -7,6 +7,126 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.6.0] - 2026-12-09
+
+### 💬 Funcionalidad 5: Integración de WhatsApp (contactos favoritos)
+
+#### Agregado
+- **Contactos favoritos de WhatsApp** (hasta 8): pantalla para verlos, añadirlos, editarlos y quitarlos, guardados en el dispositivo con Hive
+- **Chat directo por voz**: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese favorito (`wa.me`, con el paquete de WhatsApp indicado)
+  - Si el nombre no está en favoritos, la app lo explica y dice dónde añadirlo
+- Opción **3 · WhatsApp → 2 · Mis contactos** en el menú numerado, y comando de voz "mis contactos"
+- `CommandType.openWhatsAppContacts` y `runCommand(..., parameters:)` para ejecutar desde un botón lo mismo que el parser de voz
+
+#### Cambiado
+- Rama actualizada con `main` tras el menú numerado: se elimina `voice_command_screen.dart`, y el tutorial y los listados "comandos de WhatsApp" salen de `HomeMenu`
+- Los errores de WhatsApp se muestran desde la pantalla visible (`MenuScaffold`), ya no con `setErrorContext`
+
+#### Corregido
+- El intent del chat no indicaba el paquete de WhatsApp: en Android 11+ `resolveActivity` no lo veía y siempre caía al plan B (abrir WhatsApp sin el chat)
+- Eliminados los `debugPrint` con emojis del extractor de contactos
+
+---
+
+## [1.5.0] - 2026-12-09
+
+### 🔢 Funcionalidad 3.1: Menú principal numerado
+
+#### Agregado
+- **Pantalla principal tipo centralita**: 1 Asistencia, 2 Información, 3 WhatsApp, 4 Configuración
+  - Botones de ancho completo (≥ 100 dp) con número grande, icono y texto de 28 sp
+  - Un color por categoría con contraste ≥ 4.5:1 comprobado por test; alto contraste en negro/amarillo
+  - Botón de voz "Mantén presionado para hablar" fijo en la home y en todos los submenús
+- **Submenús numerados** con botón "Volver" grande y título con el número de la opción
+  - Al entrar, la app lee el contenido (solo si TalkBack no está activo)
+  - Hora, fecha, batería, volumen y contraste se muestran en grande además de decirse
+- **Menú como fuente única** (`lib/models/home_menu.dart`): tutorial y "comandos de…" se generan desde él
+
+#### Cambiado
+- **Colores en un solo archivo** (`lib/config/app_colors.dart`) y **espaciados en otro** (`lib/config/menu_layout.dart`): menú, botón de voz y los dos temas leen de ahí. El test de contraste comprueba todas las parejas texto/fondo de la paleta y dice cuál falla
+- Separación entre opciones del menú: 16 → 28 dp
+- La barra superior del tema estándar es azul oscuro con texto blanco (antes: blanco sobre blanco)
+- El tutorial explica el menú con números ("para leer tus fotos, toca 1 y luego 3")
+- "Silencio" y "Bajar volumen" no bajan la voz de la app del 10 %
+- El botón de voz corta la lectura en curso en lugar de ignorar el toque
+- `voice_command_screen.dart` sustituido por `home_screen.dart` + `menu_category_screen.dart`
+
+#### Corregido
+- **"Abrir WhatsApp" no abría WhatsApp** (solo lo decía). Ahora llama al canal nativo y declara `com.whatsapp` en `<queries>` (Android 11+)
+- La home mostraba un botón "Volver" sin destino
+- `BaseScreenLayout`: ancho negativo del footer durante el arranque (`BoxConstraints has a negative minimum width`)
+- Eliminados los `debugPrint` temporales con emojis de `VoiceCommandProvider`
+
+---
+
+## [1.4.0] - 2026-12-08
+
+### 📷 Funcionalidad 6.4: Lector de Fotos (Fase 2) 🧪
+
+#### Agregado
+- **Preguntar sobre la foto** - Preguntas por voz sobre la foto ya leída
+  - Botón de 88dp: mantener pulsado mientras se habla, o tocar para empezar y tocar para enviar
+  - Compatible con TalkBack (doble toque para empezar y para enviar)
+  - Transcripción con ElevenLabs y respuesta en voz alta sobre la misma foto
+  - Preguntas y respuestas en el panel; historial por foto, solo en memoria
+  - Sin reintentos automáticos; *Reintentar* reenvía la última pregunta
+- **Ampliar foto** - Modo zoom con pellizco y desplazamiento (desactiva el deslizamiento mientras está activo)
+- Error accesible `MIC_PERMISSION_DENIED`
+
+### 🧠 Capa de IA unificada (ADR-001)
+
+#### Cambiado
+- Nueva capa `lib/services/llm/` (`LLMClient`, `LLMConfig` por uso, factory, errores) compartida por el parser de comandos de voz y el lector de fotos
+- `VisionService` → `ImageReaderService` (solo prompt y parseo)
+- `LLMParserService` migrado a `LLMClient`, mismo contrato (`null` ante errores)
+- Prompt caching de Anthropic: system + imagen en el lector, prompt de sistema en el parser
+- Variables `COMMANDS_LLM_*` para cambiar el proveedor del parser de voz; `VISION_*` sin cambios
+
+#### Corregido
+- **El fallback con IA del parser de voz no funcionaba**: usaba `claude-3-haiku-20240307`, retirado el 20 de abril de 2026. Ahora usa `claude-haiku-5-5` con `effort: low`
+- Eliminados los `debugPrint` temporales con emojis de `LLMParserService`
+
+#### Documentación
+- Declaración de privacidad para Google Play actualizada (fotos y voz enviadas a servicios externos)
+- ADR-001 marcado como implementado; casos de prueba manuales de la Fase 2
+
+---
+
+## [1.3.0] - 2026-10-25
+
+### 📷 Funcionalidad 6.4: Lector de Fotos de la Galería (Fase 1) 🧪
+
+#### Agregado
+- **ImageReaderScreen** - Fotos de la galería a pantalla completa
+  - Navegación deslizando o con botones grandes Anterior / Siguiente (88dp, 24sp)
+  - Panel de descripción con tipo de imagen (chat, foto, resultados médicos, documento)
+  - Botón central contextual: Leer foto / Leyendo / Detener / Repetir / Reintentar
+  - Ocultar texto para ver la foto completa
+- **ImageReaderProvider** - Lectura automática tras 2 s en una foto (`IMAGE_READER_DWELL_MS`)
+  - Caché de descripciones en memoria (volver a una foto no tiene coste)
+  - Cancela la lectura al cambiar de foto; ignora respuestas tardías
+  - Sin reintentos automáticos; pausa la lectura tras un error de configuración
+  - Paginación de la galería (50 fotos por página)
+- **VisionService** - Abstracción de IA de visión (patrón factory, igual que TTS)
+  - `AnthropicVisionService` (default, Claude Haiku 5.5, reutiliza `claudeApiKey`)
+  - `OpenAICompatibleVisionService` (OpenAI, DeepSeek, Gemini, Ollama) vía `--dart-define`
+- **GalleryService** - Permisos y carga de fotos con `photo_manager`
+- **Comando de voz** `openImageReader`: "leer mis fotos", "ver fotos", "abre la galería"...
+- Botón **"Leer mis fotos"** en la pantalla principal
+- Permisos Android `READ_MEDIA_IMAGES`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE` (≤32)
+- Códigos de error `VISION_*` y `GALLERY_*` con mensajes accesibles
+- `vision.env.example.json` para configurar proveedores alternativos
+
+#### Dependencias
+- `photo_manager: ^3.12.0`
+- `fake_async: ^1.3.1` (dev)
+
+#### Documentación
+- `.claude/docs/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md` (setup, proveedores, costes, privacidad, fase 2)
+- `.claude/docs/manual-test-cases/FUNCIONALIDAD_6.4_LECTOR_FOTOS.md` (22 casos)
+
+---
+
 ## [1.2.0] - 2026-01-24
 
 ### 🤖 Feature 4.4: LLM Remote Enhancement ✅

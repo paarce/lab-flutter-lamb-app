@@ -1,160 +1,122 @@
 import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
 
-import 'remote_control_host_screen.dart';
-import 'voice_command_screen.dart';
+import '../models/home_menu.dart';
+import '../providers/voice_command_provider.dart';
+import '../services/error_handler_service.dart';
+import '../widgets/menu_scaffold.dart';
+import '../widgets/numbered_menu_button.dart';
+import 'menu_category_screen.dart';
 
-/// [DEPRECATED] Pantalla inicial original con menú de opciones.
+/// Pantalla principal (Funcionalidad 3.1): menú numerado + botón de voz
 ///
-/// Esta pantalla fue reemplazada por [VoiceCommandScreen] como pantalla
-/// principal de la app, priorizando comandos de voz sobre navegación manual.
+/// Como el menú de una centralita: "toca 1 y luego 3" lleva siempre al
+/// mismo sitio, y un familiar puede guiar al usuario por teléfono.
 ///
-/// Se mantiene en el codebase para potencial uso futuro como:
-/// - Pantalla de configuración avanzada
-/// - Flujo secundario para usuarios que prefieren UI tradicional
-/// - Acceso a features no disponibles por voz
+/// ```
+/// ¿Qué necesitas?
+///  1 · Asistencia      >
+///  2 · Información     >
+///  3 · WhatsApp        >
+///  4 · Configuración   >
+/// [ Mantén presionado para hablar ]   ← fijo
+/// ```
 ///
-/// Para acceder: Navegar desde VoiceCommandScreen usando comandos de voz
-/// o botón "Más opciones" (futuro).
-@Deprecated('Use VoiceCommandScreen as main entry point')
-class HomeScreen extends StatelessWidget {
+/// El menú sale de [HomeMenu]. Sin barra superior: es la primera pantalla
+/// y no hay nada a lo que volver.
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Asistente'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Los comandos de voz que abren pantallas usan este Navigator
+      context.read<VoiceCommandProvider>().setNavigationCallback((screen) {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+      });
+      _checkMicrophonePermission();
+    });
+  }
+
+  /// Pide el permiso de micrófono al abrir la app (para el botón de voz)
+  Future<void> _checkMicrophonePermission() async {
+    try {
+      final status = await Permission.microphone.status;
+      if (status.isGranted) return;
+
+      final result = await Permission.microphone.request();
+      if (!result.isGranted && mounted) {
+        await ErrorHandlerService.handleError(
+          context: context,
+          error: Exception('Permiso de micrófono denegado'),
+          service: 'HomeScreen',
+          canRetry: false,
+        );
+      }
+    } catch (e) {
+      // Sin plugin de permisos (tests) o error de plataforma: el botón de voz
+      // volverá a pedirlo al usarse
+      developer.log(
+        'Microphone permission check failed',
+        name: 'HomeScreen',
+        error: e,
+      );
+    }
+  }
+
+  void _openCategory(int number, MenuCategory category) {
+    context.read<VoiceCommandProvider>().clearLastResponse();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MenuCategoryScreen(number: number, category: category),
       ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Título de bienvenida
-              Semantics(
-                header: true,
-                child: Text(
-                  'Bienvenido',
-                  style: Theme.of(context).textTheme.displayMedium,
-                  textAlign: TextAlign.center,
-                ),
-              ),
+    );
+  }
 
-              const SizedBox(height: 16),
+  @override
+  Widget build(BuildContext context) {
+    final busy = context.select<VoiceCommandProvider, bool>((p) => p.isBusy);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
-              // Mensaje descriptivo
-              Semantics(
-                readOnly: true,
-                child: Text(
-                  'Selecciona una opción para comenzar',
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-
-              const SizedBox(height: 48),
-
-              // Botón: Comandos de Voz
-              Semantics(
-                label: 'Comandos de voz',
-                hint: 'Toca dos veces para usar comandos de voz',
-                button: true,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    developer.log('User pressed voice commands', name: 'HomeScreen');
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const VoiceCommandScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.mic, size: 32),
-                  label: const Text('Comandos de Voz'),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Botón: WhatsApp (funcionalidad futura)
-              Semantics(
-                label: 'WhatsApp',
-                hint: 'Toca dos veces para abrir asistente de WhatsApp',
-                button: true,
-                enabled: false,
-                child: ElevatedButton.icon(
-                  onPressed: null,
-                  icon: const Icon(Icons.message, size: 32),
-                  label: const Text('WhatsApp'),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Botón: Control Remoto
-              Semantics(
-                label: 'Control remoto',
-                hint: 'Toca dos veces para iniciar control remoto con tu familiar',
-                button: true,
-                enabled: true,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    developer.log(
-                      'User pressed "Control Remoto" button',
-                      name: 'HomeScreen',
-                    );
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const RemoteControlHostScreen(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.screen_share, size: 32),
-                  label: const Text('Control Remoto'),
-                ),
-              ),
-
-              const Spacer(),
-
-              // Información de versión
-              Semantics(
-                readOnly: true,
-                child: Text(
-                  'Versión 1.0.0 - Setup inicial',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey[600],
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
+    return MenuScaffold(
+      // Solo el título: así las 4 opciones caben sin desplazarse. La
+      // instrucción ya está en el botón de voz; TalkBack la lee como pista.
+      header: Semantics(
+        header: true,
+        hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
+        child: Text(
+          '¿Qué necesitas?',
+          style: TextStyle(
+            fontSize: 36,
+            fontWeight: FontWeight.w900,
+            color: onSurface,
           ),
         ),
       ),
-
-      // FloatingActionButton para configuración (futuro)
-      floatingActionButton: Semantics(
-        label: 'Configuración',
-        hint: 'Toca dos veces para abrir configuración',
-        button: true,
-        child: FloatingActionButton(
-          onPressed: () {
-            // Mostrar snackbar temporal
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Configuración disponible en próxima versión',
-                  style: TextStyle(fontSize: 20),
-                ),
-                duration: Duration(seconds: 2),
-              ),
-            );
-          },
-          child: const Icon(Icons.settings, size: 32),
-        ),
-      ),
+      children: [
+        for (var i = 0; i < HomeMenu.categories.length; i++)
+          NumberedMenuButton(
+            number: i + 1,
+            label: HomeMenu.categories[i].label,
+            icon: HomeMenu.categories[i].icon,
+            color: HomeMenu.categories[i].color,
+            hint: 'Toca dos veces para ver: '
+                '${HomeMenu.categories[i].contentsSummary}',
+            opensSubmenu: true,
+            onPressed:
+                busy ? null : () => _openCategory(i + 1, HomeMenu.categories[i]),
+          ),
+      ],
     );
   }
 }

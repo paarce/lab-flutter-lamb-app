@@ -36,6 +36,35 @@ class NLPParser {
     'whats',
   ];
 
+  /// Pantalla de contactos favoritos de WhatsApp
+  static const _whatsappContactsKeywords = [
+    'mis contactos',
+    'contactos de whatsapp',
+    'contactos favoritos',
+    'agregar contacto',
+    'anadir contacto',
+    'añadir contacto',
+  ];
+
+  static const _imageReaderKeywords = [
+    'leer fotos',
+    'leer mis fotos',
+    'lee mis fotos',
+    'leer foto',
+    'ver fotos',
+    'ver mis fotos',
+    'mis fotos',
+    'abrir fotos',
+    'abre fotos',
+    'abrir galería',
+    'abre galería',
+    'galería',
+    'galeria',
+    'leer imagen',
+    'leer imágenes',
+    'ver imágenes',
+  ];
+
   static const _contrastKeywords = [
     'contraste',
     'alto contraste',
@@ -382,7 +411,25 @@ class NLPParser {
       );
     }
 
-    // Prioridad 10: WhatsApp (with contact extraction)
+    // Prioridad 10: Lector de fotos (antes de WhatsApp para que
+    // "ver fotos de whatsapp" abra la galería)
+    if (_matchesAny(normalized, _imageReaderKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.openImageReader,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 10a: Contactos de WhatsApp (antes de la regla general de
+    // WhatsApp: "contactos de whatsapp" también contiene "whatsapp")
+    if (_matchesAny(normalized, _whatsappContactsKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.openWhatsAppContacts,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 10b: WhatsApp (con extracción del nombre del contacto)
     if (_matchesAny(normalized, _whatsappKeywords)) {
       // Try to extract contact name from the command
       final contactName = _extractContactName(normalized);
@@ -394,10 +441,10 @@ class NLPParser {
       );
     }
 
-    // Prioridad 10b: Chat commands with contact name (without "whatsapp" keyword)
+    // Prioridad 10c: Comandos de chat con nombre de contacto (sin la palabra
+    // "whatsapp"): "chat de María", "hablar con Juan"
     final chatContactName = _extractContactName(normalized);
     if (chatContactName != null) {
-      debugPrint('💬 [NLPParser] Chat with contact: "$chatContactName"');
       return VoiceCommand.now(
         type: CommandType.openWhatsApp,
         originalText: recognizedText,
@@ -482,7 +529,6 @@ class NLPParser {
 
         // Only return if we have a meaningful name (at least 2 chars)
         if (contactName.length >= 2) {
-          debugPrint('📇 [NLPParser] Extracted contact: "$contactName" from pattern "$pattern"');
           return contactName.trim();
         }
       }
