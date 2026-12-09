@@ -146,4 +146,78 @@ void main() {
       });
     });
   });
+
+  group('NLPParser - WhatsApp (contactos favoritos)', () {
+    test('"chat de María" extracts the contact name', () {
+      final command = NLPParser.parse('chat de María');
+      expect(command.type, CommandType.openWhatsApp);
+      expect(command.parameters?['contact'], 'maría');
+    });
+
+    test('other chat phrasings extract the name', () {
+      for (final (phrase, name) in [
+        ('hablar con Juan', 'juan'),
+        ('mensaje a Pedro', 'pedro'),
+        ('abrir chat de la abuela', 'la abuela'),
+        ('llamar a mamá por whatsapp', 'mamá'),
+        ('chat con Luis por favor', 'luis'),
+      ]) {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.openWhatsApp, reason: phrase);
+        expect(command.parameters?['contact'], name, reason: phrase);
+      }
+    });
+
+    test('"abrir WhatsApp" has no contact', () {
+      final command = NLPParser.parse('abrir WhatsApp');
+      expect(command.type, CommandType.openWhatsApp);
+      expect(command.parameters, isNull);
+    });
+
+    test('"mis contactos de WhatsApp" opens the contacts screen', () {
+      for (final phrase in [
+        'mis contactos',
+        'contactos de WhatsApp',
+        'agregar contacto',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.openWhatsAppContacts,
+            reason: phrase);
+      }
+    });
+
+    test('photos still win over WhatsApp ("ver fotos de whatsapp")', () {
+      expect(NLPParser.parse('ver fotos de whatsapp').type,
+          CommandType.openImageReader);
+    });
+  });
+
+  group('NLPParser - velocidad de la voz', () {
+    test('slower', () {
+      for (final phrase in [
+        'habla más despacio',
+        'más lento por favor',
+        'habla más lento',
+        'voz más lenta',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.decreaseSpeechSpeed,
+            reason: phrase);
+      }
+    });
+
+    test('faster', () {
+      for (final phrase in [
+        'habla más rápido',
+        'más rápido',
+        'voz más rápida',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.increaseSpeechSpeed,
+            reason: phrase);
+      }
+    });
+
+    test('volume commands are not confused with speed', () {
+      expect(NLPParser.parse('subir volumen').type, CommandType.adjustVolumeUp);
+      expect(NLPParser.parse('bajar volumen').type, CommandType.adjustVolumeDown);
+    });
+  });
 }

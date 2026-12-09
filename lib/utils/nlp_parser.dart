@@ -36,6 +36,16 @@ class NLPParser {
     'whats',
   ];
 
+  /// Pantalla de contactos favoritos de WhatsApp
+  static const _whatsappContactsKeywords = [
+    'mis contactos',
+    'contactos de whatsapp',
+    'contactos favoritos',
+    'agregar contacto',
+    'anadir contacto',
+    'añadir contacto',
+  ];
+
   static const _imageReaderKeywords = [
     'leer fotos',
     'leer mis fotos',
@@ -68,6 +78,29 @@ class NLPParser {
     'para',
     'parar',
     'cancela',
+  ];
+
+  /// Velocidad de la voz de la app (no el volumen)
+  static const _speechSlowerKeywords = [
+    'más despacio',
+    'mas despacio',
+    'habla despacio',
+    'más lento',
+    'mas lento',
+    'habla más lento',
+    'voz más lenta',
+    'voz mas lenta',
+  ];
+
+  static const _speechFasterKeywords = [
+    'más rápido',
+    'mas rápido',
+    'mas rapido',
+    'más rapido',
+    'habla rápido',
+    'habla rapido',
+    'voz más rápida',
+    'voz mas rapida',
   ];
 
   static const _volumeUpKeywords = [
@@ -315,6 +348,20 @@ class NLPParser {
     }
 
     // Sub-prioridad 5c: Comandos incrementales
+    // Velocidad de la voz (antes del volumen: "más rápido" no es "más fuerte")
+    if (_matchesAny(normalized, _speechSlowerKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.decreaseSpeechSpeed,
+        originalText: recognizedText,
+      );
+    }
+    if (_matchesAny(normalized, _speechFasterKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.increaseSpeechSpeed,
+        originalText: recognizedText,
+      );
+    }
+
     if (_matchesAny(normalized, _volumeUpKeywords)) {
       return VoiceCommand.now(
         type: CommandType.adjustVolumeUp,
@@ -410,11 +457,35 @@ class NLPParser {
       );
     }
 
-    // Prioridad 10b: WhatsApp
+    // Prioridad 10a: Contactos de WhatsApp (antes de la regla general de
+    // WhatsApp: "contactos de whatsapp" también contiene "whatsapp")
+    if (_matchesAny(normalized, _whatsappContactsKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.openWhatsAppContacts,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 10b: WhatsApp (con extracción del nombre del contacto)
     if (_matchesAny(normalized, _whatsappKeywords)) {
+      // Try to extract contact name from the command
+      final contactName = _extractContactName(normalized);
+
       return VoiceCommand.now(
         type: CommandType.openWhatsApp,
         originalText: recognizedText,
+        parameters: contactName != null ? {'contact': contactName} : null,
+      );
+    }
+
+    // Prioridad 10c: Comandos de chat con nombre de contacto (sin la palabra
+    // "whatsapp"): "chat de María", "hablar con Juan"
+    final chatContactName = _extractContactName(normalized);
+    if (chatContactName != null) {
+      return VoiceCommand.now(
+        type: CommandType.openWhatsApp,
+        originalText: recognizedText,
+        parameters: {'contact': chatContactName},
       );
     }
 
@@ -442,6 +513,65 @@ class NLPParser {
   /// Usa coincidencia parcial (contains) para flexibilidad
   static bool _matchesAny(String text, List<String> keywords) {
     return keywords.any((keyword) => text.contains(keyword));
+  }
+
+  /// Extracts a contact name from chat-related commands
+  ///
+  /// Supported patterns:
+  /// - "chat de María" → "María"
+  /// - "hablar con Juan" → "Juan"
+  /// - "mensaje a Pedro" → "Pedro"
+  /// - "enviar mensaje a María" → "María"
+  /// - "abrir chat de la abuela" → "la abuela"
+  /// - "llamar a mamá por whatsapp" → "mamá"
+  ///
+  /// Returns the extracted contact name or null if not found
+  static String? _extractContactName(String text) {
+    // List of patterns that precede a contact name
+    // Order matters: longer/more specific patterns first
+    final patterns = [
+      'enviar mensaje a ',
+      'abrir chat de ',
+      'abrir chat con ',
+      'chat de ',
+      'chat con ',
+      'hablar con ',
+      'mensaje a ',
+      'mensaje para ',
+      'llamar a ',
+      'contactar a ',
+      'escribir a ',
+      'escribirle a ',
+    ];
+
+    for (final pattern in patterns) {
+      if (text.contains(pattern)) {
+        final startIndex = text.indexOf(pattern) + pattern.length;
+        var contactName = text.substring(startIndex).trim();
+
+        // Remove trailing common words that aren't part of the name
+        final trailingWords = [
+          ' por whatsapp',
+          ' en whatsapp',
+          ' por favor',
+          ' ahora',
+        ];
+
+        for (final trailing in trailingWords) {
+          if (contactName.endsWith(trailing)) {
+            contactName =
+                contactName.substring(0, contactName.length - trailing.length);
+          }
+        }
+
+        // Only return if we have a meaningful name (at least 2 chars)
+        if (contactName.length >= 2) {
+          return contactName.trim();
+        }
+      }
+    }
+
+    return null;
   }
 
   /// Intenta extraer un porcentaje específico del texto

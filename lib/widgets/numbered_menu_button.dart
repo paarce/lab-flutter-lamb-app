@@ -87,6 +87,12 @@ class NumberedMenuButton extends StatelessWidget {
   final String hint;
   final VoidCallback? onPressed;
 
+  /// Texto pequeño bajo el título (por ejemplo, el teléfono de un contacto)
+  final String? subtitle;
+
+  /// Pulsación larga (por ejemplo, quitar un contacto reciente)
+  final VoidCallback? onLongPress;
+
   /// Muestra ">" cuando el botón abre otro menú
   final bool opensSubmenu;
 
@@ -98,6 +104,8 @@ class NumberedMenuButton extends StatelessWidget {
     required this.color,
     required this.hint,
     required this.onPressed,
+    this.subtitle,
+    this.onLongPress,
     this.opensSubmenu = false,
   });
 
@@ -119,6 +127,7 @@ class NumberedMenuButton extends StatelessWidget {
       hint: hint,
       excludeSemantics: true,
       onTap: enabled ? _activate : null,
+      onLongPress: enabled ? onLongPress : null,
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: Material(
@@ -129,6 +138,7 @@ class NumberedMenuButton extends StatelessWidget {
           child: InkWell(
             onTapDown: enabled ? (_) => AppHaptics.tap() : null,
             onTap: enabled ? () => onPressed!() : null,
+            onLongPress: enabled ? onLongPress : null,
             child: Container(
               constraints:
                   const BoxConstraints(minHeight: MenuLayout.optionMinHeight),
@@ -144,13 +154,26 @@ class NumberedMenuButton extends StatelessWidget {
                   Icon(icon, size: 36, color: colors.foreground),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: NoBreakText(
-                      label,
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: colors.foreground,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        NoBreakText(
+                          label,
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: colors.foreground,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Text(
+                            subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 22, color: colors.foreground),
+                          ),
+                      ],
                     ),
                   ),
                   if (opensSubmenu)

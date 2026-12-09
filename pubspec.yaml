@@ -65,6 +65,10 @@ dependencies:
   # Permisos
   permission_handler: ^11.1.0
 
+  # Contactos del dispositivo (WhatsApp): leer la agenda y sacar los números
+  flutter_contacts: ^2.6.4
+  phone_numbers_parser: ^9.2.5
+
   # Screen wakelock para mantener pantalla activa durante TTS
   wakelock_plus: ^1.2.1
 
@@ -88,6 +92,10 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^4.0.0
   fake_async: ^1.3.1
+
+  # Hive code generation for TypeAdapters
+  hive_generator: ^2.0.0
+  build_runner: ^2.4.6
 
 # Dependency override solo para firebase_messaging_web (no se usa en cliente web)
 dependency_overrides:

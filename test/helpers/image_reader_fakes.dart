@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:lamb/errors/app_error.dart';
+import 'package:lamb/models/contact.dart';
 import 'package:lamb/models/image_chat_turn.dart';
 import 'package:lamb/models/image_description.dart';
+import 'package:lamb/services/contact_storage_service.dart';
 import 'package:lamb/services/elevenlabs_service.dart';
 import 'package:lamb/services/gallery_service.dart';
+import 'package:lamb/services/tts/tts_config.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/image_reader_service.dart';
 
@@ -136,6 +139,7 @@ class FakeTTSService implements TTSService {
   int stops = 0;
   bool _speaking = false;
   double _volume = 1.0;
+  double _speed = TTSConfig.speed;
 
   @override
   Future<void> speak(
@@ -163,6 +167,13 @@ class FakeTTSService implements TTSService {
 
   @override
   double get volume => _volume;
+
+  @override
+  double get speed => _speed;
+
+  @override
+  Future<void> setSpeed(double speed) async =>
+      _speed = speed.clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed).toDouble();
 
   @override
   Future<void> setVolume(double volume) async =>
@@ -201,4 +212,56 @@ class FakeSpeechService implements ElevenLabsService {
 
   @override
   Future<void> dispose() async => _controller?.close();
+}
+
+/// Almacenamiento de contactos en memoria (sin Hive)
+class FakeContactStorageService implements ContactStorageService {
+  FakeContactStorageService([List<Contact> initial = const []])
+      : _contacts = List.of(initial);
+
+  final List<Contact> _contacts;
+
+  @override
+  bool get isInitialized => true;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  List<Contact> getAll() => List.unmodifiable(_contacts);
+
+  @override
+  Contact? getById(String id) {
+    for (final c in _contacts) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> save(Contact contact) async {
+    _contacts.removeWhere((c) => c.id == contact.id);
+    _contacts.add(contact);
+  }
+
+  @override
+  Future<void> delete(String id) async =>
+      _contacts.removeWhere((c) => c.id == id);
+
+  @override
+  Contact? findByName(String query) {
+    for (final c in _contacts) {
+      if (c.matchesQuery(query)) return c;
+    }
+    return null;
+  }
+
+  @override
+  bool get canAddMore => _contacts.length < ContactStorageService.maxContacts;
+
+  @override
+  int get count => _contacts.length;
+
+  @override
+  Future<void> close() async {}
 }

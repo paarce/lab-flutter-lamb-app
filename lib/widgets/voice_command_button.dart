@@ -138,7 +138,8 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
             onPointerUp: (_) => _onPointerUp(provider),
             onPointerCancel: (_) => _onPointerUp(provider),
             child: Container(
-              height: 112,
+              // Altura mínima: con la letra grande del sistema el texto crece
+              constraints: const BoxConstraints(minHeight: 112),
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(16),

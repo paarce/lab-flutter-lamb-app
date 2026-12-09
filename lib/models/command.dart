@@ -9,6 +9,9 @@ enum CommandType {
   /// "abrir WhatsApp" → Abre WhatsApp
   openWhatsApp,
 
+  /// "mis contactos de WhatsApp" → Abre la pantalla de contactos favoritos
+  openWhatsAppContacts,
+
   /// "leer mis fotos" → Abre el lector de imágenes de la galería
   openImageReader,
 
@@ -26,6 +29,12 @@ enum CommandType {
 
   /// "volumen al mínimo" / "silencio" → Establece volumen TTS a 0%
   setVolumeMin,
+
+  /// "habla más despacio" → Baja la velocidad de la voz
+  decreaseSpeechSpeed,
+
+  /// "habla más rápido" → Sube la velocidad de la voz
+  increaseSpeechSpeed,
 
   /// "volumen al X%" → Establece volumen TTS a porcentaje específico
   setVolumePercentage,

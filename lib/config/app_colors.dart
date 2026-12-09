@@ -38,6 +38,26 @@ class AppColors {
   /// Botón "Volver" de los submenús (neutro, distinto de las categorías)
   static const Color menuBack = Color(0xFF37474F); // gris azulado
 
+  /// Colores de los contactos, por **posición** en la lista (1.º, 2.º, 3.º...).
+  ///
+  /// Cada contacto es un botón de un color distinto al de sus vecinos, con su
+  /// número: así se distingue de un vistazo aunque se vea poco. Se repiten en
+  /// ciclo a partir del 9.º. Todos oscuros, para texto blanco encima.
+  static const List<Color> contactColors = [
+    Color(0xFF1565C0), // 1 azul
+    Color(0xFFBF360C), // 2 naranja oscuro
+    Color(0xFF1B5E20), // 3 verde
+    Color(0xFF6A1B9A), // 4 morado
+    Color(0xFF00695C), // 5 verde azulado
+    Color(0xFFB71C1C), // 6 rojo oscuro
+    Color(0xFF4E342E), // 7 marrón
+    Color(0xFFAD1457), // 8 rosa oscuro
+  ];
+
+  /// Color del contacto en la posición [index] (empieza en 0)
+  static Color contactColor(int index) =>
+      contactColors[index % contactColors.length];
+
   /// Texto, iconos y círculo del número sobre el color de categoría
   static const Color onCategory = Colors.white;
 
@@ -96,7 +116,9 @@ class AppColors {
   // ========================================
 
   /// (nombre, texto, fondo): todas deben tener ≥ 4.5:1
-  static const List<(String, Color, Color)> contrastPairs = [
+  static List<(String, Color, Color)> get contrastPairs => [
+    for (var i = 0; i < contactColors.length; i++)
+      ('Contacto ${i + 1}', onCategory, contactColors[i]),
     ('Asistencia', onCategory, assistance),
     ('Información', onCategory, information),
     ('WhatsApp', onCategory, whatsapp),

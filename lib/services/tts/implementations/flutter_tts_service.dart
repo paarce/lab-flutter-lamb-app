@@ -1,4 +1,7 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../tts_service.dart';
@@ -19,6 +22,7 @@ class FlutterTtsService extends TTSService {
   late FlutterTts _flutterTts;
   bool _isInitialized = false;
   double _currentVolume = TTSConfig.volume;
+  double _currentSpeed = TTSConfig.speed;
   bool _isSpeaking = false;
 
   @override
@@ -39,9 +43,16 @@ class FlutterTtsService extends TTSService {
       _flutterTts = FlutterTts();
       await _flutterTts.setLanguage(TTSConfig.language);
       await _flutterTts.setPitch(TTSConfig.pitch);
-      await _flutterTts.setSpeechRate(TTSConfig.speed);
+      _currentSpeed = await _loadSavedSpeed() ?? TTSConfig.speed;
+      await _flutterTts.setSpeechRate(_currentSpeed);
       await _flutterTts.setVolume(TTSConfig.volume);
       _isInitialized = true;
+      // Para comprobar con qué velocidad arrancó de verdad (0.5 = normal)
+      developer.log(
+        'TTS iniciado: velocidad=$_currentSpeed (0.5 = normal), '
+        'por defecto=${TTSConfig.speed}, idioma=${TTSConfig.language}',
+        name: 'FlutterTtsService',
+      );
     } catch (e) {
       debugPrint('Error inicializando FlutterTts: $e');
       rethrow;
@@ -137,6 +148,43 @@ class FlutterTtsService extends TTSService {
 
   @override
   double get volume => _currentVolume;
+
+  @override
+  double get speed => _currentSpeed;
+
+  static const String _settingsBox = 'settings';
+  static const String _speedKey = 'tts_speed';
+
+  /// Velocidad que eligió el usuario en una sesión anterior (si la hay)
+  Future<double?> _loadSavedSpeed() async {
+    try {
+      final box = await Hive.openBox(_settingsBox);
+      final saved = box.get(_speedKey);
+      if (saved is num) {
+        return saved.toDouble().clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed);
+      }
+    } catch (e) {
+      debugPrint('No se pudo leer la velocidad guardada: $e');
+    }
+    return null;
+  }
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    if (!_isInitialized) {
+      await _initialize();
+    }
+
+    try {
+      _currentSpeed = speed.clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed);
+      await _flutterTts.setSpeechRate(_currentSpeed);
+      final box = await Hive.openBox(_settingsBox);
+      await box.put(_speedKey, _currentSpeed);
+      debugPrint('TTS speed set to: $_currentSpeed');
+    } catch (e) {
+      debugPrint('Error setting TTS speed: $e');
+    }
+  }
 
   @override
   Future<void> setVolume(double volume) async {

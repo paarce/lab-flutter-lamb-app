@@ -8,13 +8,18 @@ import '../errors/app_error.dart';
 import '../models/command.dart';
 import '../models/home_menu.dart';
 import '../screens/image_reader_screen.dart';
+import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
+import '../screens/whatsapp_screen.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/llm_parser_service.dart';
 import '../services/system_info_service.dart';
+import '../services/tts/tts_config.dart';
 import '../services/tts/tts_service.dart';
 import '../services/whatsapp_service.dart';
 import '../utils/nlp_parser.dart';
+import 'contacts_provider.dart';
+import 'device_contacts_provider.dart';
 import 'theme_provider.dart';
 
 /// Estados del sistema de comandos de voz
@@ -53,6 +58,12 @@ class VoiceCommandProvider extends ChangeNotifier {
   final SystemInfoService _systemInfoService;
   final LLMParserService? _llmParserService;
   final WhatsAppService _whatsAppService;
+
+  /// Chats recientes de WhatsApp (los 8 últimos abiertos desde la app)
+  final ContactsProvider? _contactsProvider;
+
+  /// Agenda del teléfono: "chat de María" busca aquí si no está en los recientes
+  final DeviceContactsProvider? _deviceContactsProvider;
 
   /// Callback para navegacion (configurado por la screen)
   void Function(Widget screen)? _navigationCallback;
@@ -99,12 +110,16 @@ class VoiceCommandProvider extends ChangeNotifier {
     required SystemInfoService systemInfoService,
     LLMParserService? llmParserService,
     WhatsAppService? whatsAppService,
+    ContactsProvider? contactsProvider,
+    DeviceContactsProvider? deviceContactsProvider,
   })  : _sttService = sttService,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
         _llmParserService = llmParserService,
-        _whatsAppService = whatsAppService ?? WhatsAppService();
+        _whatsAppService = whatsAppService ?? WhatsAppService(),
+        _contactsProvider = contactsProvider,
+        _deviceContactsProvider = deviceContactsProvider;
 
   // ========================================
   // Menú numerado (Funcionalidad 3.1)
@@ -144,7 +159,13 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Hace exactamente lo mismo que el comando de voz equivalente
   /// (confirmación hablada, navegación, cambio de tema...): botones y voz
   /// comparten implementación.
-  Future<void> runCommand(CommandType type) async {
+  ///
+  /// [parameters] son los mismos que extrae el parser de voz (por ejemplo
+  /// `{'contact': 'María'}` para abrir el chat de un contacto reciente).
+  Future<void> runCommand(
+    CommandType type, {
+    Map<String, dynamic>? parameters,
+  }) async {
     if (isBusy) return;
     developer.log('Menu command: $type', name: 'VoiceCommandProvider');
 
@@ -156,7 +177,11 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
 
     try {
-      await _executeCommand(VoiceCommand.now(type: type, originalText: 'menú'));
+      await _executeCommand(VoiceCommand.now(
+        type: type,
+        originalText: 'menú',
+        parameters: parameters,
+      ));
     } catch (e, stackTrace) {
       developer.log(
         'Menu command failed',
@@ -167,6 +192,96 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
+  /// Ejecuta una acción de WhatsApp; si falla, publica el error para que la
+  /// pantalla visible lo muestre con `ErrorHandlerService` (diálogo + voz)
+  ///
+  /// Devuelve `true` si la acción terminó bien (así se puede anotar el chat como
+  /// reciente solo cuando de verdad se abrió).
+  Future<bool> _runWhatsApp(Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } on AppError catch (e) {
+      developer.log(
+        'WhatsApp action failed: ${e.code}',
+        name: 'VoiceCommandProvider',
+        error: e,
+      );
+      _pendingError = e;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// "Chat de María" cuando María no está entre los recientes: busca en la agenda del teléfono
+  ///
+  /// - Un contacto con un número claro (su único móvil) → abre el chat.
+  /// - Varios contactos con ese nombre, o un contacto con varios números sin
+  ///   móvil → abre la pantalla de búsqueda ya filtrada para elegir.
+  /// - Sin resultados → lo dice y lo deja visible.
+  /// - Sin permiso → lo explica y lleva a "Mis contactos", que lo pide.
+  Future<void> _openFromDeviceContacts(String name) async {
+    final device = _deviceContactsProvider;
+    if (device == null) {
+      await _say('No encontré a $name.', show: true);
+      return;
+    }
+
+    await device.ensureLoaded();
+    if (!device.hasAccess) {
+      await _ttsService.speak(
+        'Para buscar a $name necesito ver tus contactos. '
+        'Te llevo a Mis contactos para dar el permiso.',
+      );
+      _navigate(const WhatsAppScreen());
+      return;
+    }
+
+    final matches = device.search(name);
+    developer.log(
+      'Device contacts matching "$name": ${matches.length}',
+      name: 'VoiceCommandProvider',
+    );
+
+    if (matches.isEmpty) {
+      await _say('No encontré a $name en tus contactos.', show: true);
+      return;
+    }
+
+    final only = matches.length == 1 ? matches.first : null;
+    final phone = only?.autoPhone;
+    if (only != null && phone != null) {
+      await _ttsService.speak('Abriendo chat de ${only.name}');
+      final opened = await _runWhatsApp(
+        () => _whatsAppService.openChatByPhone(phone.international),
+      );
+      if (opened) {
+        await _contactsProvider?.recordChatOpened(
+          id: only.id,
+          name: only.name,
+          phoneNumber: phone.international,
+        );
+      }
+      return;
+    }
+
+    await _ttsService.speak(
+      only != null
+          ? '${only.name} tiene varios números. Elige cuál usar.'
+          : 'Encontré ${matches.length} contactos. Elige uno.',
+    );
+    _navigate(ContactSearchScreen(initialQuery: name));
+  }
+
+  void _navigate(Widget screen) {
+    final callback = _navigationCallback;
+    if (callback == null) {
+      developer.log('Navigation callback not set', name: 'VoiceCommandProvider');
+      return;
+    }
+    callback(screen);
+  }
+
   /// Habla [text] y, si [show], lo deja visible en pantalla
   Future<void> _say(String text, {bool show = false}) async {
     if (show) {
@@ -174,6 +289,30 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// Hace la voz más lenta o más rápida un nivel, y lo dice **ya con la nueva
+  /// velocidad** (así se oye cómo queda). Se detiene en el mínimo y el máximo.
+  Future<void> _changeSpeechSpeed({required bool faster}) async {
+    final current = _ttsService.speed;
+    final target = (current + (faster ? TTSConfig.speedStep : -TTSConfig.speedStep))
+        .clamp(TTSConfig.minSpeed, TTSConfig.maxSpeed)
+        .toDouble();
+
+    if ((target - current).abs() < 0.001) {
+      await _say(
+        faster ? 'La voz ya está a la velocidad máxima' : 'La voz ya está a la velocidad mínima',
+        show: true,
+      );
+      return;
+    }
+
+    await _ttsService.setSpeed(target);
+    final level = TTSConfig.speedLevel(target);
+    await _say(
+      '${faster ? 'Voz más rápida' : 'Voz más lenta'}. Velocidad $level de ${TTSConfig.speedLevels}',
+      show: true,
+    );
   }
 
   /// Cambia el volumen de la voz sin bajar de [HomeMenu.minVoiceVolume] y lo
@@ -429,23 +568,47 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.openWhatsApp:
-        final contact = command.parameters?['contact'] as String?;
-        // Todavía no se puede abrir un chat concreto: no prometerlo
-        await _ttsService.speak(
-          contact != null && contact.isNotEmpty
-              ? 'Abriendo WhatsApp. Busca el chat de $contact.'
-              : 'Abriendo WhatsApp',
-        );
-        try {
-          await _whatsAppService.openWhatsApp();
-        } on AppError catch (e) {
+        final contactName = command.parameters?['contact'] as String?;
+
+        if (contactName == null || contactName.isEmpty) {
+          await _ttsService.speak('Abriendo WhatsApp');
+          await _runWhatsApp(_whatsAppService.openWhatsApp);
+        } else {
+          final contact = _contactsProvider?.findByName(contactName);
+          if (contact != null) {
+            await _ttsService.speak('Abriendo chat de ${contact.name}');
+            developer.log(
+              'Opening WhatsApp chat for contact: ${contact.name}',
+              name: 'VoiceCommandProvider',
+            );
+            final opened = await _runWhatsApp(
+              () => _whatsAppService.openChatByPhone(contact.phoneNumber),
+            );
+            if (opened) {
+              // Sube al principio de los recientes
+              await _contactsProvider?.recordChatOpened(
+                id: contact.id,
+                name: contact.name,
+                phoneNumber: contact.phoneNumber,
+              );
+            }
+          } else {
+            // No está entre los recientes: buscar en toda la agenda del teléfono
+            await _openFromDeviceContacts(contactName);
+          }
+        }
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.openWhatsAppContacts:
+        await _ttsService.speak('Abriendo tus contactos de WhatsApp');
+        if (_navigationCallback != null) {
+          _navigationCallback!(const WhatsAppScreen());
+        } else {
           developer.log(
-            'Failed to open WhatsApp: ${e.code}',
+            'Navigation callback not set',
             name: 'VoiceCommandProvider',
-            error: e,
           );
-          _pendingError = e;
-          notifyListeners();
         }
         _resetUnknownCounter();
         break;
@@ -492,6 +655,16 @@ class VoiceCommandProvider extends ChangeNotifier {
           'Voz al mínimo, 10 por ciento. Así sigues oyendo mis avisos.',
           show: true,
         );
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.decreaseSpeechSpeed:
+        await _changeSpeechSpeed(faster: false);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.increaseSpeechSpeed:
+        await _changeSpeechSpeed(faster: true);
         _resetUnknownCounter();
         break;
 

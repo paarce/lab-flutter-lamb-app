@@ -7,6 +7,45 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [1.6.0] - 2026-12-09
+
+### 💬 Funcionalidad 5: Integración de WhatsApp (contactos del dispositivo y recientes)
+
+#### Agregado
+- **Contactos favoritos de WhatsApp** (hasta 8): pantalla para verlos, añadirlos, editarlos y quitarlos, guardados en el dispositivo con Hive
+- **Chat directo por voz**: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese favorito (`wa.me`, con el paquete de WhatsApp indicado)
+  - Si el nombre no está en favoritos, la app lo explica y dice dónde añadirlo
+- Opción **3 · WhatsApp → 2 · Mis contactos** en el menú numerado, y comando de voz "mis contactos"
+- `CommandType.openWhatsAppContacts` y `runCommand(..., parameters:)` para ejecutar desde un botón lo mismo que el parser de voz
+
+#### Cambiado (contactos del dispositivo)
+- **Los contactos se leen de la agenda del teléfono**: ya no se teclea ningún número. Se elimina el formulario manual (`contact_configuration_screen`)
+- Permiso de contactos (`READ_CONTACTS` / `NSContactsUsageDescription`) pedido **una sola vez**, con explicación previa, al entrar en "Mis contactos"
+- "Chat de María" busca primero en favoritos y luego en **toda** la agenda: un contacto con un único móvil se abre directamente; varios resultados o varios números sin móvil abren la búsqueda para elegir
+- Los números se normalizan a formato internacional con `phone_numbers_parser`. País por defecto: **Venezuela (+58)**, fijo y no dependiente del idioma del teléfono; se quita el 0 nacional (`0414 123 4567` → `+584141234567`). Antes, `ContactsProvider` suponía **México (+52)** para cualquier número sin prefijo
+- **Recientes automáticos** en lugar de favoritos manuales: cada chat abierto con éxito desde la app (por botones o por voz) queda anotado solo, y "Mis contactos" muestra los 8 últimos. El usuario no tiene que teclear ni guardar nada. Abrir de nuevo un contacto lo sube al principio sin duplicarlo; el 9º expulsa al más antiguo; un chat que falla no se anota
+- Tocar un contacto en la búsqueda abre su chat directamente (se elimina la hoja de acciones)
+- **Contactos con alto contraste**: los recientes y los resultados de la búsqueda son botones numerados (1 = el más reciente) con un color distinto por posición (`AppColors.contactColors`, 8 colores, contraste ≥ 4,5:1), el mismo estilo del menú principal. Se elimina `ContactCard`
+- `Contact` gana el campo opcional `lastOpenedAt` (Hive campo 5; compatible con lo ya guardado)
+- Se elimina la dependencia `uuid`; se añaden `flutter_contacts` y `phone_numbers_parser`
+
+#### Cambiado
+- Rama actualizada con `main` tras el menú numerado: se elimina `voice_command_screen.dart`, y el tutorial y los listados "comandos de WhatsApp" salen de `HomeMenu`
+- Los errores de WhatsApp se muestran desde la pantalla visible (`MenuScaffold`), ya no con `setErrorContext`
+
+#### Corregido
+- **Al leer un submenú, los números se oían "al revés"** ("abrir WhatsApp, 1; mis contactos, 2"): el texto era "1, abrir WhatsApp. 2, mis contactos." y, dicho en voz alta, el número se oye pegado al final de la frase anterior. Ahora: "WhatsApp. Hay 2 opciones. Opción 1, abrir WhatsApp. Opción 2, mis contactos."
+- **La voz iba al doble de velocidad**: `TTSConfig.speed = 1.0`, pero `flutter_tts` multiplica por 2 en Android y en iOS 1.0 es el máximo; en ambas plataformas la velocidad normal es **0.5**. Ahora el valor por defecto es 0.4 (algo más lenta que la normal, para personas mayores)
+- **Velocidad de la voz ajustable**: Configuración → opción 5 (*Más lenta* / *Más rápida*) o por voz (*"habla más despacio"*, *"habla más rápido"*). 11 niveles, con tope en los extremos; lo dice ya con la nueva velocidad y se **recuerda** entre sesiones (Hive, caja `settings`)
+- **Botones con texto de dos líneas se cortaban** (la segunda línea quedaba a medias): `AccessibleButton` tenía altura fija de 80 dp; ahora es un mínimo. Lo mismo en el botón de voz fijo y en "Volver". Afecta a todas las pantallas que usan `AccessibleButton`
+- **El botón *Escuchar opciones* del modal queda fijo abajo**; solo se desplazan el título y los números
+- **El modal de elegir número se cierra con el botón Atrás / gesto de volver de Android y con el gesto de volver de iOS** (deslizar desde el borde izquierdo). Es una ruta propia (`showGeneralDialog`), porque iOS no da ese gesto a los `showModalBottomSheet`. Al abrirlo, el buscador pierde el foco (se oculta el teclado)
+- **Modal de elegir número** rehecho para baja visión: opciones numeradas y de colores distintos, sin botón "Cancelar" (se cierra tocando fuera) y un botón gris *Escuchar opciones* que las lee en voz alta (también al abrir, salvo con TalkBack)
+- El intent del chat no indicaba el paquete de WhatsApp: en Android 11+ `resolveActivity` no lo veía y siempre caía al plan B (abrir WhatsApp sin el chat)
+- Eliminados los `debugPrint` con emojis del extractor de contactos
+
+---
+
 ## [1.5.0] - 2026-12-09
 
 ### 🔢 Funcionalidad 3.1: Menú principal numerado

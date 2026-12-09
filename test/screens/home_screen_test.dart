@@ -3,31 +3,27 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/config/menu_layout.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
+import 'package:lamb/models/command.dart';
+import 'package:lamb/models/contact.dart';
+import 'package:lamb/providers/contacts_provider.dart';
+import 'package:lamb/providers/device_contacts_provider.dart';
+import 'package:lamb/screens/contact_search_screen.dart';
+import 'package:lamb/services/device_contacts_service.dart';
 import 'package:lamb/providers/theme_provider.dart';
 import 'package:lamb/providers/voice_command_provider.dart';
 import 'package:lamb/screens/home_screen.dart';
+import 'package:lamb/screens/whatsapp_screen.dart';
 import 'package:lamb/services/system_info_service.dart';
+import 'package:lamb/services/tts/tts_config.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:lamb/services/whatsapp_service.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/image_reader_fakes.dart';
-
-class FakeWhatsAppService implements WhatsAppService {
-  int opened = 0;
-  AppError? error;
-
-  @override
-  Future<void> openWhatsApp() async {
-    if (error != null) throw error!;
-    opened++;
-  }
-
-  @override
-  Future<bool> isInstalled() async => error == null;
-}
+import '../helpers/whatsapp_fakes.dart';
 
 void main() {
   const systemInfoChannel = MethodChannel('com.accessibilityapp/system_info');
@@ -38,20 +34,40 @@ void main() {
   late ThemeProvider theme;
   late FakeWhatsAppService whatsapp;
   late VoiceCommandProvider provider;
+  late ContactsProvider contacts;
+  late FakeDeviceContactsService deviceService;
+  late DeviceContactsProvider deviceContacts;
+  late List<Widget> navigated;
 
-  setUp(() {
+  setUp(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(flutterTtsChannel, (_) async => 1);
     tts = FakeTTSService();
     theme = ThemeProvider();
     whatsapp = FakeWhatsAppService();
+    contacts = ContactsProvider(
+      storageService: FakeContactStorageService([
+        Contact(id: '1', name: 'María', phoneNumber: '+34600111222'),
+      ]),
+    );
+    deviceService = FakeDeviceContactsService(
+      contacts: [lopez, perez, gomez, ruiz],
+    );
+    deviceContacts = DeviceContactsProvider(service: deviceService);
+    await deviceContacts.refresh();
     provider = VoiceCommandProvider(
       sttService: FakeSpeechService(),
       ttsService: tts,
       themeProvider: theme,
       systemInfoService: SystemInfoService(),
       whatsAppService: whatsapp,
+      contactsProvider: contacts,
+      deviceContactsProvider: deviceContacts,
     );
+    navigated = [];
+    provider.setNavigationCallback(navigated.add);
+    // La app lo hace al arrancar (main.dart)
+    await contacts.init();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(systemInfoChannel, (call) async {
       switch (call.method) {
@@ -84,6 +100,9 @@ void main() {
           Provider<TTSService>.value(value: tts),
           ChangeNotifierProvider<ThemeProvider>.value(value: theme),
           ChangeNotifierProvider<VoiceCommandProvider>.value(value: provider),
+          ChangeNotifierProvider<ContactsProvider>.value(value: contacts),
+          ChangeNotifierProvider<DeviceContactsProvider>.value(value: deviceContacts),
+          Provider<WhatsAppService>.value(value: whatsapp),
         ],
         child: Consumer<ThemeProvider>(
           builder: (_, themeProvider, __) => MaterialApp(
@@ -241,7 +260,8 @@ void main() {
       expect(find.bySemanticsLabel('Opción 3, Leer mis fotos'), findsOneWidget);
       expect(
         tts.spoken.last,
-        'Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos.',
+        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
+        'Opción 2, tutorial. Opción 3, leer mis fotos.',
       );
       expect(find.text('Mantén presionado para hablar'), findsOneWidget,
           reason: 'voice button also in submenus');
@@ -326,6 +346,178 @@ void main() {
     });
   });
 
+  group('3 · WhatsApp (recientes y agenda)', () {
+    testWidgets('has "Abrir WhatsApp" and "Mis contactos"', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'WhatsApp');
+
+      expect(find.bySemanticsLabel('Opción 1, Abrir WhatsApp'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 2, Mis contactos'), findsOneWidget);
+      expect(tts.spoken.last,
+          'WhatsApp. Hay 2 opciones. Opción 1, abrir whatsapp. '
+              'Opción 2, mis contactos.');
+    });
+
+    testWidgets('"Mis contactos" opens the contacts screen', (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'WhatsApp');
+
+      await tapText(tester, 'Mis contactos');
+      await tester.pumpAndSettle();
+
+      expect(find.text('María'), findsWidgets,
+          reason: 'the favorites screen lists the saved contact');
+    });
+
+    test('"chat de María" opens that recent chat by phone number',
+        () async {
+      await provider.runCommand(
+        CommandType.openWhatsApp,
+        parameters: {'contact': 'maria'},
+      );
+
+      expect(whatsapp.chatsOpened, ['+34600111222']);
+      expect(whatsapp.opened, 0, reason: 'opens the chat, not the main screen');
+      expect(tts.spoken.last, 'Abriendo chat de María');
+    });
+
+    group('"chat de ..." searches the whole phone agenda', () {
+      test('a single contact with one mobile opens its chat directly', () async {
+        // "Pérez" no es reciente, pero sí un contacto de la agenda
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(whatsapp.chatsOpened, ['+34600333444']);
+        expect(tts.spoken.last, 'Abriendo chat de María Pérez');
+        expect(navigated, isEmpty);
+      });
+
+      test('a chat opened by voice is saved as a recent by itself', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(contacts.contacts.first.name, 'María Pérez');
+        expect(contacts.contacts.first.phoneNumber, '+34600333444');
+      });
+
+      test('a chat that fails to open is not saved as a recent', () async {
+        whatsapp.error = AppError(
+          category: ErrorCategory.platformChannel,
+          code: 'NOT_FOUND',
+          userMessage: 'WhatsApp no está instalado en este dispositivo',
+        );
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(contacts.contacts.any((c) => c.name == 'María Pérez'), isFalse);
+      });
+
+      test('several contacts match: opens the search to choose', () async {
+        // "z" aparece en López, Pérez, Gómez y Ruiz, y en ningún reciente
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'z'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty, reason: 'ambiguous: nothing opened');
+        final screen = navigated.single as ContactSearchScreen;
+        expect(screen.initialQuery, 'z');
+        expect(tts.spoken.last, 'Encontré 4 contactos. Elige uno.');
+      });
+
+      test('one contact with several numbers and no mobile: asks which', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'gómez'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect((navigated.single as ContactSearchScreen).initialQuery, 'gómez');
+        expect(tts.spoken.last, contains('varios números'));
+      });
+
+      test('one contact with two mobiles: asks which', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'ruiz'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(navigated.single, isA<ContactSearchScreen>());
+      });
+
+      test('nobody with that name: says so and shows it', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'Pedro'},
+        );
+
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(navigated, isEmpty);
+        expect(tts.spoken.last, 'No encontré a Pedro en tus contactos.');
+        expect(provider.lastResponse, contains('Pedro'));
+      });
+
+      test('no permission: explains and goes to "Mis contactos" (no dialog)',
+          () async {
+        deviceService.access = ContactsAccess.notDetermined;
+        await deviceContacts.refresh();
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'pérez'},
+        );
+
+        expect(deviceService.requests, 0,
+            reason: 'the system dialog is only shown from the contacts screen');
+        expect(whatsapp.chatsOpened, isEmpty);
+        expect(tts.spoken.last, contains('necesito ver tus contactos'));
+        expect(navigated.single, isA<WhatsAppScreen>());
+      });
+
+      test('recent chats still win over the agenda', () async {
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'maria'},
+        );
+
+        // El reciente "María" (+34600111222) se abre sin buscar en la agenda
+        expect(whatsapp.chatsOpened, ['+34600111222']);
+        expect(navigated, isEmpty);
+      });
+    });
+
+    test('no contact: just opens WhatsApp', () async {
+      await provider.runCommand(CommandType.openWhatsApp);
+
+      expect(whatsapp.opened, 1);
+      expect(whatsapp.chatsOpened, isEmpty);
+    });
+
+    test('opening a chat fails: the error is published for the screen',
+        () async {
+      whatsapp.error = AppError(
+        category: ErrorCategory.platformChannel,
+        code: 'NOT_FOUND',
+        userMessage: 'WhatsApp no está instalado en este dispositivo',
+      );
+
+      await provider.runCommand(
+        CommandType.openWhatsApp,
+        parameters: {'contact': 'maria'},
+      );
+
+      expect(provider.takePendingError()!.code, 'NOT_FOUND');
+    });
+  });
+
   group('4 · Configuración', () {
     testWidgets('volume row has separate "Bajar" and "Subir" buttons',
         (tester) async {
@@ -394,6 +586,63 @@ void main() {
     });
   });
 
+  group('4 · Configuración: velocidad de la voz', () {
+    testWidgets('has "Más lenta" and "Más rápida" as the last option (5)',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+      // La quinta opción queda debajo: la lista solo dibuja lo visible
+      await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
+
+      expect(find.bySemanticsLabel('Opción 5, Velocidad de la voz'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Voz más lenta'), findsOneWidget);
+      expect(find.bySemanticsLabel('Voz más rápida'), findsOneWidget);
+    });
+
+    test('"más lenta" lowers one step and says the new level', () async {
+      final before = tts.speed;
+      await provider.runCommand(CommandType.decreaseSpeechSpeed);
+
+      expect(tts.speed, closeTo(before - TTSConfig.speedStep, 0.001));
+      final level = TTSConfig.speedLevel(tts.speed);
+      expect(tts.spoken.last,
+          'Voz más lenta. Velocidad $level de ${TTSConfig.speedLevels}');
+      expect(provider.lastResponse, tts.spoken.last);
+    });
+
+    test('"más rápida" raises one step', () async {
+      final before = tts.speed;
+      await provider.runCommand(CommandType.increaseSpeechSpeed);
+
+      expect(tts.speed, closeTo(before + TTSConfig.speedStep, 0.001));
+      expect(tts.spoken.last, startsWith('Voz más rápida'));
+    });
+
+    test('it stops at the slowest and the fastest', () async {
+      await tts.setSpeed(TTSConfig.minSpeed);
+      await provider.runCommand(CommandType.decreaseSpeechSpeed);
+      expect(tts.speed, TTSConfig.minSpeed);
+      expect(tts.spoken.last, 'La voz ya está a la velocidad mínima');
+
+      await tts.setSpeed(TTSConfig.maxSpeed);
+      await provider.runCommand(CommandType.increaseSpeechSpeed);
+      expect(tts.speed, TTSConfig.maxSpeed);
+      expect(tts.spoken.last, 'La voz ya está a la velocidad máxima');
+    });
+
+    test('many presses never leave the allowed range', () async {
+      for (var i = 0; i < 30; i++) {
+        await provider.runCommand(CommandType.increaseSpeechSpeed);
+      }
+      expect(tts.speed, TTSConfig.maxSpeed);
+      for (var i = 0; i < 30; i++) {
+        await provider.runCommand(CommandType.decreaseSpeechSpeed);
+      }
+      expect(tts.speed, TTSConfig.minSpeed);
+    });
+  });
+
   testWidgets('tutorial explains the numbered menu', (tester) async {
     await pumpHome(tester);
     await openCategory(tester, 'Asistencia');
@@ -401,7 +650,7 @@ void main() {
     await tapText(tester, 'Tutorial');
 
     final tutorial = tts.spoken.last;
-    expect(tutorial, contains('1, Asistencia. 2, Información.'));
+    expect(tutorial, contains('Opción 1, Asistencia. Opción 2, Información.'));
     expect(tutorial, contains('para leer tus fotos, toca 1 y luego 3'));
   });
 }

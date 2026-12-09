@@ -93,7 +93,8 @@ lib/
 │   ├── home_screen.dart                  ✅ Menú principal numerado + voz (Feature 3.1)
 │   ├── menu_category_screen.dart         ✅ Submenús numerados (Feature 3.1)
 │   ├── image_reader_screen.dart          ✅ Lector de fotos (Feature 6.4)
-│   ├── whatsapp_screen.dart              🔜 Próxima funcionalidad
+│   ├── whatsapp_screen.dart              ✅ Mis contactos: recientes de WhatsApp (Feature 5)
+│   ├── contact_search_screen.dart        ✅ Buscar en la agenda del teléfono (Feature 5)
 │   └── remote_control_screen.dart        🔜 Próxima funcionalidad
 ├── services/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
@@ -200,7 +201,7 @@ Ver `.claude/docs/FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md`.
 
 - `MenuScaffold` - lista + respuesta visible + botón de voz fijo + errores de comandos
 - **Colores: solo en `lib/config/app_colors.dart`. Espaciados: solo en `lib/config/menu_layout.dart`.** No poner `Color(0x...)` ni `Colors.*` sueltos en el menú (el test de contraste comprueba `AppColors.contrastPairs`)
-- `NumberedMenuButton` - botón con número grande, color de categoría (≥ 4.5:1), "Opción N, X" para TalkBack
+- `NumberedMenuButton` - botón con número grande, color (≥ 4.5:1), subtítulo y pulsación larga opcionales, "Opción N, X" para TalkBack. También lo usan las listas de contactos (`AppColors.contactColors`)
 - `NumberedMenuActionRow` - varias acciones bajo un número (ej. Bajar / Subir volumen)
 - `VoiceCommandButton` - "Mantén presionado para hablar"
 - Los botones llaman a `VoiceCommandProvider.runCommand(CommandType)`: misma lógica que la voz
@@ -324,6 +325,8 @@ La app usa un **servicio central único** (`ErrorHandlerService`) para manejar T
 
 ### Uso Simple
 
+**IMPORTANTE:** ErrorHandlerService obtiene TTS automáticamente usando `TTSFactory.getInstance()`. **NO pasar `ttsService` como parámetro.**
+
 ```dart
 // EN CUALQUIER SERVICE, PROVIDER O SCREEN:
 try {
@@ -334,9 +337,8 @@ try {
       context: context,
       error: e,
       service: 'MiService',
-      canRetry: true,  // Mostrar botón "Reintentar"
-      onRetry: () => miServicio.hacerAlgo(),
-      ttsService: context.read<ElevenLabsService>(),
+      canRetry: true,  // Opcional: mostrar botón "Reintentar"
+      onRetry: () => miServicio.hacerAlgo(),  // Opcional: callback
     );
   }
 }
@@ -531,7 +533,7 @@ await ttsService.speak('Hola mundo');
 class TTSConfig {
   static const String language = 'es-ES';
   static const double pitch = 1.0;
-  static const double speed = 1.0;
+  static const double speed = 0.4;  // 0.5 = normal en Android e iOS; 1.0 = doble/máximo
   static const double volume = 1.0;
 }
 ```
@@ -572,6 +574,7 @@ Permisos:
 - Notificaciones: Leer mensajes en voz alta
 - Micrófono: Comandos de voz y preguntas sobre las fotos
 - Fotos: Leer en voz alta las fotos que el usuario elige
+- Contactos: Abrir el chat de WhatsApp de la persona que el usuario elige
 
 No guardamos tus datos. Para algunas funciones se envía información
 a servicios externos solo en el momento de usarlas:
@@ -579,6 +582,10 @@ a servicios externos solo en el momento de usarlas:
 - En "Leer mis fotos", la foto que estás viendo y tus preguntas
   sobre ella se envían a un servicio de IA (Anthropic) para
   describirla. No guardamos tus fotos, preguntas ni respuestas.
+- En "Mis contactos" la aplicación lee la agenda del teléfono para
+  buscar el número y abrir el chat. Los contactos NO salen del
+  teléfono; solo se guardan, en el propio dispositivo, los últimos
+  chats que abriste desde la aplicación.
 ```
 
 > La declaración anterior ("NO recopilamos datos. Todo es local.") dejó de

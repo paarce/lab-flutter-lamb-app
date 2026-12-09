@@ -26,11 +26,13 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 2 → 4 | Qué puedo decir | "comandos disponibles" |
 | **3** | **WhatsApp** | |
 | 3 → 1 | Abrir WhatsApp | "abrir WhatsApp" |
+| 3 → 2 | Mis contactos (chats recientes y búsqueda en la agenda del teléfono) | "mis contactos". Además, sin botón: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese contacto (ver [FUNCIONALIDAD_5.1](./FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md)) |
 | **4** | **Configuración** | |
 | 4 → 1 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |
 | 4 → 2 | Volumen máximo | "volumen al máximo" |
 | 4 → 3 | Silencio (deja la voz al 10 %) | "silencio" |
 | 4 → 4 | Alto contraste | "alto contraste" |
+| 4 → 5 | Velocidad de la voz: **Más lenta** / **Más rápida** | "habla más despacio" / "habla más rápido" |
 
 Solo por voz, sin botón: *"cancelar"*, *"gracias"*, *"adiós"*, *"volumen al 50 por ciento"*.
 
@@ -75,7 +77,7 @@ Los colores de los widgets de otras pantallas (control remoto, lector de fotos..
 - **Resto de la app:** la barra superior del tema estándar ahora es azul oscuro con texto blanco. Antes solo definía texto blanco sin fondo, y Material 3 ponía su fondo claro: quedaba blanco sobre blanco.
 
 ### Voz
-- Al entrar en un submenú, si **TalkBack no está activo**, la app lee su contenido: *"Asistencia. 1, compartir pantalla. 2, tutorial. 3, leer mis fotos."* Con TalkBack no lo hace, porque el lector de pantalla ya lo anuncia.
+- Al entrar en un submenú, si **TalkBack no está activo**, la app lee su contenido: *"Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. Opción 2, tutorial. Opción 3, leer mis fotos."* Cada número lleva delante la palabra "Opción": dicho en voz alta, un "1" suelto tras una pausa se oye pegado a la frase anterior y parece que el número va detrás de la opción Con TalkBack no lo hace, porque el lector de pantalla ya lo anuncia.
 - Tocar una opción corta lo que se esté leyendo.
 - **Hora, fecha, batería, volumen y contraste** se dicen en voz alta y además **se muestran en grande** encima del botón de voz.
 - El **tutorial** y los listados *"comandos de…"* se generan desde el menú, así que siempre coinciden con los números de la pantalla.

@@ -154,7 +154,7 @@ class _BackButton extends StatelessWidget {
           onTapDown: (_) => AppHaptics.tap(),
           onTap: () => Navigator.of(context).maybePop(),
           child: Container(
-            height: 80,
+            constraints: const BoxConstraints(minHeight: 80),
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
