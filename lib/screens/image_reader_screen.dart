@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:haptic_feedback/haptic_feedback.dart';
 import 'package:provider/provider.dart';
 
 import '../config/image_reader_config.dart';
@@ -846,6 +847,13 @@ class _GalleryPhotoState extends State<_GalleryPhoto> {
 /// - Mantener pulsado (más de 200 ms) y soltar al terminar.
 /// - Tocar para empezar a grabar y tocar otra vez para enviar (es lo que
 ///   hace el doble toque de TalkBack).
+///
+/// Feedback para baja visión (mismo patrón que el micrófono de la home, con
+/// el paquete `haptic_feedback` por compatibilidad con Samsung/One UI):
+/// 1. Al tocar: vibración media y cambio visual inmediato (rojo, borde
+///    grueso y botón algo más pequeño), sin esperar al micrófono.
+/// 2. Al empezar a escuchar de verdad: vibración fuerte.
+/// 3. Al soltar o enviar: vibración fuerte.
 class _AskButton extends StatefulWidget {
   final QuestionState state;
   final bool enabled;
@@ -874,30 +882,63 @@ class _AskButtonState extends State<_AskButton> {
   /// La grabación empezó con un toque corto: termina con otro toque
   bool _tapMode = false;
 
+  /// Hay un dedo sobre el botón (feedback visual inmediato)
+  bool _pressed = false;
+
   bool get _listening => widget.state == QuestionState.listening;
 
   @override
   void didUpdateWidget(covariant _AskButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_listening) _tapMode = false;
+
+    // El micrófono acaba de empezar a escuchar: "AHORA sí te oigo".
+    // También cubre el doble toque de TalkBack, que no genera pulsación.
+    if (_listening && oldWidget.state != QuestionState.listening) {
+      _vibrate(HapticsType.heavy);
+    }
+  }
+
+  /// Vibración sin esperar ni romper nada si el dispositivo no la soporta
+  void _vibrate(HapticsType type) {
+    unawaited(
+      Haptics.vibrate(type).catchError((Object error) {
+        developer.log(
+          'Haptic feedback failed',
+          name: 'ImageReaderScreen',
+          error: error,
+        );
+      }),
+    );
   }
 
   Future<void> _onPointerDown() async {
     if (!widget.enabled) return;
     _pressedAt = DateTime.now();
+
+    // Feedback inmediato: el usuario sabe que el botón registró su toque
+    _vibrate(HapticsType.medium);
+    setState(() => _pressed = true);
+
     if (_listening) {
       // Segundo toque en modo toque: se envía al soltar
       _pressStartedRecording = false;
       return;
     }
     _pressStartedRecording = true;
-    unawaited(HapticFeedback.heavyImpact());
     await widget.onStart();
+  }
+
+  void _onPointerCancel() {
+    _pressedAt = null;
+    _pressStartedRecording = false;
+    if (mounted && _pressed) setState(() => _pressed = false);
   }
 
   Future<void> _onPointerUp() async {
     final pressedAt = _pressedAt;
     _pressedAt = null;
+    if (mounted && _pressed) setState(() => _pressed = false);
     if (pressedAt == null) return;
 
     final held = DateTime.now().difference(pressedAt) >= _holdThreshold;
@@ -908,7 +949,7 @@ class _AskButtonState extends State<_AskButton> {
       return;
     }
     _pressStartedRecording = false;
-    unawaited(HapticFeedback.heavyImpact());
+    _vibrate(HapticsType.heavy);
     await widget.onFinish();
   }
 
@@ -916,6 +957,7 @@ class _AskButtonState extends State<_AskButton> {
   Future<void> _onSemanticTap() async {
     if (!widget.enabled) return;
     if (_listening) {
+      _vibrate(HapticsType.heavy);
       await widget.onFinish();
     } else {
       setState(() => _tapMode = true);
@@ -944,11 +986,14 @@ class _AskButtonState extends State<_AskButton> {
               'para empezar y otra vez para terminar',
         ),
     };
-    final background = _listening
+    // Rojo + borde grueso mientras el dedo está puesto o se escucha: el
+    // borde evita que el aviso dependa solo del color
+    final active = _listening || _pressed;
+    final background = active
         ? theme.colorScheme.error
         : (widget.enabled ? theme.colorScheme.secondary : theme.disabledColor);
     final foreground =
-        _listening ? theme.colorScheme.onError : theme.colorScheme.onSecondary;
+        active ? theme.colorScheme.onError : theme.colorScheme.onSecondary;
 
     return Semantics(
       label: label,
@@ -961,30 +1006,39 @@ class _AskButtonState extends State<_AskButton> {
       child: Listener(
         onPointerDown: (_) => _onPointerDown(),
         onPointerUp: (_) => _onPointerUp(),
-        child: Container(
-          height: 88,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 40, color: foreground),
-                const SizedBox(width: 12),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: foreground,
+        onPointerCancel: (_) => _onPointerCancel(),
+        // Sin animación (respeta "reducir animaciones"): el cambio es
+        // instantáneo para que se note al tocar
+        child: Transform.scale(
+          scale: _pressed ? 0.96 : 1.0,
+          child: Container(
+            height: 88,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(12),
+              border: active
+                  ? Border.all(color: Colors.white, width: 6)
+                  : null,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 40, color: foreground),
+                  const SizedBox(width: 12),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: foreground,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

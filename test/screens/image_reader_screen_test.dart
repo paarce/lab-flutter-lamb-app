@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ void main() {
   Future<void> pumpScreen(
     WidgetTester tester, {
     FakeSpeechService? speech,
+    Future<bool> Function()? micPermission,
   }) async {
     await tester.pumpWidget(
       Provider<TTSService>.value(
@@ -35,7 +37,7 @@ void main() {
             galleryService: gallery,
             readerService: reader,
             speechService: speech,
-            requestMicPermission: () async => true,
+            requestMicPermission: micPermission ?? () async => true,
           ),
         ),
       ),
@@ -214,6 +216,44 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       handle.dispose();
+    });
+
+    testWidgets('the button reacts the instant it is touched (low vision)',
+        (tester) async {
+      // El permiso del micrófono queda pendiente: aún no se graba nada
+      final permission = Completer<bool>();
+      final speech = FakeSpeechService();
+      await pumpScreen(
+        tester,
+        speech: speech,
+        micPermission: () => permission.future,
+      );
+      await readFirstPhoto(tester);
+
+      BoxDecoration buttonDecoration(String label) => tester
+          .widget<Container>(find
+              .ancestor(of: find.text(label), matching: find.byType(Container))
+              .first)
+          .decoration as BoxDecoration;
+
+      expect(buttonDecoration('Preguntar sobre la foto').border, isNull);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Preguntar sobre la foto')),
+      );
+      await tester.pump();
+
+      // Cambio visible al instante: texto nuevo y borde grueso (no solo color)
+      expect(speech.starts, 0, reason: 'microphone not recording yet');
+      expect(find.text('Suelta para preguntar'), findsOneWidget);
+      final border = buttonDecoration('Suelta para preguntar').border;
+      expect(border, isNotNull);
+      expect((border as Border).top.width, greaterThanOrEqualTo(4));
+
+      await gesture.up();
+      permission.complete(true);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('press and hold records until release', (tester) async {

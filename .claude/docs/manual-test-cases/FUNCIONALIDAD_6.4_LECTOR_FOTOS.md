@@ -80,7 +80,7 @@
 | E9 | P1 | Micrófono denegado | Deniega el permiso de micrófono | Diálogo accesible *"Necesito permiso para usar el micrófono..."* solo con **Cerrar** |
 | E10 | P1 | Cambiar de foto | Mientras graba o mientras busca la respuesta, pasa a otra foto | Se cancela la grabación. Una respuesta tardía no se lee, pero aparece al volver a la foto anterior |
 | E11 | P1 | Sin internet | Modo avión → haz una pregunta | Diálogo *"No tienes conexión..."* con **Reintentar**; al reintentar con conexión se responde la misma pregunta |
-| E12 | P1 | Coste (caché) | Con logs (`flutter logs`), haz una pregunta sobre una foto recién leída | El log de `AnthropicLLMClient` muestra `cacheRead=` mayor que 0 |
+| E12 | P1 | Coste (caché) | Con `flutter run` abre DevTools → pestaña *Logging* (no sale en la consola ni en `flutter logs`), filtra por `AnthropicLLMClient` y haz una pregunta sobre una foto recién leída | El log muestra `cacheRead=` mayor que 0 |
 
 ## F. Ampliar foto (Fase 2) 🔍
 

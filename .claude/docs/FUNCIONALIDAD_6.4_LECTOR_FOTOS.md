@@ -204,7 +204,7 @@ La capa `lib/services/llm/` es común con el parser de comandos de voz (Funciona
 
 Cada pregunta envía: `system` + **[imagen + instrucción]** + descripción inicial + últimos turnos + pregunta nueva. El primer mensaje es idéntico al de la lectura y lleva un punto de caché (`cache_control`). Así, con Claude, la imagen y el prompt de sistema se leen de caché (~10 % del precio de entrada y menos latencia) en las preguntas hechas en los 5 minutos siguientes. Para que el prefijo sea idéntico byte a byte, el provider reutiliza los **mismos bytes JPEG** que envió en la lectura.
 
-Para comprobarlo, los logs de `AnthropicLLMClient` muestran `cacheRead=...` en cada petición: en la primera pregunta sobre una foto ya leída debe ser mayor que 0.
+Para comprobarlo, los logs de `AnthropicLLMClient` muestran `cacheRead=...` en cada petición: en la primera pregunta sobre una foto ya leída debe ser mayor que 0. Se registran con `developer.log`, así que **no aparecen en la consola de `flutter run` ni en `flutter logs`**: hay que abrir la pestaña *Logging* de DevTools (la URL aparece al ejecutar `flutter run`) y filtrar por `AnthropicLLMClient`.
 
 ### Razonamiento del modelo (Claude Haiku 5.5)
 
