@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/config/menu_layout.dart';
 import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/providers/theme_provider.dart';
@@ -94,6 +96,12 @@ void main() {
     await tester.pump();
   }
 
+  /// Una sola línea: la altura no llega a dos veces el tamaño de letra
+  bool isSingleLine(RenderParagraph paragraph) {
+    final fontSize = paragraph.text.style!.fontSize!;
+    return paragraph.size.height < fontSize * 1.8;
+  }
+
   Future<void> tapText(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text));
     await tester.pump();
@@ -131,6 +139,59 @@ void main() {
 
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('Volver'), findsNothing);
+    });
+
+    testWidgets('the 4 options fit above the voice button without scrolling',
+        (tester) async {
+      await pumpHome(tester);
+
+      final voiceButtonTop =
+          tester.getRect(find.text('Mantén presionado para hablar')).top;
+      final lastOption =
+          tester.getRect(find.bySemanticsLabel('Opción 4, Configuración'));
+      expect(lastOption.bottom, lessThan(voiceButtonTop),
+          reason: 'option 4 was hidden behind the footer');
+    });
+
+    testWidgets('options are separated by MenuLayout.optionGap', (tester) async {
+      await pumpHome(tester);
+
+      final first =
+          tester.getRect(find.bySemanticsLabel('Opción 1, Asistencia'));
+      final second =
+          tester.getRect(find.bySemanticsLabel('Opción 2, Información'));
+      final third = tester.getRect(find.bySemanticsLabel('Opción 3, WhatsApp'));
+
+      expect(second.top - first.bottom, closeTo(MenuLayout.optionGap, 0.5));
+      expect(third.top - second.bottom, closeTo(MenuLayout.optionGap, 0.5));
+      expect(MenuLayout.optionGap, greaterThan(16),
+          reason: 'was 16: the product owner asked for more separation');
+    });
+
+    testWidgets('no word is split across lines ("Configuració / n")',
+        (tester) async {
+      await pumpHome(tester);
+
+      // Cada palabra del menú cabe entera en la anchura de su línea
+      final labels = [
+        for (final element in find.byType(RichText).evaluate())
+          element.renderObject! as RenderParagraph,
+      ].where((p) => p.text.toPlainText() == 'Configuración');
+      expect(labels, isNotEmpty);
+      for (final paragraph in labels) {
+        expect(isSingleLine(paragraph), isTrue, reason: 'home button');
+      }
+
+      await openCategory(tester, 'Configuración');
+      final title = find
+          .byType(RichText)
+          .evaluate()
+          .map((e) => e.renderObject! as RenderParagraph)
+          .where((p) => p.text.toPlainText() == 'Configuración');
+      expect(title, isNotEmpty);
+      for (final paragraph in title) {
+        expect(isSingleLine(paragraph), isTrue, reason: 'submenu title');
+      }
     });
 
     testWidgets('option buttons are large (>= 96dp) touch targets',

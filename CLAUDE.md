@@ -81,6 +81,8 @@ hive_flutter: ^1.1.0
 lib/
 ├── main.dart                             ✅ Implementado
 ├── config/
+│   ├── app_colors.dart                   ✅ PALETA ÚNICA (menú, botón de voz, temas)
+│   ├── menu_layout.dart                  ✅ Espaciados únicos del menú numerado
 │   ├── secrets.dart                      ✅ Implementado (gitignored)
 │   └── secrets.example.dart              ✅ Implementado
 ├── errors/                               ✅ GESTIÓN CENTRALIZADA DE ERRORES
@@ -197,6 +199,7 @@ La home es un menú tipo centralita ("toca 1 y luego 3"). **Se define en
 Ver `.claude/docs/FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md`.
 
 - `MenuScaffold` - lista + respuesta visible + botón de voz fijo + errores de comandos
+- **Colores: solo en `lib/config/app_colors.dart`. Espaciados: solo en `lib/config/menu_layout.dart`.** No poner `Color(0x...)` ni `Colors.*` sueltos en el menú (el test de contraste comprueba `AppColors.contrastPairs`)
 - `NumberedMenuButton` - botón con número grande, color de categoría (≥ 4.5:1), "Opción N, X" para TalkBack
 - `NumberedMenuActionRow` - varias acciones bajo un número (ej. Bajar / Subir volumen)
 - `VoiceCommandButton` - "Mantén presionado para hablar"

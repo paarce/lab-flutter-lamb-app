@@ -89,26 +89,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return MenuScaffold(
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              '¿Qué necesitas?',
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.w900,
-                color: onSurface,
-              ),
-            ),
+      // Solo el título: así las 4 opciones caben sin desplazarse. La
+      // instrucción ya está en el botón de voz; TalkBack la lee como pista.
+      header: Semantics(
+        header: true,
+        hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
+        child: Text(
+          '¿Qué necesitas?',
+          style: TextStyle(
+            fontSize: 36,
+            fontWeight: FontWeight.w900,
+            color: onSurface,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Toca un número, o mantén presionado el botón de abajo para hablar.',
-            style: TextStyle(fontSize: 24, color: onSurface),
-          ),
-        ],
+        ),
       ),
       children: [
         for (var i = 0; i < HomeMenu.categories.length; i++)

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/config/app_colors.dart';
 import 'package:lamb/models/app_theme.dart';
 import 'package:lamb/models/command.dart';
 import 'package:lamb/models/home_menu.dart';
@@ -88,13 +89,22 @@ void main() {
   });
 
   group('colors (WCAG 2.1 AA, white text)', () {
-    test('every category color has at least 4.5:1 contrast with white', () {
-      for (final c in HomeMenu.categories) {
-        expect(contrast(c.color, Colors.white), greaterThanOrEqualTo(4.5),
-            reason: c.label);
+    test('every text/background pair of the palette has >= 4.5:1 contrast',
+        () {
+      // La lista sale de lib/config/app_colors.dart (único sitio de colores)
+      for (final (name, text, background) in AppColors.contrastPairs) {
+        expect(contrast(text, background), greaterThanOrEqualTo(4.5),
+            reason: '$name: ${contrast(text, background).toStringAsFixed(2)}:1');
       }
-      expect(contrast(HomeMenu.backColor, Colors.white),
-          greaterThanOrEqualTo(4.5));
+    });
+
+    test('the menu uses the colors defined in AppColors', () {
+      expect(HomeMenu.categories.map((c) => c.color), [
+        AppColors.assistance,
+        AppColors.information,
+        AppColors.whatsapp,
+        AppColors.settings,
+      ]);
     });
 
     test('category colors are all different', () {
@@ -104,12 +114,12 @@ void main() {
 
     test('standard theme app bar title is readable (was white on white)', () {
       final appBar = AppTheme.buildStandardTheme().appBarTheme;
-      expect(appBar.backgroundColor, isNotNull);
+      expect(appBar.backgroundColor, AppColors.primary);
       expect(
         contrast(appBar.backgroundColor!, appBar.titleTextStyle!.color!),
         greaterThanOrEqualTo(4.5),
       );
-      expect(appBar.foregroundColor, Colors.white);
+      expect(appBar.foregroundColor, AppColors.onPrimary);
     });
   });
 

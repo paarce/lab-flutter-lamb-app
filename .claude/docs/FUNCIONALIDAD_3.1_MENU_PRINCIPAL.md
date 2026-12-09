@@ -38,8 +38,22 @@ Solo por voz, sin botón: *"cancelar"*, *"gracias"*, *"adiós"*, *"volumen al 50
 
 ## 3. Diseño
 
+### Cómo cambiar colores y espaciados
+
+Hay **un solo sitio para cada cosa**; no hay colores ni medidas sueltas en el menú:
+
+| Qué cambiar | Archivo |
+|---|---|
+| **Colores** (categorías, botón de voz, temas estándar y alto contraste) | `lib/config/app_colors.dart` → `AppColors` |
+| **Espaciados** (entre opciones, bajo la cabecera, márgenes) | `lib/config/menu_layout.dart` → `MenuLayout` |
+
+Tras cambiar un color, ejecuta `flutter test test/models/home_menu_test.dart`: comprueba que cada pareja texto/fondo de `AppColors.contrastPairs` sigue por encima de 4,5:1 (WCAG AA) y dice cuál falla y con qué contraste. Si añades una pareja nueva, añádela también a esa lista.
+
+Los colores de los widgets de otras pantallas (control remoto, lector de fotos...) aún no salen de `AppColors`; el menú, el botón de voz y los dos temas sí.
+
 ### Botones
 - Ancho completo, **mínimo 100 dp de alto** (botones de fila: 84 dp).
+- **Separación entre opciones: 28 dp** (`MenuLayout.optionGap`; antes 16).
 - A la izquierda, un **círculo con el número** (34 sp); después el icono y el texto (28 sp).
 - **Un color por categoría**, oscuro y con texto blanco. Cada submenú usa el color de su categoría.
 
@@ -96,6 +110,8 @@ HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButto
 
 | Archivo | Responsabilidad |
 |---|---|
+| `lib/config/app_colors.dart` | **Paleta única**: colores del menú, botón de voz y temas, más la lista de parejas que comprueba el test de contraste |
+| `lib/config/menu_layout.dart` | **Medidas únicas** del menú: separaciones y márgenes |
 | `lib/models/home_menu.dart` | **Fuente única del menú**: opciones, colores, textos hablados (resumen, tutorial, "comandos de…"), ruta a un comando ("toca 1 y luego 3") |
 | `lib/screens/home_screen.dart` | Pantalla principal. Sustituye a `voice_command_screen.dart` |
 | `lib/screens/menu_category_screen.dart` | Submenú: Volver, título, opciones, lectura al entrar |

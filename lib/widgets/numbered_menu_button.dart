@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_colors.dart';
+import '../config/menu_layout.dart';
 import '../models/home_menu.dart';
 import '../utils/app_haptics.dart';
+import 'no_break_text.dart';
 
 /// Colores de un botón del menú según el tema
 ///
@@ -27,17 +30,17 @@ class _MenuColors {
     final highContrast = Theme.of(context).brightness == Brightness.dark;
     if (highContrast) {
       return _MenuColors(
-        background: Colors.black,
-        foreground: const Color(0xFFFFFF00),
-        badgeBackground: const Color(0xFFFFFF00),
-        badgeForeground: Colors.black,
-        border: Border.all(color: Colors.white, width: 4),
+        background: AppColors.highContrastBackground,
+        foreground: AppColors.highContrastAccent,
+        badgeBackground: AppColors.highContrastAccent,
+        badgeForeground: AppColors.highContrastOnAccent,
+        border: Border.all(color: AppColors.highContrastBorder, width: 4),
       );
     }
     return _MenuColors(
       background: color,
-      foreground: Colors.white,
-      badgeBackground: Colors.white,
+      foreground: AppColors.onCategory,
+      badgeBackground: AppColors.onCategory,
       badgeForeground: color,
     );
   }
@@ -127,7 +130,8 @@ class NumberedMenuButton extends StatelessWidget {
             onTapDown: enabled ? (_) => AppHaptics.tap() : null,
             onTap: enabled ? () => onPressed!() : null,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 100),
+              constraints:
+                  const BoxConstraints(minHeight: MenuLayout.optionMinHeight),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 border: colors.border,
@@ -140,9 +144,8 @@ class NumberedMenuButton extends StatelessWidget {
                   Icon(icon, size: 36, color: colors.foreground),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
+                    child: NoBreakText(
                       label,
-                      maxLines: 2,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -208,9 +211,8 @@ class NumberedMenuActionRow extends StatelessWidget {
                     Icon(entry.displayIcon, size: 36, color: colors.foreground),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
+                      child: NoBreakText(
                         entry.displayLabel,
-                        maxLines: 2,
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
@@ -225,7 +227,7 @@ class NumberedMenuActionRow extends StatelessWidget {
               Row(
                 children: [
                   for (var i = 0; i < entry.allActions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 12),
+                    if (i > 0) const SizedBox(width: MenuLayout.rowActionGap),
                     Expanded(
                       child: _RowActionButton(
                         action: entry.allActions[i],

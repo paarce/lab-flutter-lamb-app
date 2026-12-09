@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_colors.dart';
 import 'command.dart';
 
 /// Menú numerado de la pantalla principal (Funcionalidad 3.1)
@@ -104,14 +105,7 @@ class MenuCategory {
 }
 
 class HomeMenu {
-  // Paleta: colores oscuros con texto blanco, tonos bien distintos entre sí
-  static const Color assistanceColor = Color(0xFF1565C0); // azul, 5.75:1
-  static const Color infoColor = Color(0xFFBF360C); // naranja oscuro, 5.6:1
-  static const Color whatsappColor = Color(0xFF1B5E20); // verde, 7.9:1
-  static const Color settingsColor = Color(0xFF6A1B9A); // morado, 9.4:1
-
-  /// Botón "Volver" de los submenús (neutro, distinto de las categorías)
-  static const Color backColor = Color(0xFF37474F); // gris azulado, 9.7:1
+  // Los colores viven en `lib/config/app_colors.dart` (un único sitio)
 
   /// Volumen mínimo de la voz de la app: "Silencio" no baja de aquí para que
   /// el usuario siga oyendo las confirmaciones.
@@ -121,7 +115,7 @@ class HomeMenu {
     MenuCategory(
       label: 'Asistencia',
       icon: Icons.support_agent,
-      color: assistanceColor,
+      color: AppColors.assistance,
       entries: [
         MenuEntry.single(MenuAction(
           label: 'Compartir pantalla',
@@ -149,7 +143,7 @@ class HomeMenu {
     MenuCategory(
       label: 'Información',
       icon: Icons.info_outline,
-      color: infoColor,
+      color: AppColors.information,
       entries: [
         MenuEntry.single(MenuAction(
           label: 'Qué hora es',
@@ -184,7 +178,7 @@ class HomeMenu {
     MenuCategory(
       label: 'WhatsApp',
       icon: Icons.chat,
-      color: whatsappColor,
+      color: AppColors.whatsapp,
       entries: [
         MenuEntry.single(MenuAction(
           label: 'Abrir WhatsApp',
@@ -198,7 +192,7 @@ class HomeMenu {
     MenuCategory(
       label: 'Configuración',
       icon: Icons.settings,
-      color: settingsColor,
+      color: AppColors.settings,
       entries: [
         MenuEntry(
           label: 'Volumen de la voz',

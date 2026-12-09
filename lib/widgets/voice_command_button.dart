@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_colors.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/tts/tts_service.dart';
 import '../utils/app_haptics.dart';
@@ -92,11 +93,11 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
       background = theme.colorScheme.error;
       foreground = theme.colorScheme.onError;
     } else if (isBusy) {
-      background = const Color(0xFF616161); // gris 700, 6.2:1 con blanco
-      foreground = Colors.white;
+      background = AppColors.voiceBusy;
+      foreground = AppColors.onVoiceBusy;
     } else if (highContrast) {
-      background = const Color(0xFFFFFF00);
-      foreground = Colors.black;
+      background = AppColors.highContrastAccent;
+      foreground = AppColors.highContrastOnAccent;
     } else {
       background = theme.colorScheme.primary;
       foreground = theme.colorScheme.onPrimary;
@@ -142,7 +143,12 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
                 color: background,
                 borderRadius: BorderRadius.circular(16),
                 border: isListening || highContrast
-                    ? Border.all(color: Colors.white, width: 6)
+                    ? Border.all(
+                        color: highContrast
+                            ? AppColors.highContrastBorder
+                            : AppColors.activeBorder,
+                        width: 6,
+                      )
                     : null,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16),

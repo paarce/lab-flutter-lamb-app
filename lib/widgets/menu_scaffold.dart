@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/menu_layout.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/error_handler_service.dart';
 import 'voice_command_button.dart';
@@ -48,12 +49,17 @@ class _MenuScaffoldState extends State<MenuScaffold> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                padding: const EdgeInsets.fromLTRB(
+                  MenuLayout.screenPadding,
+                  MenuLayout.screenPadding,
+                  MenuLayout.screenPadding,
+                  24,
+                ),
                 children: [
                   widget.header,
-                  const SizedBox(height: 24),
+                  const SizedBox(height: MenuLayout.headerGap),
                   for (var i = 0; i < widget.children.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 16),
+                    if (i > 0) const SizedBox(height: MenuLayout.optionGap),
                     widget.children[i],
                   ],
                 ],

@@ -4,11 +4,14 @@ import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_colors.dart';
+import '../config/menu_layout.dart';
 import '../models/home_menu.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/tts/tts_service.dart';
 import '../utils/app_haptics.dart';
 import '../widgets/menu_scaffold.dart';
+import '../widgets/no_break_text.dart';
 import '../widgets/numbered_menu_button.dart';
 
 /// Submenú de una opción de la pantalla principal (ej. "1 · Asistencia")
@@ -90,7 +93,7 @@ class _MenuCategoryScreenState extends State<MenuCategoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _BackButton(),
-          const SizedBox(height: 24),
+          const SizedBox(height: MenuLayout.backToTitleGap),
           _CategoryTitle(number: widget.number, category: category),
         ],
       ),
@@ -126,8 +129,10 @@ class _BackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = Theme.of(context).brightness == Brightness.dark;
-    final background = highContrast ? Colors.black : HomeMenu.backColor;
-    final foreground = highContrast ? const Color(0xFFFFFF00) : Colors.white;
+    final background =
+        highContrast ? AppColors.highContrastBackground : AppColors.menuBack;
+    final foreground =
+        highContrast ? AppColors.highContrastAccent : AppColors.onCategory;
 
     void goBack() {
       AppHaptics.tap();
@@ -154,7 +159,7 @@ class _BackButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: highContrast
-                  ? Border.all(color: Colors.white, width: 4)
+                  ? Border.all(color: AppColors.highContrastBorder, width: 4)
                   : null,
             ),
             child: Row(
@@ -188,8 +193,9 @@ class _CategoryTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = Theme.of(context).brightness == Brightness.dark;
-    final color = highContrast ? const Color(0xFFFFFF00) : category.color;
-    final onColor = highContrast ? Colors.black : Colors.white;
+    final color = highContrast ? AppColors.highContrastAccent : category.color;
+    final onColor =
+        highContrast ? AppColors.highContrastOnAccent : AppColors.onCategory;
 
     return Semantics(
       container: true,
@@ -216,7 +222,7 @@ class _CategoryTitle extends StatelessWidget {
           Icon(category.icon, size: 40, color: color),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: NoBreakText(
               category.label,
               style: TextStyle(
                 fontSize: 34,

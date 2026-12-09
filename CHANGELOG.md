@@ -22,6 +22,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **Menú como fuente única** (`lib/models/home_menu.dart`): tutorial y "comandos de…" se generan desde él
 
 #### Cambiado
+- **Colores en un solo archivo** (`lib/config/app_colors.dart`) y **espaciados en otro** (`lib/config/menu_layout.dart`): menú, botón de voz y los dos temas leen de ahí. El test de contraste comprueba todas las parejas texto/fondo de la paleta y dice cuál falla
+- Separación entre opciones del menú: 16 → 28 dp
 - La barra superior del tema estándar es azul oscuro con texto blanco (antes: blanco sobre blanco)
 - El tutorial explica el menú con números ("para leer tus fotos, toca 1 y luego 3")
 - "Silencio" y "Bajar volumen" no bajan la voz de la app del 10 %
