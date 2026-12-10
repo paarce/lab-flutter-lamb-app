@@ -58,8 +58,18 @@ fi
 echo "==> Versión ${NAME}+${BUILD}"
 
 # --- Notas de versión -------------------------------------------------------
+# App Distribution muestra las notas como texto plano: se convierte el Markdown del CHANGELOG
+# (sin negritas, encabezados ni comillas) y solo se dejan los puntos principales.
 if [[ -z "$NOTES" ]]; then
-  NOTES=$(awk '/^## \[/{n++} n==1' CHANGELOG.md | head -40)
+  BODY=$(awk '
+    /^## \[/ { n++; next }
+    n == 1 && /^---/ { exit }
+    n == 1 && /^#### Notas/ { skip = 1; next }
+    n == 1 && /^####/ { skip = 0; sub(/^#### */, ""); print ""; print $0 ":"; next }
+    n == 1 && !skip && /^- / { sub(/^- /, "• "); print }
+  ' CHANGELOG.md | sed 's/\*\*//g; s/`//g' | head -30)
+  NOTES="Versión ${NAME}+${BUILD}
+${BODY}"
 fi
 
 # --- Calidad ----------------------------------------------------------------
