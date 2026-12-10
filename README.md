@@ -743,6 +743,32 @@ flutter logs
 - [ARQUITECTURA_APP_ACCESIBILIDAD.md](./ARQUITECTURA_APP_ACCESIBILIDAD.md) - Análisis técnico
 - [.claude/rules/](./.claude/rules/) - Reglas de desarrollo
 
+## 📦 Distribución (Firebase App Distribution)
+
+Un solo comando compila un APK firmado y lo publica para los testers:
+
+```bash
+scripts/release.sh                # sube el build number, analyze + test, compila, publica
+scripts/release.sh --skip-tests   # sin analyze/test
+scripts/release.sh --no-bump      # reintentar la subida sin tocar la versión
+scripts/release.sh --group otro   # otro grupo de testers
+```
+
+**Configuración (una sola vez)**
+1. Crear la keystore **fuera del repo** y guardar una copia de seguridad (si se pierde, los
+   usuarios tienen que desinstalar y reinstalar):
+   `keytool -genkey -v -keystore ~/.lamb-signing/lamb-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias lamb`
+2. Copiar `android/key.properties.example` a `android/key.properties` y rellenarlo (gitignored).
+3. Firebase Console → App Distribution → Comenzar, y crear el grupo `testers` con los correos.
+4. `firebase login`.
+
+**Para el usuario final**: recibe un correo con el enlace de invitación; instala el APK.
+En Android 13+ debe permitir "ajustes restringidos" para activar la accesibilidad
+(la pantalla "Estado del teléfono" lo explica). Las actualizaciones llegan como aviso del
+mismo correo/app "App Tester".
+
+**Ojo**: `secrets.dart` se compila dentro del APK. No publiques el APK en un sitio abierto.
+
 ## ⚙️ Configuración Android
 
 - **minSdkVersion**: 24 (Android 7.0)
@@ -753,7 +779,7 @@ flutter logs
 
 - `lib/config/secrets.dart` - API keys
 - `android/app/google-services.json` - Configuración Firebase
-- `*.keystore` - Certificados de firma
+- `*.keystore`, `*.jks`, `android/key.properties` - Certificados de firma
 
 ## 🚧 Estado del Proyecto
 

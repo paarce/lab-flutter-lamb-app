@@ -1440,7 +1440,11 @@ Estas funcionalidades están fuera del MVP pero documentadas para v1.0 (Semanas 
 
 ### FUNCIONALIDAD 12: Distribución y actualizaciones de la app 🔍
 
-**Estatus:** Por investigar (anotado el 9 dic 2026).
+**Estatus:** Fase 1 implementada (10 dic 2026): `scripts/release.sh` publica en Firebase App
+Distribution (ver README, "Distribución" y `.claude/docs/DISTRIBUCION.md`, con la experiencia de instalación real y lo pendiente de probar en actualizaciones). Pendiente: Google Play prueba interna cuando haya
+más usuarios (evita "ajustes restringidos" y actualiza solo; requiere subir `targetSdk`,
+hoy 33), TestFlight para iPhone, reglas definitivas de Firestore y tope/proxy para la clave
+de ElevenLabs incluida en el APK.
 
 **Problema:** definir cómo se entrega la app a los usuarios (adultos mayores con poca
 experiencia técnica) y, sobre todo, cómo sacar una actualización con el menor esfuerzo

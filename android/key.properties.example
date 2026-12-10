@@ -1,0 +1,7 @@
+# Copia este archivo a android/key.properties (está en .gitignore) y rellénalo.
+# La keystore NO debe estar dentro del repositorio. Haz copia de seguridad:
+# si se pierde, los usuarios tendrán que desinstalar y reinstalar la app.
+storeFile=/Users/TU_USUARIO/.lamb-signing/lamb-release.jks
+storePassword=
+keyAlias=lamb
+keyPassword=
