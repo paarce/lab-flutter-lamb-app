@@ -7,6 +7,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ---
 
+## [Sin publicar]
+
+### 📦 Distribución
+- `scripts/release.sh`: sube el build number, ejecuta analyze y test, compila el APK de release firmado y lo publica en Firebase App Distribution con las notas del CHANGELOG
+- Firma de release configurable con `android/key.properties` (gitignored); sin ese archivo se usa la firma de debug, así que `flutter run --release` sigue funcionando
+
+---
+
 ## [1.8.0] - 2026-12-09
 
 ### 🖥️ Compartir pantalla sin tocar el aviso del sistema
