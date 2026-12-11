@@ -107,6 +107,10 @@
         <!-- Android 11+: sin esto WhatsApp es invisible para la app y
              "Abrir WhatsApp" diría siempre que no está instalado -->
         <package android:name="com.whatsapp" />
+        <!-- Reconocimiento de voz del teléfono (sin internet) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

@@ -524,24 +524,56 @@ class NLPParser {
   /// - "enviar mensaje a María" → "María"
   /// - "abrir chat de la abuela" → "la abuela"
   /// - "llamar a mamá por whatsapp" → "mamá"
+  /// - "abrir chat Ángela Cordero" → "ángela cordero" (sin preposición)
+  ///
+  /// Sin internet este parser es lo único que entiende las frases (la IA de
+  /// respaldo no está), así que conviene cubrir aquí las formas naturales.
   ///
   /// Returns the extracted contact name or null if not found
   static String? _extractContactName(String text) {
     // List of patterns that precede a contact name
     // Order matters: longer/more specific patterns first
     final patterns = [
+      'enviar un mensaje a ',
       'enviar mensaje a ',
+      'enviale un mensaje a ',
+      'envíale un mensaje a ',
+      'mandar un mensaje a ',
+      'manda un mensaje a ',
+      'mándale un mensaje a ',
+      'mandale un mensaje a ',
+      'abrir el chat de ',
+      'abrir el chat con ',
+      'abre el chat de ',
+      'abre el chat con ',
       'abrir chat de ',
       'abrir chat con ',
+      'abre chat de ',
+      'abre chat con ',
+      'el chat de ',
+      'el chat con ',
       'chat de ',
       'chat con ',
       'hablar con ',
+      'habla con ',
       'mensaje a ',
       'mensaje para ',
       'llamar a ',
+      'llama a ',
       'contactar a ',
       'escribir a ',
+      'escribe a ',
       'escribirle a ',
+      'escríbele a ',
+      'escribele a ',
+      // Sin preposición ("abrir chat Ángela Cordero"): van al final para que
+      // "chat de María" siga quitando el "de"
+      'abrir el chat ',
+      'abre el chat ',
+      'abrir chat ',
+      'abre chat ',
+      'el chat ',
+      'chat ',
     ];
 
     for (final pattern in patterns) {

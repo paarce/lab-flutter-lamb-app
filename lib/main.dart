@@ -14,7 +14,9 @@ import 'screens/home_screen.dart';
 import 'services/contact_storage_service.dart';
 import 'services/device_contacts_service.dart';
 import 'services/phone_status_service.dart';
+import 'services/connectivity_service.dart';
 import 'services/elevenlabs_service.dart';
+import 'services/on_device_speech_service.dart';
 import 'firebase_options.dart';
 import 'services/firebase_signaling_service.dart';
 import 'services/error_handler_service.dart';
@@ -80,6 +82,16 @@ class MyApp extends StatelessWidget {
         // STT Service (Speech-to-Text) - ElevenLabs
         Provider<ElevenLabsService>(
           create: (_) => ElevenLabsService(),
+        ),
+
+        // Reconocimiento de voz del teléfono (respaldo sin internet)
+        Provider<OnDeviceSpeechService>(
+          create: (_) => OnDeviceSpeechService(),
+        ),
+
+        // Sabe si hay internet de verdad (el botón de voz se pone naranja si no)
+        ChangeNotifierProvider<ConnectivityService>(
+          create: (_) => ConnectivityService()..start(),
         ),
 
         // TTS Service (Singleton) - Inyectar para acceso desde Providers/Screens
@@ -172,6 +184,8 @@ class MyApp extends StatelessWidget {
             systemInfoService: context.read<SystemInfoService>(),
             whatsAppService: context.read<WhatsAppService>(),
             llmParserService: context.read<LLMParserService>(),
+            connectivityService: context.read<ConnectivityService>(),
+            onDeviceSpeechService: context.read<OnDeviceSpeechService>(),
             contactsProvider: context.read<ContactsProvider>(),
             deviceContactsProvider: context.read<DeviceContactsProvider>(),
           ),

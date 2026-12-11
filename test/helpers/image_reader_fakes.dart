@@ -192,6 +192,15 @@ class FakeTTSService implements TTSService {
 /// STT controlable: el test "dice" frases con [say]
 class FakeSpeechService implements ElevenLabsService {
   StreamController<String>? _controller;
+
+  @override
+  void Function()? onConnected;
+
+  /// Simula que el servidor de voz acepta la conexión
+  void connect() => onConnected?.call();
+
+  /// Simula que no se puede conectar (sin internet)
+  void failToConnect() => _controller?.addError(const SpeechUnavailableException());
   int starts = 0;
   int stops = 0;
 

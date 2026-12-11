@@ -11,6 +11,36 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../config/secrets.dart';
 import '../utils/pcm_resampler.dart';
 
+/// No se pudo llegar al servicio de reconocimiento de voz (sin internet, red
+/// muy lenta o servidor inalcanzable). No es un fallo del usuario: el provider
+/// avisa y ofrece la alternativa sin conexión.
+class SpeechUnavailableException implements Exception {
+  const SpeechUnavailableException([this.cause]);
+
+  final Object? cause;
+
+  /// ¿Es [error] un fallo de red (y no, por ejemplo, del micrófono)?
+  static bool isNetworkError(Object error) =>
+      error is SocketException ||
+      error is TimeoutException ||
+      error is WebSocketException ||
+      error is HandshakeException ||
+      error is HttpException;
+
+  @override
+  String toString() => 'SpeechUnavailableException($cause)';
+}
+
+/// Motor de reconocimiento de voz que entrega texto mientras se habla
+abstract class SpeechRecognizer {
+  /// Emite el texto reconocido hasta ahora. Un error en el stream indica que
+  /// el motor no está disponible.
+  Stream<String> startListening();
+
+  /// Pide la transcripción final (el stream sigue abierto hasta que se cancele)
+  Future<void> stopListening();
+}
+
 /// Service for Speech-to-Text (STT) using ElevenLabs Scribe v2 API
 ///
 /// Características:
@@ -21,8 +51,16 @@ import '../utils/pcm_resampler.dart';
 ///
 /// NOTA: Para Text-to-Speech (TTS), usa TTSFactory en lugar de este servicio.
 /// Esto mantiene separadas las responsabilidades: ElevenLabs para STT, flutter_tts para TTS.
-class ElevenLabsService {
+class ElevenLabsService implements SpeechRecognizer {
   static const String _baseUrl = 'wss://api.elevenlabs.io/v1/speech-to-text';
+
+  /// Tiempo máximo para conectar. Con internet lento, esperar más no ayuda:
+  /// es mejor avisar al usuario y ofrecer la alternativa sin conexión.
+  static const Duration connectTimeout = Duration(seconds: 6);
+
+  /// Se llama cuando la conexión y el micrófono ya están listos: a partir de
+  /// ese momento lo que el usuario diga se está oyendo.
+  void Function()? onConnected;
 
   WebSocketChannel? _channel;
   bool _isListening = false;
@@ -36,6 +74,7 @@ class ElevenLabsService {
   ///
   /// Retorna un Stream que emite fragmentos de texto conforme se reconoce
   /// Debe ser escuchado continuamente hasta que se llame [stopListening]
+  @override
   Stream<String> startListening() async* {
     if (_isListening) {
       developer.log(
@@ -56,12 +95,20 @@ class ElevenLabsService {
       final wsUrl = Uri.parse('$_baseUrl/realtime?language_code=es');
 
       // Usar IOWebSocketChannel para agregar header de autenticación
+      final client = HttpClient()..connectionTimeout = connectTimeout;
       final socket = await WebSocket.connect(
         wsUrl.toString(),
         headers: {
           'xi-api-key': Secrets.elevenLabsApiKey,
         },
-      );
+        customClient: client,
+      ).timeout(connectTimeout + const Duration(seconds: 2));
+
+      // El usuario soltó el botón mientras se conectaba: no abrir el micrófono
+      if (!_isListening) {
+        await socket.close();
+        return;
+      }
 
       _channel = IOWebSocketChannel(socket);
 
@@ -169,6 +216,8 @@ class ElevenLabsService {
         throw Exception('No se pudo iniciar el micrófono: $micError');
       }
 
+      onConnected?.call();
+
       // Escuchar mensajes del servidor (transcripciones)
       yield* _channel!.stream.map<String>((dynamic message) {
         try {
@@ -209,11 +258,15 @@ class ElevenLabsService {
         stackTrace: stackTrace,
       );
 
+      if (SpeechUnavailableException.isNetworkError(e)) {
+        throw SpeechUnavailableException(e);
+      }
       yield ''; // Emitir vacío para señalar error
     }
   }
 
   /// Detiene el reconocimiento de voz activo
+  @override
   Future<void> stopListening() async {
     try {
       _isListening = false;

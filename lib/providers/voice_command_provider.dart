@@ -11,7 +11,9 @@ import '../screens/image_reader_screen.dart';
 import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
 import '../screens/whatsapp_screen.dart';
+import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
+import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
@@ -26,6 +28,10 @@ import 'theme_provider.dart';
 enum VoiceCommandState {
   /// Inactivo, esperando que usuario inicie
   idle,
+
+  /// Conectando con el servicio de voz (con internet lento puede tardar unos
+  /// segundos: se avisa al usuario de que la app está trabajando)
+  connecting,
 
   /// Escuchando audio y transcribiendo
   listening,
@@ -64,6 +70,32 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Agenda del teléfono: "chat de María" busca aquí si no está en los recientes
   final DeviceContactsProvider? _deviceContactsProvider;
+
+  /// Sabe si hay internet (opcional: sin él se asume que sí)
+  final ConnectivityService? _connectivity;
+
+  /// Reconocimiento de voz del teléfono, para cuando no hay internet
+  final OnDeviceSpeechService? _onDeviceService;
+
+  /// Motor que está escuchando ahora (ElevenLabs u on-device)
+  SpeechRecognizer? _activeRecognizer;
+
+  /// Se avisa de la falta de internet la primera vez que el usuario intenta
+  /// hablar; después el botón naranja ya lo indica. Se reinicia al volver internet.
+  bool _offlineNoticeGiven = false;
+
+  /// Aviso hablado si conectar tarda
+  Timer? _connectingTimer;
+
+  /// Si conectar tarda más de esto, la voz dice "un momento"
+  final Duration _connectingNoticeDelay;
+
+  /// Espera de la transcripción final tras soltar el botón (ElevenLabs / teléfono)
+  final Duration _finalWaitCloud;
+  final Duration _finalWaitLocal;
+
+  /// ¿No hay internet? El botón de voz se pone naranja
+  bool get isOffline => !(_connectivity?.isOnline ?? true);
 
   /// Callback para navegacion (configurado por la screen)
   void Function(Widget screen)? _navigationCallback;
@@ -112,14 +144,26 @@ class VoiceCommandProvider extends ChangeNotifier {
     WhatsAppService? whatsAppService,
     ContactsProvider? contactsProvider,
     DeviceContactsProvider? deviceContactsProvider,
-  })  : _sttService = sttService,
+    ConnectivityService? connectivityService,
+    OnDeviceSpeechService? onDeviceSpeechService,
+    Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
+    Duration finalWaitCloud = const Duration(seconds: 3),
+    Duration finalWaitLocal = const Duration(milliseconds: 1200),
+  })  : _connectingNoticeDelay = connectingNoticeDelay,
+        _finalWaitCloud = finalWaitCloud,
+        _finalWaitLocal = finalWaitLocal,
+        _sttService = sttService,
+        _connectivity = connectivityService,
+        _onDeviceService = onDeviceSpeechService,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
         _llmParserService = llmParserService,
         _whatsAppService = whatsAppService ?? WhatsAppService(),
         _contactsProvider = contactsProvider,
-        _deviceContactsProvider = deviceContactsProvider;
+        _deviceContactsProvider = deviceContactsProvider {
+    _connectivity?.addListener(_onConnectivityChanged);
+  }
 
   // ========================================
   // Menú numerado (Funcionalidad 3.1)
@@ -136,6 +180,7 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Hay una escucha o un comando de voz en curso
   bool get isBusy =>
+      _state == VoiceCommandState.connecting ||
       _state == VoiceCommandState.listening ||
       _state == VoiceCommandState.waitingTranscription ||
       _state == VoiceCommandState.processing;
@@ -337,7 +382,8 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Inicia el reconocimiento de voz
   ///
   /// - Solicita permiso de micrófono
-  /// - Cambia estado a listening
+  /// - Con internet: estado connecting → listening cuando ElevenLabs responde
+  /// - Sin internet: avisa, o escucha con el motor del teléfono
   /// - Inicia timeout de 10s
   /// - Escucha stream de transcripción
   Future<void> startListening() async {
@@ -353,44 +399,26 @@ class VoiceCommandProvider extends ChangeNotifier {
         return;
       }
 
-      _setState(VoiceCommandState.listening);
       _currentTranscript = '';
       _errorMessage = null;
-      notifyListeners();
 
-      // Anunciar inicio con TTS
+      // Sin internet: avisar (la primera vez) o usar el reconocimiento del teléfono
+      if (isOffline) {
+        await _startOffline();
+        return;
+      }
 
-      // Iniciar timeout
-      _startTimeout();
-
-      // Escuchar transcripción en tiempo real
-      final stream = _sttService.startListening();
-      _transcriptionSubscription = stream.listen(
-        (transcript) {
-          if (transcript.isEmpty) return;
-
-          developer.log('Transcript received: $transcript', name: 'VoiceCommandProvider');
-
-          _currentTranscript = transcript;
-          _resetTimeout(); // Reset timeout en cada palabra
-          notifyListeners();
-
-          // TODO: Heurística desactivada temporalmente para testing
-          // El usuario debe soltar el botón para procesar el comando
-          // final wordCount = transcript.trim().split(RegExp(r'\s+')).length;
-          // if (wordCount >= 3) {
-          //   _processTranscript(transcript);
-          // }
-        },
-        onError: (error) {
-          developer.log(
-            'Error in transcription stream',
-            name: 'VoiceCommandProvider',
-            error: error,
-          );
-          _handleError('Error en reconocimiento de voz');
-        },
-      );
+      // Con internet: conectar con ElevenLabs. Si tarda, la voz avisa de que la
+      // app está trabajando para que el usuario no crea que hizo algo mal.
+      _setState(VoiceCommandState.connecting);
+      _connectingTimer?.cancel();
+      _connectingTimer = Timer(_connectingNoticeDelay, () {
+        if (_state == VoiceCommandState.connecting) {
+          _ttsService.speak('Un momento, estoy conectando.');
+        }
+      });
+      _sttService.onConnected = _onRecognizerReady;
+      _listenTo(_sttService);
     } catch (e, stackTrace) {
       developer.log(
         'Failed to start listening',
@@ -402,26 +430,168 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
+  /// Conecta con [recognizer] y reenvía lo que se va reconociendo
+  void _listenTo(SpeechRecognizer recognizer) {
+    _activeRecognizer = recognizer;
+    _transcriptionSubscription = recognizer.startListening().listen(
+      (transcript) {
+        if (transcript.isEmpty) return;
+
+        developer.log('Transcript received: $transcript', name: 'VoiceCommandProvider');
+
+        // ElevenLabs avisa con onConnected; el motor del teléfono, con su primer texto
+        if (_state == VoiceCommandState.connecting) _onRecognizerReady();
+
+        _currentTranscript = transcript;
+        _resetTimeout(); // Reset timeout en cada palabra
+        notifyListeners();
+      },
+      onError: (Object error) {
+        developer.log(
+          'Error in transcription stream',
+          name: 'VoiceCommandProvider',
+          error: error,
+        );
+        if (error is SpeechUnavailableException) {
+          _onRecognizerUnavailable(recognizer);
+        } else {
+          _handleError('Error en reconocimiento de voz');
+        }
+      },
+      onDone: () {
+        // El servidor cerró la conexión mientras el usuario hablaba y sin darle texto
+        if (_state == VoiceCommandState.listening &&
+            _currentTranscript.isEmpty &&
+            identical(recognizer, _sttService)) {
+          developer.log('Connection closed while listening', name: 'VoiceCommandProvider');
+          _connectivity?.check();
+          _abortListening('Se cortó la conexión. Inténtalo de nuevo.');
+        }
+      },
+    );
+  }
+
+  /// La conexión y el micrófono están listos: ya se oye al usuario
+  void _onRecognizerReady() {
+    if (_state != VoiceCommandState.connecting) return;
+    _connectingTimer?.cancel();
+    // Si la voz estaba diciendo "un momento", callarla: el micrófono la captaría
+    _ttsService.stop();
+    _setState(VoiceCommandState.listening);
+    _startTimeout();
+  }
+
+  /// ElevenLabs (o el motor del teléfono) no está disponible
+  Future<void> _onRecognizerUnavailable(SpeechRecognizer recognizer) async {
+    await _closeRecognizer();
+    if (identical(recognizer, _sttService)) {
+      // Fallo de red: el botón pasa a naranja y se avisa de la alternativa
+      _connectivity?.reportOffline();
+      _offlineNoticeGiven = false;
+      await _announceOffline();
+    } else {
+      _abortListening(
+        'No puedo entenderte sin internet. Usa los botones con números.',
+      );
+    }
+  }
+
+  /// Sin internet: la primera vez se explica qué hay; después se escucha con el
+  /// motor del teléfono (si lo hay) o se recuerdan los botones.
+  Future<void> _startOffline() async {
+    final onDevice = _onDeviceService;
+    final onDeviceReady = onDevice != null && await onDevice.isAvailable();
+
+    if (!_offlineNoticeGiven) {
+      _offlineNoticeGiven = true;
+      _setState(VoiceCommandState.processing);
+      await _ttsService.speak(onDeviceReady ? _offlineNoticeWithVoice : _offlineNoticeNoVoice);
+      _setState(VoiceCommandState.idle);
+      return;
+    }
+
+    if (!onDeviceReady) {
+      _setState(VoiceCommandState.processing);
+      await _ttsService.speak('Sin internet. Usa los botones con números.');
+      _setState(VoiceCommandState.idle);
+      return;
+    }
+
+    _setState(VoiceCommandState.listening);
+    _startTimeout();
+    _listenTo(onDevice);
+  }
+
+  Future<void> _announceOffline() async {
+    _offlineNoticeGiven = true;
+    final onDevice = _onDeviceService;
+    final onDeviceReady = onDevice != null && await onDevice.isAvailable();
+    _setState(VoiceCommandState.processing);
+    await _ttsService.speak(onDeviceReady ? _offlineNoticeWithVoice : _offlineNoticeNoVoice);
+    _setState(VoiceCommandState.idle);
+  }
+
+  static const _offlineNoticeWithVoice =
+      'No hay internet. Aun así puedes hablarme con frases sencillas, '
+      'como: qué hora es, o sube el volumen. También puedes usar los botones con números.';
+
+  static const _offlineNoticeNoVoice =
+      'No hay internet y ahora no puedo escucharte. Usa los botones con números.';
+
+  /// Cancela la escucha en curso diciendo [message] (sin tratarlo como error técnico)
+  Future<void> _abortListening(String message) async {
+    await _closeRecognizer();
+    _setState(VoiceCommandState.processing);
+    await _ttsService.speak(message);
+    _setState(VoiceCommandState.idle);
+  }
+
+  Future<void> _closeRecognizer() async {
+    _cancelTimeout();
+    _connectingTimer?.cancel();
+    _connectingTimer = null;
+    await _transcriptionSubscription?.cancel();
+    _transcriptionSubscription = null;
+    await _activeRecognizer?.stopListening();
+    _activeRecognizer = null;
+    _currentTranscript = '';
+  }
+
+  void _onConnectivityChanged() {
+    if (!isOffline) _offlineNoticeGiven = false;
+    notifyListeners();
+  }
+
   /// Detiene el reconocimiento de voz
   Future<void> stopListening() async {
     developer.log('Stopping listening', name: 'VoiceCommandProvider');
+
+    // El usuario soltó el botón mientras se conectaba: se cancela sin decir nada
+    if (_state == VoiceCommandState.connecting) {
+      await _closeRecognizer();
+      _setState(VoiceCommandState.idle);
+      return;
+    }
 
     _cancelTimeout();
 
     // Cambiar INMEDIATAMENTE a estado de espera para feedback visual
     _setState(VoiceCommandState.waitingTranscription);
 
-    // Enviar commit ANTES de cerrar el stream
-    await _sttService.stopListening();
+    final recognizer = _activeRecognizer ?? _sttService;
 
-    // Esperar 3 segundos para recibir transcripciones finales
-    // ANTES de cancelar la suscripción
+    // Enviar commit ANTES de cerrar el stream
+    await recognizer.stopListening();
+
+    // Esperar a recibir transcripciones finales ANTES de cancelar la suscripción.
+    // El motor del teléfono entrega el resultado enseguida.
     developer.log('Waiting for final transcriptions', name: 'VoiceCommandProvider');
-    await Future.delayed(const Duration(seconds: 3));
+    await Future.delayed(identical(recognizer, _sttService) ? _finalWaitCloud : _finalWaitLocal);
 
     // AHORA sí cerrar el stream
     await _transcriptionSubscription?.cancel();
     _transcriptionSubscription = null;
+    _activeRecognizer = null;
 
     // Si recibimos una transcripción, procesarla
     if (_currentTranscript.isNotEmpty && _state == VoiceCommandState.waitingTranscription) {
@@ -473,7 +643,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       );
 
       // Paso 2: Si unknown, intentar LLM fallback (si está disponible)
-      if (command.type == CommandType.unknown && _llmParserService != null) {
+      if (command.type == CommandType.unknown && _llmParserService != null && !isOffline) {
         developer.log(
           'Local parser returned unknown, trying LLM fallback',
           name: 'VoiceCommandProvider',
@@ -1004,6 +1174,8 @@ class VoiceCommandProvider extends ChangeNotifier {
     developer.log('Disposing VoiceCommandProvider', name: 'VoiceCommandProvider');
 
     _cancelTimeout();
+    _connectingTimer?.cancel();
+    _connectivity?.removeListener(_onConnectivityChanged);
     _transcriptionSubscription?.cancel();
     _llmParserService?.dispose();
 

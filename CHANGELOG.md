@@ -9,6 +9,19 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 📶 Comandos de voz sin internet
+- El **botón de voz se pone naranja** (icono wifi tachado, "Sin internet. Mantén para hablar") cuando no hay conexión de verdad; `ConnectivityService` comprueba el servidor de voz cada 15 s, al volver a la app y cuando falla la conexión de voz (cubre wifi sin salida)
+- **Antes** el fallo de red se tragaba en silencio: la pantalla seguía en "escuchando" y al soltar no pasaba nada. **Ahora**, la primera vez sin internet la voz explica qué hay y recuerda los botones numerados; no se repite en cada intento
+- **Con internet lento**: nuevo estado "Conectando..." (gris); si tarda más de 1,5 s la voz dice "Un momento, estoy conectando."; al conectar se calla y vibra fuerte. Soltar el botón mientras conecta cancela sin errores
+- La conexión con ElevenLabs tiene límite de 6 s (antes podía colgarse más de un minuto en wifi sin salida) y el cierre del servidor a mitad de frase se avisa
+- **Respaldo sin internet**: reconocimiento del propio teléfono (`speech_to_text`, `onDevice`) para frases sencillas; se salta la IA de apoyo
+- "Leer mis fotos": preguntar por voz sin internet avisa enseguida con el diálogo "No tienes conexión a internet" (antes grababa al vacío y fallaba en silencio); también si la conexión de voz falla al empezar
+- Android: `queries` para `RecognitionService`; iOS: `NSSpeechRecognitionUsageDescription`
+- Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_8_VOZ_SIN_INTERNET.md`
+
+#### Pendiente de verificar en dispositivo
+- Reconocimiento sin conexión en el Samsung (requiere el paquete de español offline) y en iPhone; no se pudo probar (sin dispositivo conectado)
+
 ### 📦 Distribución
 - `scripts/release.sh`: sube el build number, ejecuta analyze y test, compila el APK de release firmado y lo publica en Firebase App Distribution con las notas del CHANGELOG
 - Firma de release configurable con `android/key.properties` (gitignored); sin ese archivo se usa la firma de debug, así que `flutter run --release` sigue funcionando

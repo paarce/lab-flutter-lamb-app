@@ -67,6 +67,12 @@ class AppColors {
   /// Texto sobre [voiceBusy]
   static const Color onVoiceBusy = Colors.white;
 
+  /// Botón de voz cuando no hay internet (naranja oscuro: llama la atención)
+  static const Color voiceOffline = Color(0xFFBF360C);
+
+  /// Texto sobre [voiceOffline]
+  static const Color onVoiceOffline = Colors.white;
+
   /// Borde de los botones activos (escuchando) en el tema estándar
   static const Color activeBorder = Colors.white;
 
@@ -137,6 +143,7 @@ class AppColors {
     ('Configuración', onCategory, settings),
     ('Volver', onCategory, menuBack),
     ('Botón de voz ocupado', onVoiceBusy, voiceBusy),
+    ('Botón de voz sin internet', onVoiceOffline, voiceOffline),
     ('Botón de voz en reposo', onPrimary, primary),
     ('Botón de voz escuchando', onError, error),
     ('Barra superior', onPrimary, primary),
