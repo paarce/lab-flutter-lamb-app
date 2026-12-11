@@ -9,6 +9,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 📊 Registro de comandos de voz
+- Cada petición de voz se anota: lo que se transcribió, **con o sin internet**, qué motor lo transcribió (ElevenLabs o la voz del teléfono), si lo interpretó el parser local o la IA de respaldo, qué comando entendió y el **resultado** (bien / no entendido / falló, con el motivo: `contact_not_found`, `stt_unavailable`, ...)
+- **En el teléfono siempre** (últimos 500) y **en Firestore (`voice_logs`) solo si quien ayuda lo activa** en Estado del teléfono → "Registro de comandos de voz" (apagado por defecto; al activarlo envía también lo ya guardado). Sin internet, Firestore lo guarda y lo envía después
+- La pantalla muestra cuántos hay y los últimos 5. Los botones del menú no se registran
+- Registrar nunca rompe ni retrasa la voz
+- Reglas de Firestore y guía de análisis: `.claude/docs/REGISTRO_COMANDOS_VOZ.md` (**hay que pegar las reglas en la consola**)
+- Declaración de privacidad actualizada
+
 ### 📇 Contactos guardados con la app abierta
 - Si un comando de voz no encuentra a un contacto ("abrir chat Pedro"), antes de decir que no existe la app **vuelve a leer la agenda del teléfono y busca otra vez**. Solo si sigue sin aparecer dice "No encontré a Pedro en tus contactos". Antes la agenda se leía una vez al abrir la app y había que cerrarla y abrirla para ver un contacto recién guardado
 - Solo recarga cuando no hay resultados: si el contacto ya estaba, no vuelve a leer la agenda
