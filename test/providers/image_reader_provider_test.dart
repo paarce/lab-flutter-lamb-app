@@ -7,6 +7,7 @@ import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/errors/error_codes.dart';
 import 'package:lamb/providers/image_reader_provider.dart';
+import 'package:lamb/services/connectivity_service.dart';
 import 'package:lamb/services/gallery_service.dart';
 
 import '../helpers/image_reader_fakes.dart';
@@ -327,12 +328,14 @@ void main() {
 
     ImageReaderProvider buildAskProvider({
       Future<bool> Function()? requestMicPermission,
+      ConnectivityService? connectivity,
     }) =>
         ImageReaderProvider(
           gallery: gallery,
           reader: reader,
           tts: tts,
           speech: speech,
+          connectivity: connectivity,
           requestMicPermission:
               requestMicPermission ?? () async => micGranted,
           dwellDuration: dwell,
@@ -571,6 +574,52 @@ void main() {
         async.flushMicrotasks();
 
         expect(speech.stops, 1);
+      });
+    });
+
+    group('without internet', () {
+      test('asking while offline warns right away and never opens the microphone', () {
+        fakeAsync((async) {
+          final connectivity = ConnectivityService(probe: () async => false)..reportOffline();
+          final provider = buildAskProvider(connectivity: connectivity);
+          provider.initialize();
+          async.elapse(dwell);
+
+          provider.startQuestion();
+          async.flushMicrotasks();
+
+          expect(speech.starts, 0);
+          expect(provider.questionState, QuestionState.idle);
+          final error = provider.takePendingError();
+          expect(error?.code, ErrorCodes.netNoInternet);
+          expect(error?.category, ErrorCategory.network);
+          expect(provider.lastErrorSource, ImageReaderErrorSource.question);
+        });
+      });
+
+      test('if the voice service cannot connect, the question stops with the no-internet warning', () {
+        fakeAsync((async) {
+          final connectivity = ConnectivityService(probe: () async => true);
+          final provider = buildAskProvider(connectivity: connectivity);
+          provider.initialize();
+          async.elapse(dwell);
+
+          provider.startQuestion();
+          async.flushMicrotasks();
+          expect(provider.questionState, QuestionState.listening);
+
+          speech.failToConnect();
+          async.flushMicrotasks();
+
+          expect(provider.questionState, QuestionState.idle);
+          expect(connectivity.isOnline, isFalse, reason: 'el botón de voz se pone naranja');
+          expect(provider.takePendingError()?.code, ErrorCodes.netNoInternet);
+
+          // Soltar el botón después no hace nada raro
+          provider.finishQuestion();
+          async.flushMicrotasks();
+          expect(reader.questions, isEmpty);
+        });
       });
     });
   });

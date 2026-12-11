@@ -10,6 +10,7 @@ import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
 import '../models/image_chat_turn.dart';
 import '../models/image_description.dart';
+import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/gallery_service.dart';
 import '../services/tts/tts_service.dart';
@@ -121,6 +122,7 @@ class ImageReaderProvider extends ChangeNotifier {
   final ImageReaderService _reader;
   final TTSService _tts;
   final ElevenLabsService? _speech;
+  final ConnectivityService? _connectivity;
   final Future<bool> Function() _requestMicPermission;
   final Duration _dwellDuration;
   final Duration _transcriptGrace;
@@ -131,6 +133,7 @@ class ImageReaderProvider extends ChangeNotifier {
     required ImageReaderService reader,
     required TTSService tts,
     ElevenLabsService? speech,
+    ConnectivityService? connectivity,
     Future<bool> Function()? requestMicPermission,
     Duration dwellDuration = ImageReaderConfig.dwellDuration,
     Duration transcriptGrace = ImageReaderConfig.transcriptGrace,
@@ -139,6 +142,7 @@ class ImageReaderProvider extends ChangeNotifier {
         _reader = reader,
         _tts = tts,
         _speech = speech,
+        _connectivity = connectivity,
         _requestMicPermission =
             requestMicPermission ?? _defaultRequestMicPermission,
         _dwellDuration = dwellDuration,
@@ -365,6 +369,13 @@ class ImageReaderProvider extends ChangeNotifier {
     final image = currentImage;
     if (!canAsk || speech == null || image == null) return;
 
+    // Preguntar necesita internet dos veces (la voz y la IA): sin él, se avisa
+    // enseguida en vez de dejar al usuario hablando al vacío.
+    if (!(_connectivity?.isOnline ?? true)) {
+      _publishNoInternet();
+      return;
+    }
+
     final token = ++_questionToken;
     _dwellTimer?.cancel();
     _questionState = QuestionState.listening;
@@ -411,8 +422,32 @@ class ImageReaderProvider extends ChangeNotifier {
           name: 'ImageReaderProvider',
           error: error,
         );
+        if (error is SpeechUnavailableException && token == _questionToken) {
+          // No se pudo conectar con el servicio de voz: la pregunta no puede seguir
+          _connectivity?.reportOffline();
+          _questionToken++;
+          unawaited(_speechSubscription?.cancel());
+          _speechSubscription = null;
+          unawaited(speech.stopListening());
+          _liveTranscript = '';
+          _publishNoInternet();
+        }
       },
     );
+  }
+
+  /// Avisa (diálogo + voz) de que preguntar necesita internet
+  void _publishNoInternet() {
+    _questionState = QuestionState.idle;
+    _lastErrorSource = ImageReaderErrorSource.question;
+    _pendingError = AppError(
+      category: ErrorCategory.network,
+      code: ErrorCodes.netNoInternet,
+      technicalMessage: 'No internet to ask about the photo',
+      userMessage: '',
+      canRetry: false,
+    );
+    _notify();
   }
 
   /// El usuario soltó "Preguntar": transcribe y envía la pregunta a la IA.

@@ -15,6 +15,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **Con internet lento**: nuevo estado "Conectando..." (gris); si tarda más de 1,5 s la voz dice "Un momento, estoy conectando."; al conectar se calla y vibra fuerte. Soltar el botón mientras conecta cancela sin errores
 - La conexión con ElevenLabs tiene límite de 6 s (antes podía colgarse más de un minuto en wifi sin salida) y el cierre del servidor a mitad de frase se avisa
 - **Respaldo sin internet**: reconocimiento del propio teléfono (`speech_to_text`, `onDevice`) para frases sencillas; se salta la IA de apoyo
+- "Leer mis fotos": preguntar por voz sin internet avisa enseguida con el diálogo "No tienes conexión a internet" (antes grababa al vacío y fallaba en silencio); también si la conexión de voz falla al empezar
 - Android: `queries` para `RecognitionService`; iOS: `NSSpeechRecognitionUsageDescription`
 - Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_8_VOZ_SIN_INTERNET.md`
 

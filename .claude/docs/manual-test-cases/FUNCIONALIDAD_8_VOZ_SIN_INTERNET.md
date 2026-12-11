@@ -25,9 +25,12 @@ Datos móviles y wifi se apagan con el modo avión.
 | C1 | P1 | Wifi conectado pero sin salida | Conecta a un wifi sin internet (hotspot sin datos) | En ≤ 20 s el botón se pone naranja aunque el wifi aparezca conectado |
 | C2 | P1 | Se corta a mitad de frase | Mantén el botón con internet y activa modo avión hablando | Al soltar: sin texto raro; el siguiente intento ya muestra el naranja |
 | C3 | P2 | TalkBack | Con TalkBack, botón naranja | Lee "Sin internet. Mantén presionado para hablar" + pista de que entiende menos palabras |
+| E1 | P0 | "Leer mis fotos": preguntar sin internet | Entra en una foto ya leída, activa el modo avión y mantén "Preguntar" | No se queda grabando: aparece el diálogo con voz "No tienes conexión a internet. Verifica WiFi o datos móviles." y solo "Cerrar". El botón de voz del menú está naranja |
+| E2 | P1 | Preguntar y se pierde la conexión al conectar | Con internet muy lento/cortado, mantén "Preguntar" | Mismo diálogo; al soltar no pasa nada más |
+| E3 | P1 | Leer fotos nuevas sin internet | Modo avión → cambia a una foto sin leer | Diálogo de sin conexión con "Reintentar" (comportamiento ya existente, caso D1 de la 6.4) |
 | D1 | P2 | iPhone | Modo avión → botón de voz | Naranja y aviso; voz del teléfono solo si el idioma español está disponible en el dictado del iPhone |
 
 ## Límites conocidos
 - La precisión sin internet es menor; sirve para comandos cortos.
-- "Leer mis fotos": las **preguntas** sobre una foto siguen necesitando internet (la IA y la voz).
+- "Leer mis fotos": las **preguntas** sobre una foto necesitan internet (la voz y la IA): sin él se avisa enseguida, sin intentar grabar.
 - El control remoto y la IA de apoyo del parser no funcionan sin internet.

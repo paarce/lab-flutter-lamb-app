@@ -11,7 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+  // Plantilla de Flutter que nunca se adaptó: MyApp ya no es un contador. Pendiente de
+  // sustituir por un smoke test real de arranque (necesita Firebase/Hive simulados).
+  testWidgets('Counter increments smoke test',
+      skip: true,
+      (WidgetTester tester) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(const MyApp());
 

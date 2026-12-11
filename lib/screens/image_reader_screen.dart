@@ -10,6 +10,7 @@ import '../config/image_reader_config.dart';
 import '../models/image_chat_turn.dart';
 import '../models/image_description.dart';
 import '../providers/image_reader_provider.dart';
+import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/error_handler_service.dart';
 import '../services/gallery_service.dart';
@@ -53,6 +54,7 @@ class ImageReaderScreen extends StatelessWidget {
         reader: readerService ?? ImageReaderService.fromConfig(),
         tts: context.read<TTSService>(),
         speech: speechService ?? _readOptional<ElevenLabsService>(context),
+        connectivity: _readOptional<ConnectivityService>(context),
         requestMicPermission: requestMicPermission,
       )..initialize(),
       child: const _ImageReaderView(),
