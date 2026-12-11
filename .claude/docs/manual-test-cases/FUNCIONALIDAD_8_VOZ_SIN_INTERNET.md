@@ -14,7 +14,7 @@ Datos móviles y wifi se apagan con el modo avión.
 | A1 | P0 | Con internet, todo normal | Mantén el botón y di "qué hora es" | Gris "Conectando..." un instante, luego rojo "Suelta para terminar"; vibra fuerte al empezar a oír; responde la hora. El botón NO es naranja |
 | A2 | P1 | Internet lento | Limita la red (wifi lejos del router, o datos 2G) y mantén el botón | Si tarda más de ~1,5 s la voz dice "Un momento, estoy conectando." Al conectar se calla y vibra |
 | A3 | P1 | Soltar mientras conecta | Con internet lento, suelta antes de que conecte | Vuelve a reposo sin decir ningún error |
-| B1 | P0 | Modo avión → botón naranja | Activa el modo avión y espera ≤ 20 s | Botón **naranja**, icono wifi tachado, "Sin internet. Mantén presionado para hablar" y texto "Sin internet: solo entiendo frases sencillas" |
+| B1 | P0 | Modo avión → botón naranja | Activa el modo avión y espera ≤ 20 s | Botón **naranja**, icono wifi tachado y texto completo "Sin internet. Mantén para hablar" (sin cortarse ni empujar el menú) |
 | B2 | P0 | Primer intento sin internet | Mantén el botón | No escucha: la voz dice "No hay internet. Aun así puedes hablarme con frases sencillas... También puedes usar los botones con números." |
 | B3 | P0 | Segundo intento: voz del teléfono | Mantén el botón y di "qué hora es" | Rojo "Te escucho" → responde la hora (sin internet) |
 | B4 | P1 | Comando de contactos sin internet | "chat de María" | Se abre la búsqueda en la agenda (o la lista) si hay contacto; no se queda colgado |
@@ -24,7 +24,7 @@ Datos móviles y wifi se apagan con el modo avión.
 | B8 | P0 | Los botones numerados funcionan | Modo avión → pulsa botones del menú | Hora, batería, volumen, etc. funcionan igual |
 | C1 | P1 | Wifi conectado pero sin salida | Conecta a un wifi sin internet (hotspot sin datos) | En ≤ 20 s el botón se pone naranja aunque el wifi aparezca conectado |
 | C2 | P1 | Se corta a mitad de frase | Mantén el botón con internet y activa modo avión hablando | Al soltar: sin texto raro; el siguiente intento ya muestra el naranja |
-| C3 | P2 | TalkBack | Con TalkBack, botón naranja | Lee "Sin internet. Mantén presionado para hablar" + pista de que entiende menos palabras |
+| C3 | P2 | TalkBack | Con TalkBack, botón naranja | Lee "Sin internet. Mantén para hablar" + pista de que entiende menos palabras |
 | E1 | P0 | "Leer mis fotos": preguntar sin internet | Entra en una foto ya leída, activa el modo avión y mantén "Preguntar" | No se queda grabando: aparece el diálogo con voz "No tienes conexión a internet. Verifica WiFi o datos móviles." y solo "Cerrar". El botón de voz del menú está naranja |
 | E2 | P1 | Preguntar y se pierde la conexión al conectar | Con internet muy lento/cortado, mantén "Preguntar" | Mismo diálogo; al soltar no pasa nada más |
 | E3 | P1 | Leer fotos nuevas sin internet | Modo avión → cambia a una foto sin leer | Diálogo de sin conexión con "Reintentar" (comportamiento ya existente, caso D1 de la 6.4) |

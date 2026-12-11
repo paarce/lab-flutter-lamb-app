@@ -62,11 +62,11 @@ void main() {
     await pumpButton(tester);
 
     expect(buttonColor(tester), AppColors.voiceOffline);
-    expect(find.text('Sin internet. Mantén presionado para hablar'), findsOneWidget);
-    expect(find.text('Sin internet: solo entiendo frases sencillas'), findsOneWidget);
+    expect(find.text('Sin internet. Mantén para hablar'), findsOneWidget);
+    expect(find.text('Sin internet: solo entiendo frases sencillas'), findsNothing);
     expect(find.byIcon(Icons.wifi_off), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Sin internet. Mantén presionado para hablar'),
+      find.bySemanticsLabel('Sin internet. Mantén para hablar'),
       findsOneWidget,
     );
 

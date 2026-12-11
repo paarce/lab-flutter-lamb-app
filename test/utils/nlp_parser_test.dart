@@ -174,6 +174,33 @@ void main() {
       }
     });
 
+    // Sin internet no hay IA de respaldo: el parser local debe entender estas formas
+    test('sin preposición ("abrir chat Ángela Cordero") también extrae el nombre', () {
+      for (final (phrase, name) in [
+        ('abrir chat Ángela Cordero', 'ángela cordero'),
+        ('Abrir chat Ángela Cordero.', 'ángela cordero'),
+        ('abre chat Juan', 'juan'),
+        ('abre el chat Ángela', 'ángela'),
+        ('abrir el chat de la abuela', 'la abuela'),
+        ('abre el chat con Luis', 'luis'),
+        ('chat Pedro', 'pedro'),
+        ('llama a mamá', 'mamá'),
+        ('escribe a Pedro', 'pedro'),
+        ('manda un mensaje a María', 'maría'),
+        ('mándale un mensaje a María', 'maría'),
+        ('habla con Juan', 'juan'),
+      ]) {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.openWhatsApp, reason: phrase);
+        expect(command.parameters?['contact'], name, reason: phrase);
+      }
+    });
+
+    test('"abrir chat" sin nombre no inventa un contacto', () {
+      final command = NLPParser.parse('abrir chat');
+      expect(command.parameters?['contact'], isNull);
+    });
+
     test('el STT añade puntuación: no es parte del nombre', () {
       for (final (phrase, name) in [
         ('Abre el chat de Ángela Cordero.', 'ángela cordero'),

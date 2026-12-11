@@ -120,7 +120,7 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
             : isBusy
                 ? (Icons.hourglass_bottom, 'Un momento...')
                 : isOffline
-                    ? (Icons.wifi_off, 'Sin internet. Mantén presionado para hablar')
+                    ? (Icons.wifi_off, 'Sin internet. Mantén para hablar')
                     : (Icons.mic_none, 'Mantén presionado para hablar');
 
     final Color background;
@@ -142,7 +142,7 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
       foreground = theme.colorScheme.onPrimary;
     }
 
-    final status = _statusText(provider, isOffline: isOffline);
+    final status = _statusText(provider);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -204,7 +204,7 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
                     child: Text(
                       text,
                       textAlign: TextAlign.center,
-                      maxLines: 2,
+                      maxLines: isOffline ? 3 : 2,
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
@@ -222,11 +222,12 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
   }
 
   /// Texto encima del botón: lo que se está oyendo o haciendo
-  String? _statusText(VoiceCommandProvider provider, {required bool isOffline}) {
+  String? _statusText(VoiceCommandProvider provider) {
     final transcript = provider.currentTranscript;
     switch (provider.state) {
       case VoiceCommandState.idle:
-        return isOffline ? 'Sin internet: solo entiendo frases sencillas' : null;
+        // Sin internet el propio botón lo dice: otra línea empujaría el menú
+        return null;
       case VoiceCommandState.connecting:
         return 'Conectando, un momento...';
       case VoiceCommandState.listening:

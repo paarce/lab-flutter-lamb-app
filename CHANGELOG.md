@@ -10,7 +10,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### 📶 Comandos de voz sin internet
-- El **botón de voz se pone naranja** (icono wifi tachado, "Sin internet…") cuando no hay conexión de verdad; `ConnectivityService` comprueba el servidor de voz cada 15 s, al volver a la app y cuando falla la conexión de voz (cubre wifi sin salida)
+- El **botón de voz se pone naranja** (icono wifi tachado, "Sin internet. Mantén para hablar") cuando no hay conexión de verdad; `ConnectivityService` comprueba el servidor de voz cada 15 s, al volver a la app y cuando falla la conexión de voz (cubre wifi sin salida)
 - **Antes** el fallo de red se tragaba en silencio: la pantalla seguía en "escuchando" y al soltar no pasaba nada. **Ahora**, la primera vez sin internet la voz explica qué hay y recuerda los botones numerados; no se repite en cada intento
 - **Con internet lento**: nuevo estado "Conectando..." (gris); si tarda más de 1,5 s la voz dice "Un momento, estoy conectando."; al conectar se calla y vibra fuerte. Soltar el botón mientras conecta cancela sin errores
 - La conexión con ElevenLabs tiene límite de 6 s (antes podía colgarse más de un minuto en wifi sin salida) y el cierre del servidor a mitad de frase se avisa
