@@ -99,6 +99,8 @@ lib/
 │   └── remote_control_screen.dart        🔜 Próxima funcionalidad
 ├── services/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
+│   ├── on_device_speech_service.dart     ✅ STT del teléfono (respaldo sin internet)
+│   ├── connectivity_service.dart         ✅ ¿Hay internet de verdad? (botón de voz naranja)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
 │   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
 │   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)

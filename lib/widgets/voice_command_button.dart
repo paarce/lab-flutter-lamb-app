@@ -31,8 +31,34 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
   Timer? _minimumPressTimer;
   bool _waitingMinimumPress = false;
 
+  VoiceCommandProvider? _watched;
+  VoiceCommandState? _previousState;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = context.read<VoiceCommandProvider>();
+    if (!identical(provider, _watched)) {
+      _watched?.removeListener(_onProviderChanged);
+      _watched = provider..addListener(_onProviderChanged);
+      _previousState = provider.state;
+    }
+  }
+
+  /// Vibración fuerte cuando por fin se oye al usuario (tras conectar): así
+  /// sabe, sin mirar, que ya puede hablar.
+  void _onProviderChanged() {
+    final state = _watched?.state;
+    if (_previousState == VoiceCommandState.connecting &&
+        state == VoiceCommandState.listening) {
+      AppHaptics.strong();
+    }
+    _previousState = state;
+  }
+
   @override
   void dispose() {
+    _watched?.removeListener(_onProviderChanged);
     _minimumPressTimer?.cancel();
     super.dispose();
   }
@@ -69,6 +95,9 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
     if (provider.state == VoiceCommandState.listening) {
       AppHaptics.strong();
       provider.stopListening();
+    } else if (provider.state == VoiceCommandState.connecting) {
+      // Soltó antes de que conectara: se cancela sin decir nada
+      provider.stopListening();
     }
   }
 
@@ -81,11 +110,18 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
     final theme = Theme.of(context);
     final highContrast = theme.brightness == Brightness.dark;
 
+    final isOffline = provider.isOffline && !isListening && !isBusy;
+    final isConnecting = state == VoiceCommandState.connecting;
+
     final (IconData icon, String text) = isListening
         ? (Icons.mic, 'Suelta para terminar')
-        : isBusy
-            ? (Icons.hourglass_bottom, 'Un momento...')
-            : (Icons.mic_none, 'Mantén presionado para hablar');
+        : isConnecting
+            ? (Icons.hourglass_bottom, 'Conectando...')
+            : isBusy
+                ? (Icons.hourglass_bottom, 'Un momento...')
+                : isOffline
+                    ? (Icons.wifi_off, 'Sin internet. Mantén presionado para hablar')
+                    : (Icons.mic_none, 'Mantén presionado para hablar');
 
     final Color background;
     final Color foreground;
@@ -95,6 +131,9 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
     } else if (isBusy) {
       background = AppColors.voiceBusy;
       foreground = AppColors.onVoiceBusy;
+    } else if (isOffline) {
+      background = AppColors.voiceOffline;
+      foreground = AppColors.onVoiceOffline;
     } else if (highContrast) {
       background = AppColors.highContrastAccent;
       foreground = AppColors.highContrastOnAccent;
@@ -103,7 +142,7 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
       foreground = theme.colorScheme.onPrimary;
     }
 
-    final status = _statusText(provider);
+    final status = _statusText(provider, isOffline: isOffline);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -130,7 +169,10 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
         Semantics(
           button: true,
           label: text,
-          hint: 'Mantén presionado mientras dices lo que necesitas y suelta al terminar',
+          hint: isOffline
+              ? 'No hay internet: entiendo menos palabras. Mantén presionado mientras '
+                  'dices lo que necesitas y suelta al terminar'
+              : 'Mantén presionado mientras dices lo que necesitas y suelta al terminar',
           enabled: !isBusy || isListening,
           excludeSemantics: true,
           child: Listener(
@@ -143,7 +185,7 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(16),
-                border: isListening || highContrast
+                border: isListening || highContrast || isOffline
                     ? Border.all(
                         color: highContrast
                             ? AppColors.highContrastBorder
@@ -180,11 +222,13 @@ class _VoiceCommandButtonState extends State<VoiceCommandButton> {
   }
 
   /// Texto encima del botón: lo que se está oyendo o haciendo
-  String? _statusText(VoiceCommandProvider provider) {
+  String? _statusText(VoiceCommandProvider provider, {required bool isOffline}) {
     final transcript = provider.currentTranscript;
     switch (provider.state) {
       case VoiceCommandState.idle:
-        return null;
+        return isOffline ? 'Sin internet: solo entiendo frases sencillas' : null;
+      case VoiceCommandState.connecting:
+        return 'Conectando, un momento...';
       case VoiceCommandState.listening:
         return transcript.isEmpty ? 'Te escucho...' : 'Te escucho: "$transcript"';
       case VoiceCommandState.waitingTranscription:
