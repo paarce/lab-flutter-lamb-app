@@ -79,6 +79,9 @@ enum CommandType {
   /// "cuánta batería tengo" → Obtiene nivel de batería
   getBatteryLevel,
 
+  /// "resetea los datos móviles" → Apaga y vuelve a encender los datos móviles
+  resetMobileData,
+
   // Social (2 comandos limitados)
 
   /// "gracias" → Respuesta a agradecimiento

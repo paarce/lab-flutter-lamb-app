@@ -101,6 +101,7 @@ lib/
 │   ├── elevenlabs_service.dart           ✅ STT (Speech-to-Text)
 │   ├── on_device_speech_service.dart     ✅ STT del teléfono (respaldo sin internet)
 │   ├── connectivity_service.dart         ✅ ¿Hay internet de verdad? (botón de voz naranja)
+│   ├── mobile_data_service.dart          ✅ Reiniciar datos móviles (accesibilidad pulsa el icono del panel rápido)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
 │   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
 │   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)
@@ -577,7 +578,8 @@ mediante comandos de voz.
 Permisos:
 - Accesibilidad: Toques del familiar durante la ayuda a distancia y aceptar
   por el usuario el aviso "Compartir pantalla" (solo unos segundos después
-  de que lo pida, y solo el aviso de esta app)
+  de que lo pida, y solo el aviso de esta app) y reiniciar los datos
+  móviles cuando el usuario lo pide (pulsa su icono en el panel rápido)
 - Notificaciones: Leer mensajes en voz alta
 - Micrófono: Comandos de voz y preguntas sobre las fotos
 - Fotos: Leer en voz alta las fotos que el usuario elige

@@ -8,6 +8,7 @@ import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/models/command.dart';
 import 'package:lamb/models/contact.dart';
+import 'package:lamb/models/device_contact.dart';
 import 'package:lamb/providers/contacts_provider.dart';
 import 'package:lamb/models/phone_check.dart';
 import 'package:lamb/providers/device_contacts_provider.dart';
@@ -134,6 +135,14 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
+    // La lista es perezosa: con más opciones, las de arriba pueden no estar construidas
+    if (find.text(text).evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        find.text(text),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     await tester.ensureVisible(find.text(text));
     await tester.pump();
     await tester.tap(find.text(text));
@@ -475,6 +484,58 @@ void main() {
         expect(navigated, isEmpty);
         expect(tts.spoken.last, 'No encontré a Pedro en tus contactos.');
         expect(provider.lastResponse, contains('Pedro'));
+      });
+
+      test('contact saved while the app is open: reloads the agenda and finds it', () async {
+        const pedro = DeviceContact(
+          id: 'c-pedro',
+          name: 'Pedro Ramírez',
+          phones: [
+            DevicePhone(
+              raw: '600 55 66 77',
+              international: '+34600556677',
+              isMobile: true,
+              label: 'Móvil',
+            ),
+          ],
+        );
+        final loadsBefore = deviceService.loads;
+        // El usuario lo guarda en la agenda del teléfono con la app ya abierta
+        deviceService.contacts = [...deviceService.contacts, pedro];
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'Pedro'},
+        );
+
+        expect(deviceService.loads, loadsBefore + 1, reason: 'recargó la agenda una vez');
+        expect(whatsapp.chatsOpened, isNotEmpty);
+        expect(tts.spoken, isNot(contains('No encontré a Pedro en tus contactos.')));
+        expect(tts.spoken.last, contains('Pedro Ramírez'));
+      });
+
+      test('still not there after reloading: reloads once, then says it was not found', () async {
+        final loadsBefore = deviceService.loads;
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'Pedro'},
+        );
+
+        expect(deviceService.loads, loadsBefore + 1);
+        expect(tts.spoken.where((t) => t.startsWith('No encontré')).length, 1);
+        expect(tts.spoken.last, 'No encontré a Pedro en tus contactos.');
+      });
+
+      test('a contact already in the agenda does not trigger a reload', () async {
+        final loadsBefore = deviceService.loads;
+
+        await provider.runCommand(
+          CommandType.openWhatsApp,
+          parameters: {'contact': 'López'},
+        );
+
+        expect(deviceService.loads, loadsBefore);
       });
 
       test('no permission: explains and goes to "Mis contactos" (no dialog)',

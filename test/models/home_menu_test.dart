@@ -54,10 +54,10 @@ void main() {
       );
     });
 
-    test('4 · Configuración: volumen, máximo, silencio, contraste, velocidad',
+    test('4 · Configuración: volumen, máximo, silencio, contraste, velocidad, datos móviles',
         () {
       final entries = HomeMenu.categories[3].entries;
-      expect(entries, hasLength(5));
+      expect(entries, hasLength(6));
       expect(entries[0].displayLabel, 'Volumen de la voz');
       expect(entries[0].allActions.map((a) => a.command),
           [CommandType.adjustVolumeDown, CommandType.adjustVolumeUp]);
@@ -70,6 +70,9 @@ void main() {
       expect(entries[4].displayLabel, 'Velocidad de la voz');
       expect(entries[4].allActions.map((a) => a.command),
           [CommandType.decreaseSpeechSpeed, CommandType.increaseSpeechSpeed]);
+      // Reiniciar datos móviles: también al final, sin mover los números anteriores
+      expect(entries[5].displayLabel, 'Reiniciar datos móviles');
+      expect(entries[5].allActions.single.command, CommandType.resetMobileData);
     });
 
     test('every command appears only once in the menu', () {
@@ -162,7 +165,7 @@ void main() {
       expect(text, contains('"subir volumen"'));
       expect(text, contains('"alto contraste"'));
       expect(text, contains('"habla más despacio"'));
-      expect(text, contains('y "habla más rápido".'));
+      expect(text, contains('"habla más rápido" y "resetea los datos móviles".'));
     });
 
     test('WhatsApp voice commands also mention "chat de María"', () {

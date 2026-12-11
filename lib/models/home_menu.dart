@@ -280,6 +280,15 @@ class HomeMenu {
             ),
           ],
         ),
+        // Para cuando el teléfono no recupera la señal al salir del wifi
+        MenuEntry.single(MenuAction(
+          label: 'Reiniciar datos móviles',
+          icon: Icons.signal_cellular_alt,
+          command: CommandType.resetMobileData,
+          hint: 'Toca dos veces para apagar y volver a encender los datos móviles '
+              'y recuperar la señal. No toques el teléfono mientras lo hace',
+          voicePhrase: 'resetea los datos móviles',
+        )),
       ],
     ),
   ];

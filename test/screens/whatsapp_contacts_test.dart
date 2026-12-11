@@ -280,6 +280,31 @@ void main() {
       expect(first.color, isNot(second.color));
     });
 
+    testWidgets('a contact saved while the app is open shows up when the search opens',
+        (tester) async {
+      await device.refresh(); // la agenda ya estaba cargada (app abierta desde antes)
+      final loadsBefore = deviceService.loads;
+      const pedro = DeviceContact(
+        id: 'c-pedro',
+        name: 'Pedro Ramírez',
+        phones: [
+          DevicePhone(
+            raw: '600 55 66 77',
+            international: '+34600556677',
+            isMobile: true,
+            label: 'Móvil',
+          ),
+        ],
+      );
+      deviceService.contacts = [...deviceService.contacts, pedro];
+
+      await pump(tester, const ContactSearchScreen(initialQuery: 'Pedro'));
+      await tester.pump();
+
+      expect(deviceService.loads, loadsBefore + 1);
+      expect(find.text('Pedro Ramírez'), findsOneWidget);
+    });
+
     testWidgets('a nonexistent name says so', (tester) async {
       await pump(tester, const ContactSearchScreen(initialQuery: 'Pedro'));
       await tester.pump();
