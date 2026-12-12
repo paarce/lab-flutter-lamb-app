@@ -1,9 +1,21 @@
 # Funcionalidad 9: reiniciar datos móviles — casos de prueba manuales
 
-**ESTADO: implementado SIN probar en dispositivo** (se escribió sin el Samsung conectado).
-Todo lo de "Kotlin / panel rápido" es la parte más probable de necesitar ajustes.
+**ESTADO: verificado en un Samsung (One UI, Android 16, español, con SIM) el 12 dic 2026.**
+Camino feliz por botón: los datos pasaron de encendidos → apagados (~3 s) → encendidos, el panel
+se cerró y la app dijo "Ya tienes internet." Resultado del servicio: `ok`.
+Sin probar todavía: por voz, casos de error (B–E), TalkBack, otras marcas e idiomas.
 
-Qué hace: el comando "resetea los datos móviles" (o el botón 4 · 6 "Reiniciar datos móviles")
+**Hallazgos de la prueba real**
+- One UI **no atiende `ACTION_CLICK`** en el icono "Datos móviles" del panel rápido (devuelve `false`
+  aunque el icono es `clickable` y `enabled`). Se resuelve con un **toque por coordenadas**
+  (gesto de accesibilidad) en el centro del icono; el servicio ya tenía `canPerformGestures`.
+- El icono se encuentra por su `contentDescription` "Datos móviles" y está en la 1.ª página.
+- **Sin SIM** (`gsm.sim.state=ABSENT`) el flujo no puede completarse: no hay datos móviles reales.
+  Probar siempre con SIM.
+- No forzar el cierre de la app con `adb shell am force-stop` antes de probar: **desactiva el
+  servicio de accesibilidad** y el comando responde "necesito el permiso de accesibilidad".
+
+Qué hace: el comando "resetea los datos móviles" (o el botón 4 · 1 "Reiniciar datos móviles")
 avisa por voz, apaga y vuelve a encender los datos móviles pulsando el icono del panel rápido
 con el servicio de accesibilidad, y avisa al terminar. Funciona sin internet (lo entiende el
 parser local).
@@ -14,7 +26,7 @@ teléfono **desbloqueado**, con SIM y datos móviles activados. Wi-Fi apagado pa
 | # | P | Caso | Pasos | Resultado esperado |
 |---|---|------|-------|--------------------|
 | A1 | P0 | Camino feliz por voz | Mantén el botón de voz y di "resetea los datos móviles" | La voz dice "Voy a reiniciar los datos móviles. No toques ni apagues el teléfono: tarda unos segundos." Después se abre el panel rápido, el icono de datos móviles se apaga y ~3 s después se enciende, el panel se cierra y la voz dice "Listo. Los datos móviles se reiniciaron con éxito." |
-| A2 | P0 | Camino feliz por botón | Configuración (4) → "Reiniciar datos móviles" (6) | Igual que A1 |
+| A2 | P0 | Camino feliz por botón | Configuración (4) → "Reiniciar datos móviles" (1) | Igual que A1 |
 | A3 | P0 | Aviso de que vuelve internet | Tras A1, espera hasta ~16 s | "Ya tienes internet." (o "Todavía no hay señal. Puede tardar un poco más." si no hay cobertura). El botón de voz deja de estar naranja si volvió |
 | A4 | P1 | Sin internet, por voz | Modo avión OFF, Wi-Fi OFF y datos sin señal (o con el botón naranja) → di "reinicia los datos" | El comando se entiende con la voz del teléfono; mismo flujo |
 | B1 | P0 | El icono de datos móviles no está en la 1.ª página | Quita el icono de la primera página del panel (edítalo) | A los ~2,5 s la app desliza el panel a la siguiente página y lo encuentra |

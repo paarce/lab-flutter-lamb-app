@@ -23,14 +23,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - La pantalla **Buscar contacto** también vuelve a leer la agenda cada vez que se abre
 
 ### 📱 Reiniciar datos móviles por voz (sin internet)
-- Nuevo comando **"resetea los datos móviles"** (también "reinicia los datos", "reinicia el internet", "apaga y enciende los datos"...) y botón en **Configuración → 6 · Reiniciar datos móviles**. Para cuando el teléfono no recupera la señal al salir del wifi
+- Nuevo comando **"resetea los datos móviles"** (también "reinicia los datos", "reinicia el internet", "apaga y enciende los datos"...) y botón en **Configuración → 1 · Reiniciar datos móviles** (primera opción a propósito: pasa a menudo y tiene que ser lo más accesible; el resto de opciones de Configuración bajan un número: el volumen pasa de 4 → 1 a 4 → 2). Para cuando el teléfono no recupera la señal al salir del wifi
 - Lo entiende el parser local: **funciona sin internet**. La IA de respaldo también lo conoce
 - La voz avisa **antes**: "Voy a reiniciar los datos móviles. No toques ni apagues el teléfono: tarda unos segundos." y **después**: "Listo. Los datos móviles se reiniciaron con éxito." Si estaban apagados solo los enciende
 - Cómo: Android no deja a una app tocar los datos móviles, así que el servicio de accesibilidad abre el panel rápido y pulsa el icono "Datos móviles" (apaga, espera 3 s, enciende; comprueba el estado leyendo el ajuste del sistema). Si el icono está en otra página del panel, la desliza. Solo actúa cuando el usuario lo pide (`MobileDataResetter.kt`)
 - Tras reiniciar comprueba la conexión durante unos segundos y avisa si "Ya tienes internet" o "Todavía no hay señal"
 - Fallos con mensaje claro: sin accesibilidad (remite a quien ayuda), icono no encontrado, datos que quedan apagados, iPhone
 - La descripción del servicio de accesibilidad en Ajustes menciona esta función
-- **Sin verificar en dispositivo** (ver `FUNCIONALIDAD_9_REINICIAR_DATOS_MOVILES.md`)
+- **Verificado en un Samsung con SIM** (camino feliz): One UI no atiende `ACTION_CLICK` en el icono del panel rápido, así que se pulsa con un toque por coordenadas. Detalle y casos pendientes en `FUNCIONALIDAD_9_REINICIAR_DATOS_MOVILES.md`
 
 ### 📶 Comandos de voz sin internet
 - El **botón de voz se pone naranja** (icono wifi tachado, "Sin internet. Mantén para hablar") cuando no hay conexión de verdad; `ConnectivityService` comprueba el servidor de voz cada 15 s, al volver a la app y cuando falla la conexión de voz (cubre wifi sin salida)

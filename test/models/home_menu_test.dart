@@ -54,25 +54,24 @@ void main() {
       );
     });
 
-    test('4 · Configuración: volumen, máximo, silencio, contraste, velocidad, datos móviles',
+    test('4 · Configuración: datos móviles, volumen, máximo, silencio, contraste, velocidad',
         () {
       final entries = HomeMenu.categories[3].entries;
       expect(entries, hasLength(6));
-      expect(entries[0].displayLabel, 'Volumen de la voz');
-      expect(entries[0].allActions.map((a) => a.command),
+      // Reiniciar datos móviles es la primera: pasa a menudo y debe ser lo más fácil de encontrar
+      expect(entries[0].displayLabel, 'Reiniciar datos móviles');
+      expect(entries[0].allActions.single.command, CommandType.resetMobileData);
+      expect(entries[1].displayLabel, 'Volumen de la voz');
+      expect(entries[1].allActions.map((a) => a.command),
           [CommandType.adjustVolumeDown, CommandType.adjustVolumeUp]);
-      expect(entries.skip(1).take(3).map((e) => e.allActions.single.command), [
+      expect(entries.skip(2).take(3).map((e) => e.allActions.single.command), [
         CommandType.setVolumeMax,
         CommandType.setVolumeMin,
         CommandType.toggleContrast,
       ]);
-      // Al final, para no cambiar los números que ya conoce el usuario
-      expect(entries[4].displayLabel, 'Velocidad de la voz');
-      expect(entries[4].allActions.map((a) => a.command),
+      expect(entries[5].displayLabel, 'Velocidad de la voz');
+      expect(entries[5].allActions.map((a) => a.command),
           [CommandType.decreaseSpeechSpeed, CommandType.increaseSpeechSpeed]);
-      // Reiniciar datos móviles: también al final, sin mover los números anteriores
-      expect(entries[5].displayLabel, 'Reiniciar datos móviles');
-      expect(entries[5].allActions.single.command, CommandType.resetMobileData);
     });
 
     test('every command appears only once in the menu', () {
@@ -165,7 +164,8 @@ void main() {
       expect(text, contains('"subir volumen"'));
       expect(text, contains('"alto contraste"'));
       expect(text, contains('"habla más despacio"'));
-      expect(text, contains('"habla más rápido" y "resetea los datos móviles".'));
+      expect(text, contains('"habla más rápido".'));
+      expect(text, contains('Puedes tocar el número o decirme: "resetea los datos móviles", "bajar volumen"'));
     });
 
     test('WhatsApp voice commands also mention "chat de María"', () {
@@ -177,7 +177,8 @@ void main() {
 
     test('pathTo gives the "press 1, then 3" route', () {
       expect(HomeMenu.pathTo(CommandType.openImageReader), 'toca 1 y luego 3');
-      expect(HomeMenu.pathTo(CommandType.adjustVolumeUp), 'toca 4 y luego 1');
+      expect(HomeMenu.pathTo(CommandType.adjustVolumeUp), 'toca 4 y luego 2');
+      expect(HomeMenu.pathTo(CommandType.resetMobileData), 'toca 4 y luego 1');
       expect(HomeMenu.pathTo(CommandType.cancel), isNull);
     });
 

@@ -137,11 +137,18 @@ void main() {
   Future<void> tapText(WidgetTester tester, String text) async {
     // La lista es perezosa: con más opciones, las de arriba pueden no estar construidas
     if (find.text(text).evaluate().isEmpty) {
-      await tester.scrollUntilVisible(
-        find.text(text),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      for (final delta in [200.0, -200.0]) {
+        try {
+          await tester.scrollUntilVisible(
+            find.text(text),
+            delta,
+            scrollable: find.byType(Scrollable).first,
+          );
+          break;
+        } on StateError {
+          // no está en esa dirección: probar la otra
+        }
+      }
     }
     await tester.ensureVisible(find.text(text));
     await tester.pump();
@@ -592,12 +599,21 @@ void main() {
   });
 
   group('4 · Configuración', () {
+    testWidgets('"Reiniciar datos móviles" is the first option (1) of Configuración',
+        (tester) async {
+      await pumpHome(tester);
+      await openCategory(tester, 'Configuración');
+
+      expect(find.bySemanticsLabel('Opción 1, Reiniciar datos móviles'),
+          findsOneWidget);
+    });
+
     testWidgets('volume row has separate "Bajar" and "Subir" buttons',
         (tester) async {
       await pumpHome(tester);
       await openCategory(tester, 'Configuración');
 
-      expect(find.bySemanticsLabel('Opción 1, Volumen de la voz'),
+      expect(find.bySemanticsLabel('Opción 2, Volumen de la voz'),
           findsOneWidget);
       expect(find.bySemanticsLabel('Bajar volumen'), findsOneWidget);
       expect(find.bySemanticsLabel('Subir volumen'), findsOneWidget);
@@ -655,19 +671,19 @@ void main() {
       // El menú sigue usable en alto contraste (la respuesta visible acorta
       // la lista: hay que desplazarse hasta la última opción)
       await tester.scrollUntilVisible(find.text('Alto contraste'), 100);
-      expect(find.bySemanticsLabel('Opción 4, Alto contraste'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 5, Alto contraste'), findsOneWidget);
     });
   });
 
   group('4 · Configuración: velocidad de la voz', () {
-    testWidgets('has "Más lenta" and "Más rápida" as the last option (5)',
+    testWidgets('has "Más lenta" and "Más rápida" as the last option (6)',
         (tester) async {
       await pumpHome(tester);
       await openCategory(tester, 'Configuración');
-      // La quinta opción queda debajo: la lista solo dibuja lo visible
+      // La sexta opción queda debajo: la lista solo dibuja lo visible
       await tester.scrollUntilVisible(find.text('Velocidad de la voz'), 100);
 
-      expect(find.bySemanticsLabel('Opción 5, Velocidad de la voz'),
+      expect(find.bySemanticsLabel('Opción 6, Velocidad de la voz'),
           findsOneWidget);
       expect(find.bySemanticsLabel('Voz más lenta'), findsOneWidget);
       expect(find.bySemanticsLabel('Voz más rápida'), findsOneWidget);
