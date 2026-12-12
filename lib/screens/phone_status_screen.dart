@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../config/app_colors.dart';
 import '../models/phone_check.dart';
+import '../models/voice_log_entry.dart';
 import '../providers/phone_status_provider.dart';
+import '../services/voice_command_log.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
 
@@ -65,7 +67,11 @@ class _PhoneStatusScreenState extends State<PhoneStatusScreen>
           ),
           const SizedBox(height: 16),
         ],
-        if (accessibilityMissing) _RestrictedSettingsHelp(provider: provider),
+        if (accessibilityMissing) ...[
+          _RestrictedSettingsHelp(provider: provider),
+          const SizedBox(height: 16),
+        ],
+        const _VoiceLogCard(),
       ],
     );
   }
@@ -283,5 +289,116 @@ class _RestrictedSettingsHelp extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Registro de las peticiones de voz: qué se guarda y el interruptor de subida
+///
+/// Para quien ayuda durante las pruebas: ver si lo que se pide por voz se
+/// entiende y se ejecuta, con o sin internet. La subida está apagada de serie
+/// porque incluye lo que se dijo (por ejemplo nombres de contactos).
+class _VoiceLogCard extends StatelessWidget {
+  const _VoiceLogCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final VoiceCommandLog log;
+    try {
+      log = context.watch<VoiceCommandLog>();
+    } on ProviderNotFoundException {
+      return const SizedBox.shrink();
+    }
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      elevation: 0,
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.onSurface, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Registro de comandos de voz',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Esta aplicación guarda en el teléfono lo que se pide por voz y si '
+              'funcionó, para poder mejorarla. Si activas el envío, también se '
+              'manda a los desarrolladores durante las pruebas, junto con lo que '
+              'se dijo (por ejemplo, nombres de contactos).',
+              style: TextStyle(fontSize: 18, color: scheme.onSurface),
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              container: true,
+              toggled: log.remoteEnabled,
+              label: 'Enviar el registro para las pruebas',
+              hint: 'Toca dos veces para ${log.remoteEnabled ? 'dejar de enviarlo' : 'enviarlo'}',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: () => log.setRemoteEnabled(!log.remoteEnabled),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 80),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Enviar el registro para las pruebas',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: log.remoteEnabled,
+                        onChanged: log.setRemoteEnabled,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Guardados en este teléfono: ${log.total}',
+              style: TextStyle(fontSize: 18, color: scheme.onSurface),
+            ),
+            for (final entry in log.recent) ...[
+              const SizedBox(height: 6),
+              Text(
+                _line(entry),
+                style: TextStyle(fontSize: 16, color: scheme.onSurface),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _line(VoiceLogEntry e) {
+    final local = e.at.toLocal();
+    final time =
+        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    final said = e.transcript.isEmpty ? '(no se oyó nada)' : '"${e.transcript}"';
+    final result = switch (e.outcome) {
+      VoiceOutcome.success => 'bien',
+      VoiceOutcome.notUnderstood => 'no entendido',
+      VoiceOutcome.failed => 'falló${e.reason == null ? '' : ': ${e.reason}'}',
+    };
+    return '$time · ${e.online ? 'con internet' : 'sin internet'} · $said → $result';
   }
 }

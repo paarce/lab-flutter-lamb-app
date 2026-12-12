@@ -3,6 +3,7 @@ package com.accessibilityapp.lamb
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -136,6 +137,7 @@ class MobileDataResetter(private val service: AccessibilityService) {
         val tile = findTile()
         if (tile == null) {
             attempts++
+            if (attempts == 2 || attempts == 6 || attempts == MAX_FIND_ATTEMPTS) logWindows()
             // El icono puede estar en otra página del panel: pasar de página
             if (attempts == 6 || attempts == 12) swipeToNextPage()
             if (attempts > MAX_FIND_ATTEMPTS) {
@@ -145,8 +147,9 @@ class MobileDataResetter(private val service: AccessibilityService) {
             }
             return
         }
-        Log.d(TAG, "Tile found, clicking (click #${clicks + 1})")
-        if (!tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        Log.d(TAG, "Tile found (enabled=${tile.isEnabled}, clickable=${tile.isClickable}), clicking (click #${clicks + 1})")
+        val clicked = click(tile)
+        if (!clicked) {
             attempts++
             if (attempts > MAX_FIND_ATTEMPTS) finish(notFound) else handler.postDelayed(tick, POLL_MS)
             return
@@ -171,11 +174,67 @@ class MobileDataResetter(private val service: AccessibilityService) {
         when {
             attempts == 4 -> {
                 // El primer toque pudo no registrarse: volver a pulsar una vez
-                findTile()?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                findTile()?.let { click(it) }
                 handler.postDelayed(tick, VERIFY_MS)
             }
             attempts > 8 -> finish(failure)
             else -> handler.postDelayed(tick, VERIFY_MS)
+        }
+    }
+
+    /**
+     * Pulsa el icono. One UI no atiende la acción estándar de clic en los iconos
+     * del panel rápido (devuelve false), así que se usa un toque en el centro del icono.
+     */
+    private fun click(node: AccessibilityNodeInfo): Boolean {
+        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            Log.d(TAG, "Clicked with ACTION_CLICK")
+            return true
+        }
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) {
+            Log.d(TAG, "ACTION_CLICK failed and the tile has no bounds")
+            return false
+        }
+        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        val dispatched = service.dispatchGesture(gesture, null, null)
+        Log.d(TAG, "ACTION_CLICK failed; tap at ${bounds.centerX()},${bounds.centerY()} dispatched=$dispatched")
+        return dispatched
+    }
+
+    /** Diagnóstico: qué ventanas ve el servicio y qué textos tiene el panel */
+    private fun logWindows() {
+        try {
+            val windows = service.windows
+            Log.d(TAG, "Windows seen: ${windows.size}")
+            for (w in windows) {
+                val root = w.root
+                Log.d(
+                    TAG,
+                    "  window id=${w.id} type=${w.type} layer=${w.layer} " +
+                        "pkg=${root?.packageName} children=${root?.childCount} title=${w.title}"
+                )
+                if (root?.packageName?.toString() == SYSTEM_UI) {
+                    val labels = mutableListOf<String>()
+                    collectLabels(root, labels)
+                    Log.d(TAG, "  systemui labels (${labels.size}): ${labels.take(40)}")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not log windows", e)
+        }
+    }
+
+    private fun collectLabels(node: AccessibilityNodeInfo, out: MutableList<String>) {
+        val label = listOfNotNull(node.text, node.contentDescription).joinToString(" ") { it.toString() }
+        if (label.isNotBlank()) out.add(label)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectLabels(child, out)
         }
     }
 

@@ -15,7 +15,9 @@ import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
+import '../models/voice_log_entry.dart';
 import '../services/mobile_data_service.dart';
+import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
 import '../services/tts/tts_service.dart';
@@ -80,6 +82,49 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
   final MobileDataService _mobileData;
+
+  /// Registro de las peticiones de voz (opcional)
+  final VoiceCommandLog? _log;
+
+  // ---- Petición de voz en curso (para el registro) ----
+  bool _attemptOnline = true;
+  String _attemptEngine = 'elevenlabs';
+  String _attemptParsedBy = 'local';
+  VoiceOutcome _attemptOutcome = VoiceOutcome.success;
+  String? _attemptReason;
+  DateTime? _attemptReleasedAt;
+
+  /// Anota cómo va la petición actual. Un fallo no lo pisa un éxito posterior
+  void _note(VoiceOutcome outcome, [String? reason]) {
+    _attemptOutcome = outcome;
+    _attemptReason = reason;
+  }
+
+  /// Guarda la petición en el registro (no espera ni lanza errores)
+  void _record({
+    required String transcript,
+    required String command,
+    String? parsedBy,
+    VoiceOutcome? outcome,
+    String? reason,
+    bool? online,
+    String? engine,
+  }) {
+    final log = _log;
+    if (log == null) return;
+    final released = _attemptReleasedAt;
+    unawaited(log.record(VoiceLogEntry(
+      at: DateTime.now().toUtc(),
+      transcript: transcript,
+      online: online ?? _attemptOnline,
+      engine: engine ?? _attemptEngine,
+      parsedBy: parsedBy ?? _attemptParsedBy,
+      command: command,
+      outcome: outcome ?? _attemptOutcome,
+      reason: reason ?? _attemptReason,
+      durationMs: released == null ? null : DateTime.now().difference(released).inMilliseconds,
+    )));
+  }
 
   /// Motor que está escuchando ahora (ElevenLabs u on-device)
   SpeechRecognizer? _activeRecognizer;
@@ -152,6 +197,7 @@ class VoiceCommandProvider extends ChangeNotifier {
     ConnectivityService? connectivityService,
     OnDeviceSpeechService? onDeviceSpeechService,
     MobileDataService? mobileDataService,
+    VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
     Duration reconnectionCheckEvery = const Duration(seconds: 4),
     Duration finalWaitCloud = const Duration(seconds: 3),
@@ -164,6 +210,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         _connectivity = connectivityService,
         _onDeviceService = onDeviceSpeechService,
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
+        _log = voiceCommandLog,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
@@ -261,6 +308,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         name: 'VoiceCommandProvider',
         error: e,
       );
+      _note(VoiceOutcome.failed, 'whatsapp_error');
       _pendingError = e;
       notifyListeners();
       return false;
@@ -278,12 +326,14 @@ class VoiceCommandProvider extends ChangeNotifier {
   Future<void> _openFromDeviceContacts(String name) async {
     final device = _deviceContactsProvider;
     if (device == null) {
+      _note(VoiceOutcome.failed, 'contact_not_found');
       await _say('No encontré a $name.', show: true);
       return;
     }
 
     await device.ensureLoaded();
     if (!device.hasAccess) {
+      _note(VoiceOutcome.failed, 'contacts_permission');
       await _ttsService.speak(
         'Para buscar a $name necesito ver tus contactos. '
         'Te llevo a Mis contactos para dar el permiso.',
@@ -311,6 +361,7 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
 
     if (matches.isEmpty) {
+      _note(VoiceOutcome.failed, 'contact_not_found');
       await _say('No encontré a $name en tus contactos.', show: true);
       return;
     }
@@ -332,6 +383,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       return;
     }
 
+    _note(VoiceOutcome.success, only != null ? 'multiple_numbers' : 'ambiguous');
     await _ttsService.speak(
       only != null
           ? '${only.name} tiene varios números. Elige cuál usar.'
@@ -375,6 +427,9 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       final result = await _mobileData.reset();
       developer.log('Mobile data reset: $result', name: 'VoiceCommandProvider');
+      if (result != MobileDataResetResult.ok && result != MobileDataResetResult.wasOff) {
+        _note(VoiceOutcome.failed, result.name);
+      }
 
       switch (result) {
         case MobileDataResetResult.ok:
@@ -497,6 +552,9 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       _currentTranscript = '';
       _errorMessage = null;
+      _attemptOnline = !isOffline;
+      _attemptEngine = isOffline ? 'on_device' : 'elevenlabs';
+      _attemptReleasedAt = null;
 
       // Sin internet: avisar (la primera vez) o usar el reconocimiento del teléfono
       if (isOffline) {
@@ -579,6 +637,16 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// ElevenLabs (o el motor del teléfono) no está disponible
   Future<void> _onRecognizerUnavailable(SpeechRecognizer recognizer) async {
+    final cloud = identical(recognizer, _sttService);
+    _record(
+      transcript: '',
+      command: 'none',
+      parsedBy: 'none',
+      outcome: VoiceOutcome.failed,
+      reason: cloud ? 'stt_unavailable' : 'on_device_unavailable',
+      online: false,
+      engine: cloud ? 'elevenlabs' : 'on_device',
+    );
     await _closeRecognizer();
     if (identical(recognizer, _sttService)) {
       // Fallo de red: el botón pasa a naranja y se avisa de la alternativa
@@ -597,6 +665,18 @@ class VoiceCommandProvider extends ChangeNotifier {
   Future<void> _startOffline() async {
     final onDevice = _onDeviceService;
     final onDeviceReady = onDevice != null && await onDevice.isAvailable();
+
+    if (!_offlineNoticeGiven || !onDeviceReady) {
+      _record(
+        transcript: '',
+        command: 'none',
+        parsedBy: 'none',
+        outcome: VoiceOutcome.failed,
+        reason: onDeviceReady ? 'offline_notice' : 'offline_no_voice',
+        online: false,
+        engine: 'on_device',
+      );
+    }
 
     if (!_offlineNoticeGiven) {
       _offlineNoticeGiven = true;
@@ -670,11 +750,13 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
 
     _cancelTimeout();
+    _attemptReleasedAt = DateTime.now();
 
     // Cambiar INMEDIATAMENTE a estado de espera para feedback visual
     _setState(VoiceCommandState.waitingTranscription);
 
     final recognizer = _activeRecognizer ?? _sttService;
+    _attemptEngine = identical(recognizer, _sttService) ? 'elevenlabs' : 'on_device';
 
     // Enviar commit ANTES de cerrar el stream
     await recognizer.stopListening();
@@ -695,6 +777,13 @@ class VoiceCommandProvider extends ChangeNotifier {
       await _processTranscript(_currentTranscript);
     } else if (_currentTranscript.isEmpty) {
       developer.log('No transcription received', name: 'VoiceCommandProvider');
+      _record(
+        transcript: '',
+        command: 'none',
+        parsedBy: 'none',
+        outcome: VoiceOutcome.notUnderstood,
+        reason: 'no_transcript',
+      );
       _setState(VoiceCommandState.idle);
     } else if (_state == VoiceCommandState.waitingTranscription) {
       _setState(VoiceCommandState.idle);
@@ -728,6 +817,9 @@ class VoiceCommandProvider extends ChangeNotifier {
     _cancelTimeout();
 
     _setState(VoiceCommandState.processing);
+    _attemptParsedBy = 'local';
+    _attemptOutcome = VoiceOutcome.success;
+    _attemptReason = null;
 
     try {
       // Paso 1: Parser local de keywords (rápido, <50ms)
@@ -748,6 +840,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         final llmCommand = await _llmParserService!.parse(transcript);
         if (llmCommand != null && llmCommand.type != CommandType.unknown) {
           command = llmCommand;
+          _attemptParsedBy = 'llm';
           developer.log(
             'LLM parsed command: ${command.type} with params: ${command.parameters}',
             name: 'VoiceCommandProvider',
@@ -764,9 +857,16 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       // Ejecutar comando
       await _executeCommand(command);
+      _record(transcript: transcript, command: command.type.name);
 
       _setState(VoiceCommandState.idle);
     } catch (e, stackTrace) {
+      _record(
+        transcript: transcript,
+        command: _lastCommand?.type.name ?? 'unknown',
+        outcome: VoiceOutcome.failed,
+        reason: 'exception',
+      );
       developer.log(
         'Error processing command',
         name: 'VoiceCommandProvider',
@@ -1100,6 +1200,7 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       // Conversación Rechazada (NUEVO)
       case CommandType.conversationRejected:
+        _note(VoiceOutcome.notUnderstood, 'conversation_rejected');
 
         await _ttsService.speak(
           'Hola. No puedo mantener conversaciones, pero puedo ayudarte con comandos. '
@@ -1119,6 +1220,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.unknown:
+        _note(VoiceOutcome.notUnderstood, 'unknown');
 
         _incrementUnknownCounter();
 

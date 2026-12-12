@@ -213,6 +213,16 @@ class HomeMenu {
       icon: Icons.settings,
       color: AppColors.settings,
       entries: [
+        // Primera opción a propósito: pasa a menudo (el teléfono no recupera la señal al
+        // salir del wifi) y tiene que ser lo más fácil de encontrar
+        MenuEntry.single(MenuAction(
+          label: 'Reiniciar datos móviles',
+          icon: Icons.signal_cellular_alt,
+          command: CommandType.resetMobileData,
+          hint: 'Toca dos veces para apagar y volver a encender los datos móviles '
+              'y recuperar la señal. No toques el teléfono mientras lo hace',
+          voicePhrase: 'resetea los datos móviles',
+        )),
         MenuEntry(
           label: 'Volumen de la voz',
           icon: Icons.volume_up,
@@ -257,7 +267,6 @@ class HomeMenu {
           hint: 'Toca dos veces para cambiar los colores de la pantalla',
           voicePhrase: 'alto contraste',
         )),
-        // Al final, para no cambiar los números que ya conoce el usuario
         MenuEntry(
           label: 'Velocidad de la voz',
           icon: Icons.speed,
@@ -280,15 +289,6 @@ class HomeMenu {
             ),
           ],
         ),
-        // Para cuando el teléfono no recupera la señal al salir del wifi
-        MenuEntry.single(MenuAction(
-          label: 'Reiniciar datos móviles',
-          icon: Icons.signal_cellular_alt,
-          command: CommandType.resetMobileData,
-          hint: 'Toca dos veces para apagar y volver a encender los datos móviles '
-              'y recuperar la señal. No toques el teléfono mientras lo hace',
-          voicePhrase: 'resetea los datos móviles',
-        )),
       ],
     ),
   ];

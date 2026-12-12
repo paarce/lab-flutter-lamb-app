@@ -28,15 +28,18 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 3 → 1 | Abrir WhatsApp | "abrir WhatsApp" |
 | 3 → 2 | Mis contactos (chats recientes y búsqueda en la agenda del teléfono) | "mis contactos". Además, sin botón: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese contacto (ver [FUNCIONALIDAD_5.1](./FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md)) |
 | **4** | **Configuración** | |
-| 4 → 1 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |
-| 4 → 2 | Volumen máximo | "volumen al máximo" |
-| 4 → 3 | Silencio (deja la voz al 10 %) | "silencio" |
-| 4 → 4 | Alto contraste | "alto contraste" |
-| 4 → 5 | Velocidad de la voz: **Más lenta** / **Más rápida** | "habla más despacio" / "habla más rápido" |
+| 4 → 1 | **Reiniciar datos móviles** (apaga y vuelve a encender los datos para recuperar la señal; ver [FUNCIONALIDAD_9](./manual-test-cases/FUNCIONALIDAD_9_REINICIAR_DATOS_MOVILES.md)) | "resetea los datos móviles" |
+| 4 → 2 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |
+| 4 → 3 | Volumen máximo | "volumen al máximo" |
+| 4 → 4 | Silencio (deja la voz al 10 %) | "silencio" |
+| 4 → 5 | Alto contraste | "alto contraste" |
+| 4 → 6 | Velocidad de la voz: **Más lenta** / **Más rápida** | "habla más despacio" / "habla más rápido" |
+
+> **Cambio del 12 dic 2026:** "Reiniciar datos móviles" pasó a ser la **primera** opción de Configuración (es algo que pasa a menudo y debe ser lo más accesible). Las demás bajaron un número: el volumen, que era 4 → 1, ahora es 4 → 2, etc. Quien ya conociera los números antiguos debe saberlo.
 
 Solo por voz, sin botón: *"cancelar"*, *"gracias"*, *"adiós"*, *"volumen al 50 por ciento"*.
 
-> **Para familiares:** guarda esta tabla. Para ayudar por teléfono basta con decir *"toca el 4 y luego el 1"*.
+> **Para familiares:** guarda esta tabla. Para ayudar por teléfono basta con decir *"toca el 4 y luego el 1"* (reiniciar datos móviles).
 
 ## 3. Diseño
 
@@ -154,10 +157,10 @@ HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButto
 | B1 | P0 | 2 → 1 Qué hora es | La dice y la muestra en grande encima del botón de voz |
 | B2 | P0 | 3 → 1 Abrir WhatsApp (instalado) | Dice "Abriendo WhatsApp" y **se abre WhatsApp** |
 | B3 | P1 | 3 → 1 sin WhatsApp instalado | Diálogo accesible: *"WhatsApp no está instalado..."* |
-| B4 | P0 | 4 → 3 Silencio | *"Voz al mínimo, 10 por ciento..."* y se sigue oyendo la app |
-| B5 | P0 | 4 → 1 **Bajar** varias veces | Baja de 10 en 10 y se detiene en 10 %: *"La voz ya está al mínimo"* |
-| B6 | P1 | 4 → 1 **Subir** | *"Volumen al X por ciento"*, también visible |
-| B7 | P0 | 4 → 4 Alto contraste | Fondo negro, botones negros con borde blanco y texto amarillo; los números siguen visibles |
+| B4 | P0 | 4 → 4 Silencio | *"Voz al mínimo, 10 por ciento..."* y se sigue oyendo la app |
+| B5 | P0 | 4 → 2 **Bajar** varias veces | Baja de 10 en 10 y se detiene en 10 %: *"La voz ya está al mínimo"* |
+| B6 | P1 | 4 → 2 **Subir** | *"Volumen al X por ciento"*, también visible |
+| B7 | P0 | 4 → 5 Alto contraste | Fondo negro, botones negros con borde blanco y texto amarillo; los números siguen visibles |
 | B8 | P1 | Volver tras ver la hora | La respuesta en grande desaparece |
 
 ### C. TalkBack 🦻
@@ -166,7 +169,7 @@ HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButto
 |---|---|---|---|
 | C1 | P0 | Deslizar por la home | *"¿Qué necesitas?"*, *"Opción 1, Asistencia. Toca dos veces para ver: compartir pantalla, tutorial y leer mis fotos"*... en orden 1 a 4, después el botón de voz |
 | C2 | P0 | Doble toque en Opción 2 | Abre Información; la app **no** lee el resumen (lo hace TalkBack) |
-| C3 | P0 | En Configuración | *"Opción 1, Volumen de la voz"*, luego *"Bajar volumen"* y *"Subir volumen"* como botones separados |
+| C3 | P0 | En Configuración | *"Opción 1, Reiniciar datos móviles"*, *"Opción 2, Volumen de la voz"*, luego *"Bajar volumen"* y *"Subir volumen"* como botones separados |
 | C4 | P1 | Botón Volver | *"Volver. Toca dos veces para volver al menú principal"* |
 
 ### D. Voz

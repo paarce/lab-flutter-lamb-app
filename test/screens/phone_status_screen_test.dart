@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/models/phone_check.dart';
 import 'package:lamb/providers/phone_status_provider.dart';
+import 'package:lamb/models/voice_log_entry.dart';
 import 'package:lamb/screens/phone_status_screen.dart';
+import 'package:lamb/services/voice_command_log.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/phone_status_fakes.dart';
+import '../helpers/voice_log_fakes.dart';
 
 void main() {
   late FakePhoneStatusService service;
@@ -156,5 +159,67 @@ void main() {
     await pumpScreen(tester, textScale: 1.5);
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('registro de comandos de voz', () {
+    late MemoryVoiceLogStore store;
+    late FakeVoiceLogUploader uploader;
+    late VoiceCommandLog voiceLog;
+
+    Future<void> pumpWithLog(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+
+      store = MemoryVoiceLogStore();
+      uploader = FakeVoiceLogUploader();
+      voiceLog = VoiceCommandLog(store: store, uploader: uploader);
+      await voiceLog.record(sampleEntry(transcript: 'abrir chat Ángela Cordero', outcome: VoiceOutcome.failed));
+      await voiceLog.record(sampleEntry(transcript: 'dime la hora'));
+
+      service = FakePhoneStatusService();
+      provider = PhoneStatusProvider(
+        service: service,
+        storage: MemoryPhoneStatusStorage(done: true),
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<PhoneStatusProvider>.value(value: provider),
+            ChangeNotifierProvider<VoiceCommandLog>.value(value: voiceLog),
+          ],
+          child: const MaterialApp(home: PhoneStatusScreen()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('explica qué se guarda, está apagado por defecto y muestra lo último', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpWithLog(tester);
+
+      expect(find.text('Registro de comandos de voz'), findsOneWidget);
+      expect(find.textContaining('nombres de contactos'), findsOneWidget);
+      expect(find.text('Guardados en este teléfono: 2'), findsOneWidget);
+      expect(find.textContaining('"dime la hora"'), findsOneWidget);
+      expect(find.textContaining('"abrir chat Ángela Cordero"'), findsOneWidget);
+      expect(find.textContaining('falló'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('el interruptor activa la subida y se recuerda', (tester) async {
+      await pumpWithLog(tester);
+
+      await tester.ensureVisible(find.byType(Switch));
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      await tester.pump();
+
+      expect(voiceLog.remoteEnabled, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(uploader.uploaded, hasLength(2), reason: 'envía lo que ya estaba guardado');
+    });
   });
 }

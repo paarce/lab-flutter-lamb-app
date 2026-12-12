@@ -1,0 +1,84 @@
+# Registro de comandos de voz
+
+Para la fase de pruebas: saber **qué se pide por voz, si se entiende y si funciona**, con o
+sin internet. Así se distingue "el contacto no existe" de "somos demasiado estrictos
+comparando nombres", o ver qué frases (como "resetea los datos móviles") no le salen
+naturales al usuario.
+
+## Qué se registra (por cada petición de voz)
+
+| Campo | Valores | Para qué sirve |
+|---|---|---|
+| `transcript` | Lo que se transcribió, tal cual | Ver qué dijo (y cómo lo oyó el motor). Vacío si no se oyó nada |
+| `online` | `true` / `false` | Si había internet al hablar |
+| `engine` | `elevenlabs` / `on_device` | Quién transcribió: la nube o la voz del teléfono |
+| `parsedBy` | `local` / `llm` / `none` | Quién interpretó: palabras clave, la IA de respaldo, o nadie. Las frases `llm` **no** funcionan sin internet: candidatas a añadir al parser local |
+| `command` | `getTime`, `openWhatsApp`, `unknown`, `none`… | Qué entendió |
+| `outcome` | `success` / `notUnderstood` / `failed` | Resultado |
+| `reason` | ver abajo | Motivo del fallo (o dato útil si fue bien) |
+| `durationMs` | ms | Desde que suelta el botón hasta que termina |
+| `at` | fecha UTC | Cuándo |
+| `installId` | 24 caracteres al azar | Separa a cada tester. No identifica a nadie |
+
+Solo la **voz**: las pulsaciones de los botones del menú no se registran.
+
+### Valores de `reason`
+- **Fallos:** `contact_not_found` (no está en la agenda ni tras recargarla), `contacts_permission`,
+  `whatsapp_error`, `stt_unavailable` (no se pudo conectar con la voz en la nube),
+  `on_device_unavailable`, `offline_notice` (pulsó sin internet: solo se le avisó),
+  `offline_no_voice` (sin internet y sin voz del teléfono), `exception`, y los de datos
+  móviles (`tileNotFound`, `toggleFailed`, `serviceOff`, `leftOff`…).
+- **No entendido:** `unknown`, `conversation_rejected`, `no_transcript` (soltó sin decir nada).
+- **Éxito con dato:** `ambiguous` (varios contactos: se le llevó a elegir), `multiple_numbers`.
+
+## Dónde se guarda
+- **En el teléfono, siempre:** los últimos **500** (caja Hive `voice_log`).
+- **En Firestore, solo si quien ayuda lo activa:** colección `voice_logs`. Interruptor
+  **Estado del teléfono → Registro de comandos de voz → "Enviar el registro para las pruebas"**.
+  Apagado por defecto. Al encenderlo se envía también lo que ya estaba guardado (una sola vez).
+  Sin internet, Firestore guarda la escritura y la envía al volver la conexión.
+- La propia pantalla muestra cuántos hay guardados y los **últimos 5**.
+
+## Reglas de Firestore (hay que pegarlas en la consola)
+Añade este bloque dentro de `match /databases/{database}/documents { ... }`, junto a las
+reglas que ya tengas (por ejemplo las de `remote_sessions`). Permite **crear** registros con
+la forma esperada y **nadie puede leerlos desde la app**; tú los lees desde la consola de
+Firebase (la consola no pasa por las reglas):
+
+```
+match /voice_logs/{logId} {
+  allow create: if request.resource.data.keys().hasOnly([
+        'at', 'transcript', 'online', 'engine', 'parsedBy', 'command',
+        'outcome', 'reason', 'durationMs', 'installId', 'receivedAt'
+      ])
+      && request.resource.data.transcript is string
+      && request.resource.data.transcript.size() <= 300
+      && request.resource.data.installId is string
+      && request.resource.data.installId.size() == 24;
+  allow read, update, delete: if false;
+}
+```
+Mientras las reglas actuales sigan abiertas (hasta ~15 ene 2027) la subida también
+funcionaría, pero conviene dejar esto puesto cuanto antes.
+
+## Cómo revisarlo
+Firebase Console → Firestore → `voice_logs`. Filtros útiles:
+- `outcome != success` ordenado por `at`: lo que falla o no se entiende.
+- `reason == contact_not_found`: mirar el `transcript` y comparar con la agenda (¿nombre mal oído o contacto inexistente?).
+- `parsedBy == llm`: frases que solo funcionaron gracias a la IA → añadirlas al parser local.
+- `online == false`: cómo se comporta la voz del teléfono sin internet.
+- `command == unknown`: frases que la gente dice y no tenemos → ¿nuevo comando o sinónimo?
+
+Pásame las frases y los motivos y ajusto el parser.
+
+## Privacidad
+- Lo que el usuario dice **puede incluir nombres de familiares**. Por eso la subida es opcional,
+  está apagada de serie y se explica en la pantalla donde se activa.
+- El `installId` es aleatorio, se genera en el teléfono y no se relaciona con ninguna cuenta.
+- Declaración de privacidad actualizada en `CLAUDE.md` (sección Google Play).
+- Antes de repartir la app a testers, hay que **decirles** que existe y pedirles que lo acepten.
+- Para borrar los datos de un tester: filtrar por su `installId` en la consola y eliminar.
+
+## Pendiente
+- Exportar los registros a un archivo (CSV) para analizarlos fuera de la consola.
+- Fecha de caducidad automática de los registros (TTL de Firestore) si se mantiene mucho tiempo.

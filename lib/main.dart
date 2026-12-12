@@ -17,6 +17,7 @@ import 'services/phone_status_service.dart';
 import 'services/connectivity_service.dart';
 import 'services/elevenlabs_service.dart';
 import 'services/on_device_speech_service.dart';
+import 'services/voice_command_log.dart';
 import 'firebase_options.dart';
 import 'services/firebase_signaling_service.dart';
 import 'services/error_handler_service.dart';
@@ -175,6 +176,11 @@ class MyApp extends StatelessWidget {
           create: (_) => ThemeProvider(),
         ),
 
+        // Registro de peticiones de voz (en el teléfono; subida a Firestore opcional)
+        ChangeNotifierProvider<VoiceCommandLog>(
+          create: (_) => VoiceCommandLog()..init(),
+        ),
+
         // Voice command provider (with LLM fallback for natural language parsing)
         ChangeNotifierProvider<VoiceCommandProvider>(
           create: (context) => VoiceCommandProvider(
@@ -185,6 +191,7 @@ class MyApp extends StatelessWidget {
             whatsAppService: context.read<WhatsAppService>(),
             llmParserService: context.read<LLMParserService>(),
             connectivityService: context.read<ConnectivityService>(),
+            voiceCommandLog: context.read<VoiceCommandLog>(),
             onDeviceSpeechService: context.read<OnDeviceSpeechService>(),
             contactsProvider: context.read<ContactsProvider>(),
             deviceContactsProvider: context.read<DeviceContactsProvider>(),
