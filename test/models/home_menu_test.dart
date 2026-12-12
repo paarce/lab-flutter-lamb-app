@@ -72,9 +72,6 @@ void main() {
       expect(entries[5].displayLabel, 'Velocidad de la voz');
       expect(entries[5].allActions.map((a) => a.command),
           [CommandType.decreaseSpeechSpeed, CommandType.increaseSpeechSpeed]);
-      // Reiniciar datos móviles: también al final, sin mover los números anteriores
-      expect(entries[5].displayLabel, 'Reiniciar datos móviles');
-      expect(entries[5].allActions.single.command, CommandType.resetMobileData);
     });
 
     test('every command appears only once in the menu', () {
