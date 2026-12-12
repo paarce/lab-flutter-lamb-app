@@ -201,6 +201,32 @@ void main() {
       expect(command.parameters?['contact'], isNull);
     });
 
+    group('resetMobileData command', () {
+      for (final phrase in [
+        'resetea los datos móviles',
+        'Resetea los datos móviles.',
+        'resetear datos móviles',
+        'reinicia los datos',
+        'reiniciar los datos móviles',
+        'reinicia el internet',
+        'reiniciar mis datos',
+        'resetea la señal',
+        'reconecta los datos',
+        'apaga y enciende los datos',
+        'apagar y encender los datos móviles',
+      ]) {
+        test('"$phrase"', () {
+          expect(NLPParser.parse(phrase).type, CommandType.resetMobileData);
+        });
+      }
+
+      test('no confunde otras frases con datos o internet', () {
+        for (final phrase in ['qué hora es', 'cuánta batería tengo', 'abrir chat Juan', 'volumen al máximo']) {
+          expect(NLPParser.parse(phrase).type, isNot(CommandType.resetMobileData), reason: phrase);
+        }
+      });
+    });
+
     test('el STT añade puntuación: no es parte del nombre', () {
       for (final (phrase, name) in [
         ('Abre el chat de Ángela Cordero.', 'ángela cordero'),

@@ -9,6 +9,21 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 📇 Contactos guardados con la app abierta
+- Si un comando de voz no encuentra a un contacto ("abrir chat Pedro"), antes de decir que no existe la app **vuelve a leer la agenda del teléfono y busca otra vez**. Solo si sigue sin aparecer dice "No encontré a Pedro en tus contactos". Antes la agenda se leía una vez al abrir la app y había que cerrarla y abrirla para ver un contacto recién guardado
+- Solo recarga cuando no hay resultados: si el contacto ya estaba, no vuelve a leer la agenda
+- La pantalla **Buscar contacto** también vuelve a leer la agenda cada vez que se abre
+
+### 📱 Reiniciar datos móviles por voz (sin internet)
+- Nuevo comando **"resetea los datos móviles"** (también "reinicia los datos", "reinicia el internet", "apaga y enciende los datos"...) y botón en **Configuración → 6 · Reiniciar datos móviles**. Para cuando el teléfono no recupera la señal al salir del wifi
+- Lo entiende el parser local: **funciona sin internet**. La IA de respaldo también lo conoce
+- La voz avisa **antes**: "Voy a reiniciar los datos móviles. No toques ni apagues el teléfono: tarda unos segundos." y **después**: "Listo. Los datos móviles se reiniciaron con éxito." Si estaban apagados solo los enciende
+- Cómo: Android no deja a una app tocar los datos móviles, así que el servicio de accesibilidad abre el panel rápido y pulsa el icono "Datos móviles" (apaga, espera 3 s, enciende; comprueba el estado leyendo el ajuste del sistema). Si el icono está en otra página del panel, la desliza. Solo actúa cuando el usuario lo pide (`MobileDataResetter.kt`)
+- Tras reiniciar comprueba la conexión durante unos segundos y avisa si "Ya tienes internet" o "Todavía no hay señal"
+- Fallos con mensaje claro: sin accesibilidad (remite a quien ayuda), icono no encontrado, datos que quedan apagados, iPhone
+- La descripción del servicio de accesibilidad en Ajustes menciona esta función
+- **Sin verificar en dispositivo** (ver `FUNCIONALIDAD_9_REINICIAR_DATOS_MOVILES.md`)
+
 ### 📶 Comandos de voz sin internet
 - El **botón de voz se pone naranja** (icono wifi tachado, "Sin internet. Mantén para hablar") cuando no hay conexión de verdad; `ConnectivityService` comprueba el servidor de voz cada 15 s, al volver a la app y cuando falla la conexión de voz (cubre wifi sin salida)
 - **Antes** el fallo de red se tragaba en silencio: la pantalla seguía en "escuchando" y al soltar no pasaba nada. **Ahora**, la primera vez sin internet la voz explica qué hay y recuerda los botones numerados; no se repite en cada intento

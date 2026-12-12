@@ -15,6 +15,7 @@ import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
+import '../services/mobile_data_service.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
 import '../services/tts/tts_service.dart';
@@ -77,6 +78,9 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Reconocimiento de voz del teléfono, para cuando no hay internet
   final OnDeviceSpeechService? _onDeviceService;
 
+  /// Reinicia los datos móviles (comando "resetea los datos móviles")
+  final MobileDataService _mobileData;
+
   /// Motor que está escuchando ahora (ElevenLabs u on-device)
   SpeechRecognizer? _activeRecognizer;
 
@@ -91,6 +95,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   final Duration _connectingNoticeDelay;
 
   /// Espera de la transcripción final tras soltar el botón (ElevenLabs / teléfono)
+  final Duration _reconnectionCheckEvery;
   final Duration _finalWaitCloud;
   final Duration _finalWaitLocal;
 
@@ -146,15 +151,19 @@ class VoiceCommandProvider extends ChangeNotifier {
     DeviceContactsProvider? deviceContactsProvider,
     ConnectivityService? connectivityService,
     OnDeviceSpeechService? onDeviceSpeechService,
+    MobileDataService? mobileDataService,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
+    Duration reconnectionCheckEvery = const Duration(seconds: 4),
     Duration finalWaitCloud = const Duration(seconds: 3),
     Duration finalWaitLocal = const Duration(milliseconds: 1200),
   })  : _connectingNoticeDelay = connectingNoticeDelay,
+        _reconnectionCheckEvery = reconnectionCheckEvery,
         _finalWaitCloud = finalWaitCloud,
         _finalWaitLocal = finalWaitLocal,
         _sttService = sttService,
         _connectivity = connectivityService,
         _onDeviceService = onDeviceSpeechService,
+        _mobileData = mobileDataService ?? PlatformMobileDataService(),
         _ttsService = ttsService,
         _themeProvider = themeProvider,
         _systemInfoService = systemInfoService,
@@ -263,7 +272,8 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// - Un contacto con un número claro (su único móvil) → abre el chat.
   /// - Varios contactos con ese nombre, o un contacto con varios números sin
   ///   móvil → abre la pantalla de búsqueda ya filtrada para elegir.
-  /// - Sin resultados → lo dice y lo deja visible.
+  /// - Sin resultados → recarga la agenda (por si se guardó con la app abierta) y busca
+  ///   otra vez; si sigue sin aparecer, lo dice y lo deja visible.
   /// - Sin permiso → lo explica y lleva a "Mis contactos", que lo pide.
   Future<void> _openFromDeviceContacts(String name) async {
     final device = _deviceContactsProvider;
@@ -282,11 +292,23 @@ class VoiceCommandProvider extends ChangeNotifier {
       return;
     }
 
-    final matches = device.search(name);
+    var matches = device.search(name);
     developer.log(
       'Device contacts matching "$name": ${matches.length}',
       name: 'VoiceCommandProvider',
     );
+
+    // La agenda se carga una vez y queda en memoria: si el usuario guardó el
+    // contacto con la app abierta, no aparece. Antes de decir que no existe,
+    // se vuelve a leer la agenda del teléfono y se busca de nuevo.
+    if (matches.isEmpty) {
+      await device.reload();
+      matches = device.search(name);
+      developer.log(
+        'Device contacts matching "$name" after reloading the agenda: ${matches.length}',
+        name: 'VoiceCommandProvider',
+      );
+    }
 
     if (matches.isEmpty) {
       await _say('No encontré a $name en tus contactos.', show: true);
@@ -334,6 +356,80 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
+  /// teléfono busque señal otra vez.
+  ///
+  /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
+  /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
+  /// sin internet: el comando lo entiende el parser local.
+  Future<void> _resetMobileData() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say(
+        'Voy a reiniciar los datos móviles. No toques ni apagues el teléfono: '
+        'tarda unos segundos.',
+        show: true,
+      );
+
+      final result = await _mobileData.reset();
+      developer.log('Mobile data reset: $result', name: 'VoiceCommandProvider');
+
+      switch (result) {
+        case MobileDataResetResult.ok:
+          await _say('Listo. Los datos móviles se reiniciaron con éxito.', show: true);
+          unawaited(_announceReconnection());
+        case MobileDataResetResult.wasOff:
+          await _say('Los datos móviles estaban apagados. Ya los he encendido.', show: true);
+          unawaited(_announceReconnection());
+        case MobileDataResetResult.serviceOff:
+          await _say(
+            'Para hacer esto necesito el permiso de accesibilidad. '
+            'Pide a un familiar que lo active en Estado del teléfono.',
+            show: true,
+          );
+        case MobileDataResetResult.leftOff:
+          await _say(
+            'Atención: los datos móviles se han quedado apagados. '
+            'Enciéndelos desde la parte de arriba de la pantalla, o pide ayuda a un familiar.',
+            show: true,
+          );
+        case MobileDataResetResult.busy:
+          await _say('Ya lo estoy haciendo. Espera un momento.', show: true);
+        case MobileDataResetResult.unsupported:
+          await _say('Esto solo funciona en teléfonos Android.', show: true);
+        case MobileDataResetResult.panelFailed:
+        case MobileDataResetResult.tileNotFound:
+        case MobileDataResetResult.toggleFailed:
+        case MobileDataResetResult.unreadable:
+        case MobileDataResetResult.timeout:
+          await _say(
+            'No he podido reiniciar los datos móviles. Pide ayuda a un familiar.',
+            show: true,
+          );
+      }
+    } finally {
+      _setState(VoiceCommandState.idle);
+    }
+  }
+
+  /// Tras reiniciar, la señal tarda unos segundos en volver: se comprueba la
+  /// conexión y se avisa si ya hay internet (sin interrumpir si el usuario ya
+  /// está usando otra cosa).
+  Future<void> _announceReconnection() async {
+    final connectivity = _connectivity;
+    if (connectivity == null) return;
+    for (var i = 0; i < 4; i++) {
+      await Future.delayed(_reconnectionCheckEvery);
+      if (await connectivity.check()) {
+        if (!isBusy) await _say('Ya tienes internet.', show: true);
+        return;
+      }
+    }
+    if (!isBusy) {
+      await _say('Todavía no hay señal. Puede tardar un poco más.', show: true);
+    }
   }
 
   /// Hace la voz más lenta o más rápida un nivel, y lo dice **ya con la nueva
@@ -963,6 +1059,11 @@ class VoiceCommandProvider extends ChangeNotifier {
           );
           await _ttsService.speak('No pude obtener la fecha');
         }
+        break;
+
+      case CommandType.resetMobileData:
+        await _resetMobileData();
+        _resetUnknownCounter();
         break;
 
       case CommandType.getBatteryLevel:

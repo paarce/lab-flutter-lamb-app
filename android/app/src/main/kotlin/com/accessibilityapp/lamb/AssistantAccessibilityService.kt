@@ -20,6 +20,8 @@ import android.view.accessibility.AccessibilityNodeInfo
  * It also accepts the system "share your screen" dialog for this app, so a
  * person with low vision does not have to operate it (see armCaptureAutoAccept).
  *
+ * It can also restart mobile data on request (see MobileDataResetter).
+ *
  * Security & Privacy:
  * - Taps only during active remote sessions, sent by the helper
  * - Reads other windows ONLY for ~15 s after the user asks to share the
@@ -86,6 +88,9 @@ class AssistantAccessibilityService : AccessibilityService() {
 
     /** Pasos del diálogo: elegir "toda la pantalla" y confirmar */
     private enum class Step { OPEN_MODE_MENU, PICK_ENTIRE_SCREEN, CONFIRM, DONE }
+
+    /** Reinicia los datos móviles pulsando el icono del panel rápido (a petición del usuario) */
+    val mobileDataResetter: MobileDataResetter by lazy { MobileDataResetter(this) }
 
     private var step = Step.OPEN_MODE_MENU
     private var lastActionAt = 0L

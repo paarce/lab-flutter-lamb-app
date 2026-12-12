@@ -186,6 +186,8 @@ class LLMParserService {
         return CommandType.getDate;
       case 'get_battery':
         return CommandType.getBatteryLevel;
+      case 'reset_mobile_data':
+        return CommandType.resetMobileData;
 
       // Social (NUEVO)
       case 'thank_you':

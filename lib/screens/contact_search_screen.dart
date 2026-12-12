@@ -52,7 +52,9 @@ class _ContactSearchScreenState extends State<ContactSearchScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<DeviceContactsProvider>().ensureLoaded();
+      // Se vuelve a leer la agenda al abrir: un contacto guardado con la app
+      // abierta tiene que aparecer sin reiniciarla
+      context.read<DeviceContactsProvider>().refresh();
       context.read<TTSService>().speak(
             _query.isEmpty
                 ? 'Busca un contacto de tu agenda.'

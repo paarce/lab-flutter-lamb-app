@@ -261,6 +261,15 @@ class NLPParser {
     'buen día',
   ];
 
+  /// "reinicia / resetea / reconecta los datos (móviles) / el internet / la señal",
+  /// "apaga y enciende los datos"
+  static final _resetMobileDataPattern = RegExp(
+    r'(?:reinicia\w*|reinicie\w*|resete\w*|reconect\w*|refresc\w*)\s+'
+    r'(?:(?:los|mis|el|la|mi|tus|tu)\s+)?(?:datos|internet|señal|senal|conexión|conexion)'
+    r'|(?:apaga\w*|apagar|desactiva\w*)\s+y\s+(?:enciende\w*|prende\w*|activa\w*|encender|prender)'
+    r'\s+(?:los\s+|mis\s+)?datos',
+  );
+
   /// Parsea texto reconocido por STT y retorna el comando identificado
   ///
   /// [recognizedText] Texto transcrito por el servicio de STT
@@ -276,6 +285,17 @@ class NLPParser {
     if (_matchesAny(normalized, _cancelKeywords)) {
       return VoiceCommand.now(
         type: CommandType.cancel,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 1b: reiniciar los datos móviles ("resetea los datos móviles").
+    // Va antes que los de sistema: no comparte palabras con ellos y es un
+    // comando que hace falta justo cuando no hay internet (lo entiende este
+    // parser local, sin la IA de respaldo).
+    if (_resetMobileDataPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.resetMobileData,
         originalText: recognizedText,
       );
     }

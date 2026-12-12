@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
         private const val WHATSAPP_CHANNEL = "com.accessibilityapp/whatsapp"
         private const val SYSTEM_INFO_CHANNEL = "com.accessibilityapp/system_info"
         private const val PHONE_STATUS_CHANNEL = "com.accessibilityapp/phone_status"
+        private const val NETWORK_CHANNEL = "com.accessibilityapp/network"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
     }
 
@@ -191,6 +192,25 @@ class MainActivity : FlutterActivity() {
                 "openBatterySettings" -> result.success(
                     startSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 )
+                else -> result.notImplemented()
+            }
+        }
+
+        // MethodChannel para reiniciar los datos móviles (accesibilidad pulsa el
+        // icono del panel rápido: Android no deja a una app tocar los datos)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            NETWORK_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "resetMobileData" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.success("service_off")
+                    } else {
+                        service.mobileDataResetter.run { code -> result.success(code) }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }

@@ -51,6 +51,7 @@ Sistema (NUEVO):
 - get_time: Obtener hora actual ("qué hora es")
 - get_date: Obtener fecha actual ("qué día es hoy")
 - get_battery: Obtener nivel de batería ("cuánta batería tengo")
+- reset_mobile_data: Reiniciar los datos móviles para recuperar la señal ("resetea los datos móviles", "reinicia el internet")
 
 Social (LIMITADO - SOLO ESTOS):
 - thank_you: Responder a agradecimiento ("gracias")
@@ -122,6 +123,7 @@ Sistema (NUEVO):
 - "qué día es hoy" → {"type": "get_date", "params": null}
 - "cuánta batería tengo" → {"type": "get_battery", "params": null}
 - "nivel de batería" → {"type": "get_battery", "params": null}
+- "resetea los datos móviles" → {"type": "reset_mobile_data", "params": null}
 
 Social (LIMITADO):
 - "gracias" → {"type": "thank_you", "params": null}
