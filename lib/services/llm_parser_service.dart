@@ -188,6 +188,8 @@ class LLMParserService {
         return CommandType.getBatteryLevel;
       case 'search_app':
         return CommandType.searchOnApp;
+      case 'start_the_day':
+        return CommandType.startTheDay;
       case 'reset_mobile_data':
         return CommandType.resetMobileData;
 

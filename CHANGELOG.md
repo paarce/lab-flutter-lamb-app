@@ -10,7 +10,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### ▶️ Buscar en YouTube por voz
-- Nuevo comando **"busca en YouTube recetas de arepas"** (también "pon en YouTube...", "quiero ver en YouTube...", "busca vídeos de...") y botón **Asistencia → 4 · Buscar en YouTube**. Abre la app de YouTube con los resultados; el usuario elige el vídeo
+- Nuevo comando **"busca en YouTube recetas de arepas"** (también "pon en YouTube...", "quiero ver en YouTube...", "busca vídeos de...") y botón **Asistencia → 5 · Buscar en YouTube** (al final de Asistencia, tras "Ponme al día", compartir pantalla, tutorial y leer mis fotos). Abre la app de YouTube con los resultados; el usuario elige el vídeo
 - La voz **repite lo entendido** antes de abrir (*"Buscando en YouTube: recetas de arepas"*) y se ve en pantalla. La puntuación que añade la transcripción y el "por favor" se quitan
 - Desde el botón, o diciendo solo "YouTube": pregunta *"¿Qué quieres buscar en YouTube?"* y **la siguiente frase es la búsqueda** (aunque contenga palabras de otros comandos, como "para" o "hora"). Solo vale un minuto y se cancela con "cancelar", "no" o "nada"
 - Lo que se busca puede contener cualquier palabra clave sin dispararse otro comando: la búsqueda se comprueba **antes** que cancelar, hora, etc.
@@ -20,6 +20,16 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - Enlace: `https://www.youtube.com/results?search_query=...` con `url_launcher` (nueva dependencia): el sistema lo entrega a YouTube y, si no, al navegador. **A verificar en el teléfono** que abre la app y no el navegador
 - Queda en el registro de comandos de voz (`searchOnApp`, con motivos `asked_query`, `offline`, `not_opened`)
 - Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_15_BUSCAR_EN_YOUTUBE.md`
+### ☀️ "Ponme al día" (versión 1)
+- Nuevo comando **"ponme al día"** (también "buenos días", "buen día", "empezar el día", "comenzar el día", "resumen del día", "qué hay de nuevo") y botón **Asistencia → 1 · Ponme al día** (primera opción)
+- La voz dice el saludo según la hora (**buenos días / buenas tardes / buenas noches**, así vale a cualquier hora), la **hora** y la **fecha**, y termina con *"¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."* Lo ve también en pantalla. No escucha sola: se da otro comando como siempre
+- Si no se puede leer la hora o la fecha, lo dice y sigue con el resto
+- **"Buenos días" ya no se rechaza como conversación.** "Hola", "buenas tardes" y "buenas noches" siguen siendo un saludo amable, y ahora enseñan la frase: *"Si quieres que te ponga al día, di: ponme al día."*
+- La rutina se comprueba antes que el comando de hora: ese comando salta con cualquier frase que contenga "hora" (también "ahora")
+- La IA de respaldo también conoce el comando
+- **Cambia la numeración de Asistencia:** compartir pantalla 1 → 1 pasa a 1 → 2, tutorial a 1 → 3 y leer mis fotos a 1 → 4
+- Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_16_PONME_AL_DIA.md`
+- Pendiente (funcionalidad 14): añadir el paso de los chats de WhatsApp sin leer
 
 ### 📊 Registro de comandos de voz
 - Cada petición de voz se anota: lo que se transcribió, **con o sin internet**, qué motor lo transcribió (ElevenLabs o la voz del teléfono), si lo interpretó el parser local o la IA de respaldo, qué comando entendió y el **resultado** (bien / no entendido / falló, con el motivo: `contact_not_found`, `stt_unavailable`, ...)

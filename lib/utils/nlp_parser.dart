@@ -256,11 +256,20 @@ class NLPParser {
   // Saludos sin objetivo (detectar para rechazar)
   static const _greetingKeywords = [
     'hola',
-    'buenos días',
     'buenas tardes',
     'buenas noches',
-    'buen día',
   ];
+
+  /// "ponme al día", "buenos días", "empezar el día", "resumen del día"...
+  ///
+  /// "Buenos días" lanza la rutina en vez de rechazarse como conversación. Las
+  /// otras fórmulas de saludo (hola, buenas tardes/noches) siguen siendo un saludo
+  /// amable que enseña la frase estándar.
+  static final _startTheDayPattern = RegExp(
+    r'pon(?:me|nos)\s+al\s+d[ií]a|buenos\s+d[ií]as|buen\s+d[ií]a'
+    r'|(?:empe\w*|empie\w*|comenz\w*|comien\w*|inici\w*)\s+(?:el|mi)\s+d[ií]a'
+    r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
+  );
 
   /// "reinicia / resetea / reconecta los datos (móviles) / el internet / la señal",
   /// "apaga y enciende los datos"
@@ -366,6 +375,16 @@ class NLPParser {
     if (_matchesAny(normalized, _cancelKeywords)) {
       return VoiceCommand.now(
         type: CommandType.cancel,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 1a: "ponme al día" / "buenos días". Va antes que hora y fecha: la
+    // rutina las incluye, y el comando de hora salta con cualquier frase que
+    // contenga "hora" (también "ahora").
+    if (_startTheDayPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.startTheDay,
         originalText: recognizedText,
       );
     }

@@ -267,6 +267,46 @@ void main() {
       });
     });
 
+    group('startTheDay command', () {
+      for (final phrase in [
+        'ponme al día',
+        'Ponme al día.',
+        'ponme al dia',
+        'ponme al día ahora',
+        'buenos días',
+        'Buenos días.',
+        'buen día',
+        'empezar el día',
+        'comenzar el día',
+        'empieza mi día',
+        'resumen del día',
+        'qué hay de nuevo',
+      ]) {
+        test('"$phrase"', () {
+          expect(NLPParser.parse(phrase).type, CommandType.startTheDay);
+        });
+      }
+
+      test('no se confunde con la hora aunque la frase contenga "ahora"', () {
+        // "ahora" contiene "hora": la rutina se comprueba antes que el comando de hora
+        expect(NLPParser.parse('ponme al día ahora').type, CommandType.startTheDay);
+        expect(NLPParser.parse('qué hora es ahora').type, CommandType.getTime);
+      });
+
+      test('hola y buenas tardes/noches siguen siendo un saludo amable, no la rutina', () {
+        for (final phrase in ['hola', 'buenas tardes', 'buenas noches']) {
+          expect(NLPParser.parse(phrase).type, CommandType.conversationRejected,
+              reason: phrase);
+        }
+      });
+
+      test('otras frases con "día" no lanzan la rutina', () {
+        for (final phrase in ['qué día es hoy', 'dime la fecha', 'dime la hora']) {
+          expect(NLPParser.parse(phrase).type, isNot(CommandType.startTheDay), reason: phrase);
+        }
+      });
+    });
+
     group('resetMobileData command', () {
       for (final phrase in [
         'resetea los datos móviles',

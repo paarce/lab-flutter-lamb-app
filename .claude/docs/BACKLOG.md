@@ -1815,7 +1815,7 @@ No hay documentación oficial de YouTube para esto. Candidatos, de más a menos 
 
 #### Preguntas abiertas
 - ~~¿Dónde va en el menú?~~ **Decidido (13 dic 2026): dentro de Asistencia** (categoría 1). Hoy Asistencia tiene
-  1 compartir pantalla, 2 tutorial y 3 leer mis fotos; la propuesta es añadirla como **1 → 4**, al final, para no
+  1 compartir pantalla, 2 tutorial y 3 leer mis fotos; la propuesta es añadirla **al final** (hoy **1 → 5**, tras "Ponme al día"), para no
   mover los números que ya se conocen. Cambiarlo es una línea en `lib/models/home_menu.dart`.
 - ~~¿Solo YouTube, o más apps?~~ **Decidido: se incluirán más aplicaciones más adelante** (música, vídeo, etc.).
   Por eso la versión 1 debe construirse como algo genérico y no solo para YouTube: ver abajo.
@@ -1832,7 +1832,7 @@ No hay documentación oficial de YouTube para esto. Candidatos, de más a menos 
 
 #### Estatus 15
 - [ ] Verificar el enlace de búsqueda en el teléfono (**pendiente**: implementado con `https://www.youtube.com/results?search_query=` y `url_launcher`; falta comprobar que abre la app y no el navegador)
-- [x] Decisiones: dentro de Asistencia (1 → 4) y diseño para más apps (13 dic 2026)
+- [x] Decisiones: dentro de Asistencia (al final: 1 → 5) y diseño para más apps (13 dic 2026)
 - [x] Comando de voz y botón (implementado el 13 dic 2026)
 - [ ] Declaración de privacidad
 - [ ] Segunda fase (leer resultados), si se decide
@@ -1934,7 +1934,7 @@ fuente. Pasos candidatos más adelante, **uno a uno y a decisión del usuario**:
 - Ninguna por ahora.
 
 #### Estatus 16
-- [ ] Paso hora + fecha + saludo (v1, no depende de nada)
+- [x] Paso hora + fecha + saludo (v1) — implementado el 13 dic 2026 (PR "Ponme al día")
 - [ ] Paso WhatsApp (depende de la funcionalidad 14)
 - [ ] "Buenos días" con prioridad sobre el saludo rechazado
 - [ ] Pasos futuros (batería, red, salud): a decidir cuando se pidan

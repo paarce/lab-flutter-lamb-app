@@ -262,7 +262,7 @@ void main() {
         matchesSemantics(
           label: 'Opción 1, Asistencia',
           hint: 'Toca dos veces para ver: '
-              'compartir pantalla, tutorial, leer mis fotos y buscar en youtube',
+              'ponme al día, compartir pantalla, tutorial, leer mis fotos y buscar en youtube',
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
@@ -282,15 +282,17 @@ void main() {
       expect(find.text('Volver'), findsOneWidget);
       expect(find.bySemanticsLabel('Opción 1, Asistencia'), findsOneWidget,
           reason: 'title with the option number');
-      expect(find.bySemanticsLabel('Opción 1, Compartir pantalla'),
+      expect(find.bySemanticsLabel('Opción 1, Ponme al día'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 2, Compartir pantalla'),
           findsOneWidget);
-      expect(find.bySemanticsLabel('Opción 2, Tutorial'), findsOneWidget);
-      expect(find.bySemanticsLabel('Opción 3, Leer mis fotos'), findsOneWidget);
-      expect(find.bySemanticsLabel('Opción 4, Buscar en YouTube'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 3, Tutorial'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 4, Leer mis fotos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 5, Buscar en YouTube'), findsOneWidget);
       expect(
         tts.spoken.last,
-        'Asistencia. Hay 4 opciones. Opción 1, compartir pantalla. '
-        'Opción 2, tutorial. Opción 3, leer mis fotos. Opción 4, buscar en youtube.',
+        'Asistencia. Hay 5 opciones. Opción 1, ponme al día. '
+        'Opción 2, compartir pantalla. Opción 3, tutorial. Opción 4, leer mis fotos. '
+        'Opción 5, buscar en youtube.',
       );
       expect(find.text('Mantén presionado para hablar'), findsOneWidget,
           reason: 'voice button also in submenus');
@@ -741,7 +743,7 @@ void main() {
 
     final tutorial = tts.spoken.last;
     expect(tutorial, contains('Opción 1, Asistencia. Opción 2, Información.'));
-    expect(tutorial, contains('para leer tus fotos, toca 1 y luego 3'));
+    expect(tutorial, contains('para leer tus fotos, toca 1 y luego 4'));
   });
 
   group('Estado del teléfono (botón de la cabecera)', () {

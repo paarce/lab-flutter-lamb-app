@@ -122,6 +122,14 @@ class HomeMenu {
       icon: Icons.support_agent,
       color: AppColors.assistance,
       entries: [
+        // Primera: es lo que se hará cada mañana y debe ser lo más fácil de encontrar
+        MenuEntry.single(MenuAction(
+          label: 'Ponme al día',
+          icon: Icons.wb_sunny,
+          command: CommandType.startTheDay,
+          hint: 'Toca dos veces para que te diga la hora y la fecha',
+          voicePhrase: 'ponme al día',
+        )),
         MenuEntry.single(MenuAction(
           label: 'Compartir pantalla',
           icon: Icons.screen_share,

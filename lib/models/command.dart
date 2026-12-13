@@ -82,6 +82,8 @@ enum CommandType {
   /// "busca en YouTube recetas de arepas" → abre esa app con la búsqueda hecha.
   /// Parámetros: `app` (id del destino) y `query` (puede faltar: se pregunta)
   searchOnApp,
+  /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
+  startTheDay,
 
   /// "resetea los datos móviles" → Apaga y vuelve a encender los datos móviles
   resetMobileData,
