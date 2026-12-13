@@ -83,6 +83,9 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
   final MobileDataService _mobileData;
 
+  /// Reloj (inyectable para los tests): decide "buenos días / tardes / noches"
+  final DateTime Function() _now;
+
   /// Registro de las peticiones de voz (opcional)
   final VoiceCommandLog? _log;
 
@@ -200,9 +203,11 @@ class VoiceCommandProvider extends ChangeNotifier {
     VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
     Duration reconnectionCheckEvery = const Duration(seconds: 4),
+    DateTime Function()? now,
     Duration finalWaitCloud = const Duration(seconds: 3),
     Duration finalWaitLocal = const Duration(milliseconds: 1200),
-  })  : _connectingNoticeDelay = connectingNoticeDelay,
+  })  : _now = now ?? DateTime.now,
+        _connectingNoticeDelay = connectingNoticeDelay,
         _reconnectionCheckEvery = reconnectionCheckEvery,
         _finalWaitCloud = finalWaitCloud,
         _finalWaitLocal = finalWaitLocal,
@@ -408,6 +413,43 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// "Ponme al día": saludo según la hora, la hora y la fecha, y deja la pregunta abierta.
+  ///
+  /// Si un paso falla (por ejemplo no se puede leer la hora) lo dice y sigue con el
+  /// siguiente: la rutina nunca se queda a medias en silencio. Cualquier otro comando
+  /// se da como siempre, volviendo a mantener pulsado el botón de voz.
+  Future<void> _startTheDay() async {
+    final hour = _now().hour;
+    final greeting = hour < 12
+        ? 'Buenos días'
+        : hour < 20
+            ? 'Buenas tardes'
+            : 'Buenas noches';
+
+    final lines = <String>[];
+    try {
+      lines.add('Son las ${await _systemInfoService.getTime()}');
+    } catch (e) {
+      developer.log('Failed to get time', name: 'VoiceCommandProvider', error: e);
+      lines.add('No pude obtener la hora');
+      _note(VoiceOutcome.failed, 'time_unavailable');
+    }
+    try {
+      lines.add('Hoy es ${await _systemInfoService.getDate()}');
+    } catch (e) {
+      developer.log('Failed to get date', name: 'VoiceCommandProvider', error: e);
+      lines.add('No pude obtener la fecha');
+      _note(VoiceOutcome.failed, 'date_unavailable');
+    }
+
+    // Lo que se ve en pantalla: una línea por dato
+    _lastResponse = '$greeting.\n${lines.join('.\n')}.';
+    notifyListeners();
+
+    await _ttsService.speak('$greeting. ${lines.join('. ')}.');
+    await _ttsService.speak('¿Qué quieres hacer? Mantén pulsado el botón para decírmelo.');
   }
 
   /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
@@ -1161,6 +1203,11 @@ class VoiceCommandProvider extends ChangeNotifier {
         }
         break;
 
+      case CommandType.startTheDay:
+        await _startTheDay();
+        _resetUnknownCounter();
+        break;
+
       case CommandType.resetMobileData:
         await _resetMobileData();
         _resetUnknownCounter();
@@ -1203,8 +1250,9 @@ class VoiceCommandProvider extends ChangeNotifier {
         _note(VoiceOutcome.notUnderstood, 'conversation_rejected');
 
         await _ttsService.speak(
-          'Hola. No puedo mantener conversaciones, pero puedo ayudarte con comandos. '
-          'Di "comandos disponibles" para escuchar qué puedo hacer.',
+          'Hola. No puedo mantener conversaciones, pero puedo ayudarte. '
+          'Si quieres que te ponga al día, di: ponme al día. '
+          'O di "comandos disponibles" para escuchar qué puedo hacer.',
         );
         developer.log(
           'Conversation attempt rejected',

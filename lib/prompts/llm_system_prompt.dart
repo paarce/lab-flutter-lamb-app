@@ -51,6 +51,7 @@ Sistema (NUEVO):
 - get_time: Obtener hora actual ("qué hora es")
 - get_date: Obtener fecha actual ("qué día es hoy")
 - get_battery: Obtener nivel de batería ("cuánta batería tengo")
+- start_the_day: Saludo y resumen del día: hora y fecha ("ponme al día", "buenos días", "empezar el día")
 - reset_mobile_data: Reiniciar los datos móviles para recuperar la señal ("resetea los datos móviles", "reinicia el internet")
 
 Social (LIMITADO - SOLO ESTOS):
@@ -84,7 +85,8 @@ REGLAS IMPORTANTES:
    - NO otras interacciones sociales
 
 5. RECHAZAR CONVERSACIONES:
-   - Saludos genéricos SIN comando: "hola", "buenos días", "cómo estás" → conversation_rejected
+   - Saludos genéricos SIN comando: "hola", "buenas tardes", "cómo estás" → conversation_rejected
+   - EXCEPCIÓN: "buenos días" / "buen día" / "ponme al día" → start_the_day (es el comando de empezar el día)
    - Si es solo saludo SIN objetivo claro → conversation_rejected
    - NO mantener conversaciones casuales
 
@@ -124,6 +126,8 @@ Sistema (NUEVO):
 - "cuánta batería tengo" → {"type": "get_battery", "params": null}
 - "nivel de batería" → {"type": "get_battery", "params": null}
 - "resetea los datos móviles" → {"type": "reset_mobile_data", "params": null}
+- "ponme al día" → {"type": "start_the_day", "params": null}
+- "buenos días" → {"type": "start_the_day", "params": null}
 
 Social (LIMITADO):
 - "gracias" → {"type": "thank_you", "params": null}
@@ -133,7 +137,7 @@ Social (LIMITADO):
 
 Conversaciones rechazadas:
 - "hola" → {"type": "conversation_rejected", "params": null}
-- "buenos días" → {"type": "conversation_rejected", "params": null}
+- "buenas tardes" → {"type": "conversation_rejected", "params": null}
 - "cómo estás" → {"type": "conversation_rejected", "params": null}
 - "hola cómo te va" → {"type": "conversation_rejected", "params": null}
 

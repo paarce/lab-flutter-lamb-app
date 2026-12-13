@@ -9,16 +9,19 @@
 
 La pantalla principal es una lista de **opciones grandes y numeradas**, como el menú de una centralita telefónica ("pulse 1, pulse 2"). Cada opción abre un submenú, también numerado. Abajo, fijo en todas las pantallas, está el botón **"Mantén presionado para hablar"**.
 
-El motivo es poder **guiar al usuario** de forma sencilla, también por teléfono: *"toca 1 y luego 2"* lleva siempre al tutorial. Los números no cambian de sitio.
+El motivo es poder **guiar al usuario** de forma sencilla, también por teléfono: *"toca 1 y luego 3"* lleva siempre al tutorial. Los números no cambian de sitio.
 
 ## 2. Mapa del menú
 
 | Ruta | Opción | Comando de voz equivalente |
 |---|---|---|
 | **1** | **Asistencia** | |
-| 1 → 1 | Compartir pantalla | "compartir pantalla" |
-| 1 → 2 | Tutorial | "tutorial" |
-| 1 → 3 | Leer mis fotos | "leer mis fotos" |
+| 1 → 1 | **Ponme al día** (saludo, hora y fecha) | "ponme al día" (también "buenos días", "empezar el día") |
+| 1 → 2 | Compartir pantalla | "compartir pantalla" |
+| 1 → 3 | Tutorial | "tutorial" |
+| 1 → 4 | Leer mis fotos | "leer mis fotos" |
+
+> **Cambio del 13 dic 2026:** "Ponme al día" es la **primera** opción de Asistencia (es lo primero que se hará cada día). Las demás bajaron un número: compartir pantalla era 1 → 1 y ahora es 1 → 2; el tutorial era 1 → 2 y ahora 1 → 3; leer mis fotos era 1 → 3 y ahora 1 → 4. Quien ya conociera los números antiguos debe saberlo (y quien explique el tutorial por teléfono: *"toca 1 y luego 3"*).
 | **2** | **Información** | |
 | 2 → 1 | Qué hora es | "qué hora es" |
 | 2 → 2 | Qué día es hoy | "qué día es hoy" |
@@ -146,7 +149,7 @@ HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButto
 | A1 | P0 | Abrir la app | "¿Qué necesitas?" y 4 opciones numeradas de colores distintos. Sin barra superior ni "Volver". Botón de voz abajo |
 | A2 | P0 | Tocar **1** | Vibra, abre "Asistencia" y la app lee *"Asistencia. 1, compartir pantalla..."* |
 | A3 | P0 | Tocar **Volver** | Vuelve a la pantalla principal |
-| A4 | P0 | Ruta guiada: "toca 1 y luego 2" | Se reproduce el tutorial, que explica el menú con números |
+| A4 | P0 | Ruta guiada: "toca 1 y luego 3" | Se reproduce el tutorial, que explica el menú con números |
 | A5 | P1 | Tocar una opción mientras la app lee el submenú | La lectura se corta y se ejecuta la opción |
 | A6 | P1 | Botón Atrás de Android en un submenú | Vuelve a la pantalla principal |
 

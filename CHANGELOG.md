@@ -9,6 +9,17 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### ☀️ "Ponme al día" (versión 1)
+- Nuevo comando **"ponme al día"** (también "buenos días", "buen día", "empezar el día", "comenzar el día", "resumen del día", "qué hay de nuevo") y botón **Asistencia → 1 · Ponme al día** (primera opción)
+- La voz dice el saludo según la hora (**buenos días / buenas tardes / buenas noches**, así vale a cualquier hora), la **hora** y la **fecha**, y termina con *"¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."* Lo ve también en pantalla. No escucha sola: se da otro comando como siempre
+- Si no se puede leer la hora o la fecha, lo dice y sigue con el resto
+- **"Buenos días" ya no se rechaza como conversación.** "Hola", "buenas tardes" y "buenas noches" siguen siendo un saludo amable, y ahora enseñan la frase: *"Si quieres que te ponga al día, di: ponme al día."*
+- La rutina se comprueba antes que el comando de hora: ese comando salta con cualquier frase que contenga "hora" (también "ahora")
+- La IA de respaldo también conoce el comando
+- **Cambia la numeración de Asistencia:** compartir pantalla 1 → 1 pasa a 1 → 2, tutorial a 1 → 3 y leer mis fotos a 1 → 4
+- Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_16_PONME_AL_DIA.md`
+- Pendiente (funcionalidad 14): añadir el paso de los chats de WhatsApp sin leer
+
 ### 📊 Registro de comandos de voz
 - Cada petición de voz se anota: lo que se transcribió, **con o sin internet**, qué motor lo transcribió (ElevenLabs o la voz del teléfono), si lo interpretó el parser local o la IA de respaldo, qué comando entendió y el **resultado** (bien / no entendido / falló, con el motivo: `contact_not_found`, `stt_unavailable`, ...)
 - **En el teléfono siempre** (últimos 500) y **en Firestore (`voice_logs`) solo si quien ayuda lo activa** en Estado del teléfono → "Registro de comandos de voz" (apagado por defecto; al activarlo envía también lo ya guardado). Sin internet, Firestore lo guarda y lo envía después

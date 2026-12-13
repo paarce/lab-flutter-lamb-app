@@ -79,6 +79,9 @@ enum CommandType {
   /// "cuánta batería tengo" → Obtiene nivel de batería
   getBatteryLevel,
 
+  /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
+  startTheDay,
+
   /// "resetea los datos móviles" → Apaga y vuelve a encender los datos móviles
   resetMobileData,
 

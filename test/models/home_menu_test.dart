@@ -22,11 +22,12 @@ void main() {
       );
     });
 
-    test('1 · Asistencia: compartir pantalla, tutorial, leer mis fotos', () {
+    test('1 · Asistencia: ponme al día, compartir pantalla, tutorial, leer mis fotos', () {
       final entries = HomeMenu.categories[0].entries;
       expect(entries.map((e) => e.displayLabel),
-          ['Compartir pantalla', 'Tutorial', 'Leer mis fotos']);
+          ['Ponme al día', 'Compartir pantalla', 'Tutorial', 'Leer mis fotos']);
       expect(entries.map((e) => e.allActions.single.command), [
+        CommandType.startTheDay,
         CommandType.shareScreen,
         CommandType.playTutorial,
         CommandType.openImageReader,
@@ -152,8 +153,8 @@ void main() {
     test('category summary read when entering a submenu', () {
       expect(
         HomeMenu.spokenCategory(HomeMenu.categories[0]),
-        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
-        'Opción 2, tutorial. Opción 3, leer mis fotos.',
+        'Asistencia. Hay 4 opciones. Opción 1, ponme al día. Opción 2, compartir pantalla. '
+        'Opción 3, tutorial. Opción 4, leer mis fotos.',
       );
     });
 
@@ -176,7 +177,8 @@ void main() {
     });
 
     test('pathTo gives the "press 1, then 3" route', () {
-      expect(HomeMenu.pathTo(CommandType.openImageReader), 'toca 1 y luego 3');
+      expect(HomeMenu.pathTo(CommandType.openImageReader), 'toca 1 y luego 4');
+      expect(HomeMenu.pathTo(CommandType.startTheDay), 'toca 1 y luego 1');
       expect(HomeMenu.pathTo(CommandType.adjustVolumeUp), 'toca 4 y luego 2');
       expect(HomeMenu.pathTo(CommandType.resetMobileData), 'toca 4 y luego 1');
       expect(HomeMenu.pathTo(CommandType.cancel), isNull);
@@ -184,7 +186,7 @@ void main() {
 
     test('contents summary for TalkBack hints', () {
       expect(HomeMenu.categories[0].contentsSummary,
-          'compartir pantalla, tutorial y leer mis fotos');
+          'ponme al día, compartir pantalla, tutorial y leer mis fotos');
     });
   });
 }
