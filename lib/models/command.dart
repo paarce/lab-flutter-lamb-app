@@ -21,6 +21,9 @@ enum CommandType {
   /// "qué medicina es esta" / "lee la medicina" → cámara guiada + lectura (Salud, 13.2)
   readMedicine,
 
+  /// "mis fotos de salud" / "mis medicinas" → lector de fotos con los álbumes de Salud (13.3)
+  openHealthPhotos,
+
   /// "alto contraste" → Cambia tema
   toggleContrast,
 

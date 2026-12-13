@@ -6,6 +6,7 @@ import 'package:lamb/models/health_reading.dart';
 import 'package:lamb/providers/theme_provider.dart';
 import 'package:lamb/providers/voice_command_provider.dart';
 import 'package:lamb/screens/health_reader_screen.dart';
+import 'package:lamb/screens/image_reader_screen.dart';
 import 'package:lamb/services/connectivity_service.dart';
 import 'package:lamb/services/system_info_service.dart';
 import 'package:lamb/services/voice_command_log.dart';
@@ -73,5 +74,13 @@ void main() {
     await provider.runCommand(CommandType.listCategoryHealth);
     expect(tts.spoken.last, contains('Opción 5 del menú, Salud.'));
     expect(tts.spoken.last, contains('"qué medicina es esta"'));
+  });
+
+  test('"Mis fotos de salud" abre el lector de fotos con el título de Salud', () async {
+    await provider.runCommand(CommandType.openHealthPhotos);
+
+    final screen = opened.single as ImageReaderScreen;
+    expect(screen.title, 'Mis fotos de salud');
+    expect(tts.spoken.last, startsWith('Abriendo tus fotos de salud.'));
   });
 }

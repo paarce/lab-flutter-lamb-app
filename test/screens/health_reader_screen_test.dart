@@ -18,8 +18,12 @@ void main() {
   late FakeHealthReaderService reader;
   late List<CaptureSubject> cameraOpenedFor;
   late List<Uint8List?> photos;
+  late FakeHealthPhotoStore store;
+  late FakeHealthSaveConsent consent;
 
   setUp(() {
+    store = FakeHealthPhotoStore();
+    consent = FakeHealthSaveConsent();
     tts = FakeTTSService();
     reader = FakeHealthReaderService();
     cameraOpenedFor = [];
@@ -48,6 +52,8 @@ void main() {
                     subject: subject,
                     readerService: reader,
                     textRecognizer: ocr ?? FakeTextRecognizer(),
+                    photoStore: store,
+                    saveConsent: consent,
                     capturePhoto: (context, captureSubject) async {
                       cameraOpenedFor.add(captureSubject);
                       return photos.isEmpty ? null : photos.removeAt(0);
@@ -132,5 +138,32 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Leer con internet'));
     await tester.pumpAndSettle();
     expect(find.textContaining('En la caja pone: Paracetamol'), findsOneWidget);
+  });
+
+  testWidgets('Guardar: la primera vez pregunta; con "Guardar" se guarda y queda "Guardada"', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar la foto'), findsOneWidget);
+    expect(tts.spoken.last, contains('¿La guardo?'));
+
+    await tester.tap(find.text('Guardar').last);
+    await tester.pumpAndSettle();
+
+    expect(store.albums.single.albumName, 'Lamb Medicinas');
+    expect(consent.granted, isTrue);
+    expect(find.bySemanticsLabel('Guardada'), findsOneWidget);
+  });
+
+  testWidgets('"No guardar" no guarda nada', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No guardar'));
+    await tester.pumpAndSettle();
+
+    expect(store.albums, isEmpty);
+    expect(tts.spoken.last, 'De acuerdo, no la guardo.');
   });
 }

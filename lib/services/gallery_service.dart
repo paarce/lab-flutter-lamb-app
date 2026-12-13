@@ -66,8 +66,19 @@ abstract class GalleryService {
 /// - Android 13+: READ_MEDIA_IMAGES
 /// - Android 12 o menor: READ_EXTERNAL_STORAGE
 class PhotoManagerGalleryService implements GalleryService {
+  /// Todas las fotos (por defecto) o solo las de estos álbumes (ej. los de Salud)
+  PhotoManagerGalleryService({this.albumNames});
+
+  final List<String>? albumNames;
+
   /// Álbum "Recientes" (todas las fotos), cacheado tras la primera carga
   AssetPathEntity? _allPhotos;
+
+  /// Fotos de los álbumes elegidos, de la más reciente a la más antigua
+  List<AssetEntity>? _albumAssets;
+
+  /// Máximo de fotos por álbum (los de Salud tienen pocas)
+  static const int _maxPerAlbum = 500;
 
   /// Entidades cargadas, indexadas por id para obtener los bytes
   final Map<String, AssetEntity> _entities = {};
@@ -95,6 +106,7 @@ class PhotoManagerGalleryService implements GalleryService {
     required int pageSize,
   }) async {
     try {
+      if (albumNames != null) return await _loadFromAlbums(page, pageSize);
       if (_allPhotos == null) {
         final paths = await PhotoManager.getAssetPathList(
           type: RequestType.image,
@@ -135,6 +147,32 @@ class PhotoManagerGalleryService implements GalleryService {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  Future<List<GalleryImage>> _loadFromAlbums(int page, int pageSize) async {
+    var assets = _albumAssets;
+    if (assets == null) {
+      final names = albumNames!.toSet();
+      final paths = await PhotoManager.getAssetPathList(type: RequestType.image);
+      final found = <String, AssetEntity>{};
+      for (final path in paths.where((p) => !p.isAll && names.contains(p.name))) {
+        final count = await path.assetCountAsync;
+        final list = await path.getAssetListRange(start: 0, end: count.clamp(0, _maxPerAlbum));
+        for (final asset in list) {
+          found[asset.id] = asset;
+        }
+      }
+      assets = found.values.toList()..sort((a, b) => b.createDateTime.compareTo(a.createDateTime));
+      _albumAssets = assets;
+      developer.log('Albums $names: ${assets.length} images', name: 'GalleryService');
+    }
+    final start = page * pageSize;
+    if (start >= assets.length) return const [];
+    final slice = assets.sublist(start, (start + pageSize).clamp(0, assets.length));
+    for (final asset in slice) {
+      _entities[asset.id] = asset;
+    }
+    return [for (final a in slice) GalleryImage(id: a.id, createdAt: a.createDateTime)];
   }
 
   @override

@@ -10,6 +10,7 @@ import '../models/health_reading.dart';
 import '../models/image_chat_turn.dart';
 import '../models/offline_reading.dart';
 import '../services/connectivity_service.dart';
+import '../services/health_photo_store.dart';
 import '../services/health_reader_service.dart';
 import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
@@ -69,6 +70,9 @@ class HealthReaderProvider extends ChangeNotifier {
   final SpokenQuestionRecorder? _recorder;
   final OnDeviceTextRecognizer? _ocr;
   final ConnectivityService? _connectivity;
+  final HealthPhotoStore? _store;
+  final HealthSaveConsent? _consent;
+  final DateTime Function() _now;
 
   HealthReaderProvider({
     required this.subject,
@@ -77,7 +81,13 @@ class HealthReaderProvider extends ChangeNotifier {
     SpokenQuestionRecorder? recorder,
     OnDeviceTextRecognizer? ocr,
     ConnectivityService? connectivity,
-  })  : _reader = reader,
+    HealthPhotoStore? store,
+    HealthSaveConsent? consent,
+    DateTime Function()? now,
+  })  : _store = store,
+        _consent = consent,
+        _now = now ?? DateTime.now,
+        _reader = reader,
         _tts = tts,
         _recorder = recorder,
         _ocr = ocr,
@@ -92,6 +102,8 @@ class HealthReaderProvider extends ChangeNotifier {
   HealthReading? _reading;
   OfflineReading? _offlineReading;
   bool _announcedOnline = false;
+  bool _saved = false;
+  bool _saving = false;
   final List<ImageChatTurn> _turns = [];
   HealthQuestionState _questionState = HealthQuestionState.idle;
   String? _pendingQuestion;
@@ -111,6 +123,21 @@ class HealthReaderProvider extends ChangeNotifier {
   OfflineReading? get offlineReading => _offlineReading;
 
   bool get isOnline => _connectivity?.isOnline ?? true;
+
+  /// La foto actual ya está en la galería
+  bool get saved => _saved;
+
+  /// Se puede guardar la foto (13.3): con la lectura terminada, una sola vez
+  bool get canSave =>
+      _store != null &&
+      _photo != null &&
+      !_saved &&
+      !_saving &&
+      _status != HealthReaderStatus.reading &&
+      _status != HealthReaderStatus.readingOffline;
+
+  /// Álbum donde se guardará: según lo leído, o la opción del menú
+  HealthAlbum get album => HealthAlbum.forReading(subject, _reading?.kind);
 
   /// Lectura sin internet en pantalla y ya hay conexión: "Leer con internet"
   bool get canReadOnline =>
@@ -142,6 +169,7 @@ class HealthReaderProvider extends ChangeNotifier {
   Future<void> readPhoto(Uint8List photo) async {
     final token = ++_photoToken;
     if (_questionState != HealthQuestionState.idle) await cancelQuestion();
+    if (!identical(photo, _photo)) _saved = false;
     _photo = photo;
     _reading = null;
     _offlineReading = null;
@@ -203,6 +231,29 @@ class HealthReaderProvider extends ChangeNotifier {
     developer.log('Offline reading: ${offline.lines.length} lines', name: 'HealthReaderProvider');
     _notify();
     await _speak(offline.spokenText);
+  }
+
+  /// ¿Hay que preguntar antes de guardar? (solo la primera vez)
+  Future<bool> needsSaveConsent() async => !(await _consent?.isGranted() ?? true);
+
+  /// Guarda la foto en su álbum de la galería. [consentGiven]: el usuario acaba
+  /// de aceptar el aviso de la primera vez.
+  Future<void> savePhoto({bool consentGiven = false}) async {
+    final store = _store;
+    final photo = _photo;
+    if (!canSave || store == null || photo == null) return;
+    if (consentGiven) await _consent?.grant();
+    final album = this.album;
+    _saving = true;
+    _notify();
+    final ok = await store.save(photo, album, _now());
+    if (_disposed) return;
+    _saving = false;
+    _saved = ok;
+    _notify();
+    await _speak(ok
+        ? 'Foto guardada en el álbum ${album.albumName}. Para verla, ve a Mis fotos de salud.'
+        : 'No pude guardar la foto. Pide ayuda a un familiar.');
   }
 
   /// "Leer con internet": la misma foto, con la IA

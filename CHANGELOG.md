@@ -9,6 +9,12 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💾 Salud: guardar fotos y "Mis fotos de salud" (Funcionalidad 13.3)
+- Botón **Guardar** en la lectura de Salud (con o sin internet): la foto va a la galería en un álbum según lo leído: **Lamb Informes**, **Lamb Recetas** o **Lamb Medicinas** (Android `Pictures/...`, sin permiso extra desde Android 10; iOS, álbum con ese nombre). No se guarda nada solo
+- **La primera vez se pregunta**, con voz y diálogo, avisando de que la foto queda en la galería y, si la hay, en la copia en la nube (Google Fotos). Se recuerda la respuesta
+- Nueva opción **5 → 3 Mis fotos de salud** ("mis fotos de salud", "mis medicinas", "mis recetas"): el lector de fotos solo con esos álbumes, con la regla de oro añadida a las instrucciones de la IA
+- El lector de fotos admite título y mensaje de "sin fotos" propios, y la galería se puede filtrar por álbumes
+
 ### 📴 Salud sin internet y avisos de encuadre (Funcionalidad 13.5)
 - **Sin internet se puede leer** (también las medicinas): la cámara funciona igual y la foto se lee con el **reconocimiento de texto del teléfono** (Google ML Kit, alfabeto latino, modelo dentro de la app)
 - **Siempre, cada vez, un aviso antes de leer nada:** *"No tengo internet. Voy a leerte solo el texto que reconozco en la foto. Puede que no sea fiable y que falten o sobren palabras. Confírmalo con tu médico o farmacéutico."* Después el texto **tal cual**; las palabras dudosas se dicen como *"(dudosa: ...)"*, nunca se corrigen; "500 mg" se dice "500 miligramos". Sin preguntas

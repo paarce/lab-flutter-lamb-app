@@ -22,11 +22,12 @@ void main() {
       );
     });
 
-    test('5 · Salud: leer informe o receta, leer medicina', () {
+    test('5 · Salud: leer informe o receta, leer medicina, mis fotos de salud', () {
       final entries = HomeMenu.categories[4].entries;
-      expect(entries.map((e) => e.displayLabel), ['Leer informe o receta', 'Leer medicina']);
+      expect(entries.map((e) => e.displayLabel),
+          ['Leer informe o receta', 'Leer medicina', 'Mis fotos de salud']);
       expect(entries.map((e) => e.allActions.single.command),
-          [CommandType.readHealthDocument, CommandType.readMedicine]);
+          [CommandType.readHealthDocument, CommandType.readMedicine, CommandType.openHealthPhotos]);
       expect(HomeMenu.pathTo(CommandType.readMedicine), 'toca 5 y luego 2');
     });
 

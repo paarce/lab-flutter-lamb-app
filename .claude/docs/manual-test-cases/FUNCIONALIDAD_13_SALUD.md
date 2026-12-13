@@ -83,6 +83,21 @@ si hay, una receta escrita a mano.
 | F8 | P1 | Receta a mano | Modo avión → 5 → 1 → receta manuscrita | Aviso, y lo poco que reconozca (o "no reconozco ningún texto"); nunca inventa |
 | F9 | P1 | Informe impreso | Modo avión → 5 → 1 → informe | Aviso y el texto del informe línea a línea |
 
+## G. Guardar y "Mis fotos de salud" (13.3)
+
+| # | P | Caso | Pasos | Resultado esperado |
+|---|---|------|-------|--------------------|
+| G1 | P0 | Primera vez | Tras leer una medicina, toca **Guardar** | Voz y diálogo: *"La foto se guardará en la galería del teléfono, en un álbum de Lamb. Si tienes copia de las fotos en la nube... ¿La guardo?"* con **Guardar** / **No guardar** |
+| G2 | P0 | Guardar | Toca **Guardar** en el diálogo | *"Foto guardada en el álbum Lamb Medicinas. Para verla, ve a Mis fotos de salud."*; el botón pasa a **Guardada**. En la galería del teléfono aparece el álbum **Lamb Medicinas** con la foto (derecha, no girada) |
+| G3 | P0 | Ya no pregunta | Lee otra foto y toca **Guardar** | Se guarda sin diálogo |
+| G4 | P1 | No guardar | Desinstala/borra datos o usa otro teléfono → G1 → **No guardar** | *"De acuerdo, no la guardo."* y no aparece nada en la galería |
+| G5 | P1 | Álbum según lo leído | Guarda un informe (5 → 1) y una receta | Van a **Lamb Informes** y **Lamb Recetas** |
+| G6 | P1 | Sin internet | Modo avión → lee una medicina → **Guardar** | Se guarda en **Lamb Medicinas** |
+| G7 | P0 | Mis fotos de salud | Menú 5 → 3 (o "mis medicinas") | *"Abriendo tus fotos de salud..."*; título **Mis fotos de salud**; solo las fotos guardadas, la más reciente primero; al quedarse en una la lee terminando con *"Confírmalo con tu médico o farmacéutico."* |
+| G8 | P1 | Sin fotos guardadas | En un teléfono sin fotos de salud, 5 → 3 | *"Todavía no has guardado fotos de salud..."* |
+| G9 | P1 | No mezcla | Ten otras fotos en la galería | En "Mis fotos de salud" no aparecen; en "Leer mis fotos" (1 → 4) sí aparecen todas |
+| G10 | P2 | iPhone | G1 a G7 en iPhone | Álbum "Lamb Medicinas" en Fotos |
+
 ## E. Accesibilidad
 
 | # | P | Caso | Pasos | Resultado esperado |

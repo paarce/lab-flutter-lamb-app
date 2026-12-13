@@ -116,6 +116,7 @@ lib/
 │   │   └── implementations/              ✅ Anthropic (default) + OpenAI-compatible
 │   ├── image_reader_service.dart         ✅ Lector de fotos: describir + preguntas (6.4)
 │   ├── health_reader_service.dart        ✅ Salud: leer con IA diciendo si se lee con seguridad (13)
+│   ├── health_photo_store.dart           ✅ Salud: guardar fotos en álbumes Lamb Informes/Recetas/Medicinas (13.3)
 │   ├── spoken_question_recorder.dart     ✅ Grabar una pregunta por voz (Salud)
 │   ├── camera/                           ✅ Cámara guiada: luz/nitidez/movimiento, encuadre, cuándo hablar, preparar la foto
 │   ├── ocr/                              ✅ Reconocimiento de texto en el teléfono (ML Kit): Salud sin internet
@@ -613,7 +614,10 @@ a servicios externos solo en el momento de usarlas:
   medicina) y tus preguntas se envían a un servicio de IA (Anthropic)
   para leerla. Son datos de salud: no se guardan en el teléfono ni en
   ningún servidor nuestro. Sin internet, el texto se reconoce en el
-  propio teléfono y no sale de él. La app solo lee lo que pone; no da consejos
+  propio teléfono y no sale de él. Solo si el usuario toca "Guardar"
+  (y lo acepta la primera vez), la foto se guarda en la galería del
+  teléfono, en un álbum de Lamb; si hay copia en la nube (Google Fotos),
+  también se sube allí. La app solo lee lo que pone; no da consejos
   médicos.
 - En "Mis contactos" la aplicación lee la agenda del teléfono para
   buscar el número y abrir el chat. Los contactos NO salen del
