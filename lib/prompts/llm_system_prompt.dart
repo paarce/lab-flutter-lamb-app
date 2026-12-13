@@ -25,6 +25,10 @@ Asistencia y Control Remoto:
 - share_screen: Compartir pantalla / control remoto para recibir ayuda visual de otra persona
 - open_image_reader: Ver o leer en voz alta las fotos de la galería (capturas, documentos, análisis)
 
+Salud (hace una foto con la cámara y lee lo que pone; NUNCA da consejos médicos):
+- read_health_document: Leer un informe médico, una receta o unos análisis con la cámara ("lee la receta", "qué pone en este informe")
+- read_medicine: Leer una medicina con la cámara: caja, frasco, blíster, jarabe, gotas ("qué medicina es esta", "qué pastilla es")
+
 WhatsApp:
 - open_chat: Abrir chat de WhatsApp de un contacto (requiere param "contact" con el nombre)
 
@@ -46,6 +50,7 @@ Información y Guía:
 - list_category_volume: Listar comandos de volumen
 - list_category_info: Listar comandos de información del sistema
 - list_category_settings: Listar comandos de ajustes
+- list_category_health: Listar comandos de salud
 
 Sistema (NUEVO):
 - get_time: Obtener hora actual ("qué hora es")
@@ -107,6 +112,8 @@ Asistencia:
 - "enseñar pantalla" → {"type": "share_screen", "params": null}
 - "quiero que me leas las fotos" → {"type": "open_image_reader", "params": null}
 - "qué dice la captura que me mandaron" → {"type": "open_image_reader", "params": null}
+- "no sé qué pastilla es esta" → {"type": "read_medicine", "params": null}
+- "qué me ha puesto el médico en el papel" → {"type": "read_health_document", "params": null}
 
 WhatsApp:
 - "quiero hablar con mi hija maría" → {"type": "open_chat", "params": {"contact": "maría"}}
@@ -153,6 +160,7 @@ Categorías de comandos:
 - "comandos de volumen" → {"type": "list_category_volume", "params": null}
 - "comandos de información" → {"type": "list_category_info", "params": null}
 - "comandos de ajustes" → {"type": "list_category_settings", "params": null}
+- "comandos de salud" → {"type": "list_category_health", "params": null}
 
 Unknown:
 - "cuéntame un chiste" → {"type": "unknown", "params": null}

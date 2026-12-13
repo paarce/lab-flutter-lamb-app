@@ -306,6 +306,33 @@ class HomeMenu {
         ),
       ],
     ),
+    // 5.ª a propósito: no mueve ningún número de los que el usuario ya conoce
+    MenuCategory(
+      label: 'Salud',
+      icon: Icons.medical_services,
+      color: AppColors.health,
+      entries: [
+        MenuEntry.single(MenuAction(
+          label: 'Leer informe o receta',
+          icon: Icons.description,
+          command: CommandType.readHealthDocument,
+          hint: 'Toca dos veces para hacer una foto a un informe médico o una '
+              'receta y escuchar lo que pone',
+          voicePhrase: 'lee el informe',
+        )),
+        MenuEntry.single(MenuAction(
+          label: 'Leer medicina',
+          icon: Icons.medication,
+          command: CommandType.readMedicine,
+          hint: 'Toca dos veces para hacer una foto a una caja, un frasco o un '
+              'blíster y escuchar lo que pone',
+          voicePhrase: 'qué medicina es esta',
+        )),
+      ],
+      extraVoicePhrases: [
+        'lee la receta',
+      ],
+    ),
   ];
 
   // ========================================

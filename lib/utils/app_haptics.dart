@@ -15,6 +15,9 @@ class AppHaptics {
   /// Acción importante: empieza o termina la escucha
   static void strong() => _vibrate(HapticsType.heavy);
 
+  /// Algo salió bien o está listo (ej. "ya se ve bien" en la cámara guiada)
+  static void success() => _vibrate(HapticsType.success);
+
   static void _vibrate(HapticsType type) {
     unawaited(
       Haptics.vibrate(type).catchError((Object error) {

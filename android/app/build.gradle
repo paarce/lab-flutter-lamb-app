@@ -58,6 +58,13 @@ android {
         }
     }
 
+    // La revisión de lint en release se cuelga analizando el plugin de cámara
+    // (camera_android_camerax) con AGP 9: es un fallo de lint, no del código.
+    // `flutter analyze` sigue revisando el código Dart.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug

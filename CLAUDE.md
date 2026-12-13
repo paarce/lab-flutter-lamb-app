@@ -93,6 +93,8 @@ lib/
 │   ├── home_screen.dart                  ✅ Menú principal numerado + voz (Feature 3.1)
 │   ├── menu_category_screen.dart         ✅ Submenús numerados (Feature 3.1)
 │   ├── image_reader_screen.dart          ✅ Lector de fotos (Feature 6.4)
+│   ├── guided_camera_screen.dart         ✅ Cámara guiada con avisos de voz, reutilizable (Feature 13.0)
+│   ├── health_reader_screen.dart         ✅ Salud: leer informes, recetas y medicinas (Feature 13.1/13.2)
 │   ├── whatsapp_screen.dart              ✅ Mis contactos: recientes de WhatsApp (Feature 5)
 │   ├── contact_search_screen.dart        ✅ Buscar en la agenda del teléfono (Feature 5)
 │   ├── phone_status_screen.dart          ✅ Estado del teléfono: permisos para quien ayuda (Feature 7)
@@ -113,6 +115,9 @@ lib/
 │   │   ├── llm_errors.dart               ✅ HTTP / timeout / red → AppError
 │   │   └── implementations/              ✅ Anthropic (default) + OpenAI-compatible
 │   ├── image_reader_service.dart         ✅ Lector de fotos: describir + preguntas (6.4)
+│   ├── health_reader_service.dart        ✅ Salud: leer con IA diciendo si se lee con seguridad (13)
+│   ├── spoken_question_recorder.dart     ✅ Grabar una pregunta por voz (Salud)
+│   ├── camera/                           ✅ Cámara guiada: luz/nitidez/movimiento, cuándo hablar, preparar la foto
 │   ├── llm_parser_service.dart           ✅ Parser de comandos de voz con IA (4.4)
 │   ├── tts/                              ✅ ABSTRACCIÓN ESCALABLE DE TTS
 │   │   ├── tts_service.dart              ✅ Interfaz abstracta
@@ -181,6 +186,7 @@ android/app/src/main/kotlin/
 - **DISTRIBUCION.md** - Publicar versiones (Firebase App Distribution), experiencia de instalación y pendientes de actualización
 - **REGISTRO_COMANDOS_VOZ.md** - Registro de peticiones de voz (qué se guarda, reglas de Firestore, cómo analizarlo)
 - **FUNCIONALIDAD_6.4_LECTOR_FOTOS.md** - Lector de fotos con IA: setup de proveedores, costes y privacidad
+- **FUNCIONALIDAD_13_SALUD.md** - Salud: cámara guiada (umbrales y cómo afinarlos), regla de oro y lectura con IA
 - **adr/** - Decisiones de arquitectura (ADR-001: unificar la capa de IA)
 - **SETUP_COMPLETADO.md** - Confirmación de setup inicial (gitignored, solo local)
 
@@ -586,6 +592,7 @@ Permisos:
 - Notificaciones: Leer mensajes en voz alta
 - Micrófono: Comandos de voz y preguntas sobre las fotos
 - Fotos: Leer en voz alta las fotos que el usuario elige
+- Cámara: Hacer fotos a informes, recetas y medicinas para leerlas en voz alta
 - Contactos: Abrir el chat de WhatsApp de la persona que el usuario elige
 - Buscar en YouTube: la app abre YouTube con la búsqueda que el usuario dicta.
   Lo que se busca se envía a YouTube/Google al abrirse; lamb no lo guarda.
@@ -601,6 +608,11 @@ a servicios externos solo en el momento de usarlas:
 - En "Leer mis fotos", la foto que estás viendo y tus preguntas
   sobre ella se envían a un servicio de IA (Anthropic) para
   describirla. No guardamos tus fotos, preguntas ni respuestas.
+- En "Salud", la foto que haces con la cámara (informe, receta o
+  medicina) y tus preguntas se envían a un servicio de IA (Anthropic)
+  para leerla. Son datos de salud: no se guardan en el teléfono ni en
+  ningún servidor nuestro. La app solo lee lo que pone; no da consejos
+  médicos.
 - En "Mis contactos" la aplicación lee la agenda del teléfono para
   buscar el número y abrir el chat. Los contactos NO salen del
   teléfono; solo se guardan, en el propio dispositivo, los últimos

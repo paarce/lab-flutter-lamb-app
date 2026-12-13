@@ -155,6 +155,12 @@ class LLMParserService {
       case 'open_image_reader':
         return CommandType.openImageReader;
 
+      // Salud
+      case 'read_health_document':
+        return CommandType.readHealthDocument;
+      case 'read_medicine':
+        return CommandType.readMedicine;
+
       // WhatsApp
       case 'open_chat':
         return CommandType.openWhatsApp;

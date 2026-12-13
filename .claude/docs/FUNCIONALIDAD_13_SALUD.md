@@ -1,0 +1,134 @@
+# Funcionalidad 13: Salud (cámara guiada, informes, recetas y medicinas)
+
+Especificación y decisiones: [BACKLOG § Funcionalidad 13](./BACKLOG.md). Casos de prueba:
+[manual-test-cases/FUNCIONALIDAD_13_SALUD.md](./manual-test-cases/FUNCIONALIDAD_13_SALUD.md).
+
+## Regla de oro
+
+La app **solo lee** lo que ya escribió el médico o el fabricante. Nunca recomienda, diagnostica,
+sugiere dosis ni compara medicinas. **Ante la duda, dice que no se lee:** un nombre o una dosis
+mal leídos es el peor fallo posible.
+
+Cómo se cumple en el código (no depende solo de que la IA obedezca):
+
+| Riesgo | Protección |
+|---|---|
+| La IA "adivina" un nombre | El prompt exige `legible: false` si el nombre o la dosis no se leen con seguridad |
+| Se lee en voz alta una lectura dudosa | Si `legible` es false, **la app no lee nada de lo que dijo la IA**: solo el motivo y cómo repetir la foto, con frases fijas (`ReadingProblem.guidance`) |
+| La respuesta no es JSON | Se trata como no legible (el lector de fotos 6.4, en cambio, lee el texto suelto) |
+| Falta remitir al profesional | La frase final la añade la app, no la IA: *"Confírmalo con tu médico o farmacéutico."* (medicinas y recetas) o *"Si tienes dudas, coméntalo con tu médico."* (informes y análisis) |
+| Preguntas de dosis o diagnóstico | El prompt solo permite responder con lo que pone la foto; si no lo pone, remite al médico o farmacéutico |
+| La persona lo olvida | Aviso fijo en pantalla: *"Solo leo lo que pone. No doy consejos médicos."* |
+
+## Cómo se usa
+
+Menú **5 · Salud** (o por voz):
+
+| Opción | Voz | Qué hace |
+|---|---|---|
+| 5 → 1 Leer informe o receta | "lee el informe", "lee la receta", "lee los análisis" | Cámara guiada → lectura con IA → preguntas |
+| 5 → 2 Leer medicina | "qué medicina es esta", "qué pastilla es", "lee la caja", "para qué sirve esta pastilla" | Igual, con instrucciones para envases |
+
+1. La app dice *"Vamos a hacer una foto a la medicina."* y abre la **cámara guiada**.
+2. La cámara explica cómo colocar el objeto y avisa por voz mientras se apunta.
+3. Botón enorme **Hacer foto** → *"Foto hecha. Toca Usar foto para que te la lea, o Repetir para hacer otra."*
+4. **Usar foto** → *"Leyendo, un momento."* → se lee lo que pone + frase final.
+5. Si no se lee bien: *"No se lee bien. Está borroso. Mantén el móvil quieto... Toca Otra foto para intentarlo de nuevo."*
+6. Con la lectura hecha: **Preguntar sobre lo que pone** (mantener pulsado), **Repetir**, **Otra foto**.
+
+Sin internet (por ahora): *"Para leer medicinas necesitas internet."* y no se abre la cámara.
+La lectura sin conexión con el reconocimiento de texto del teléfono es la siguiente parte (13.5).
+
+## Cámara guiada (13.0): módulo reutilizable
+
+`GuidedCameraScreen.capture(context, CaptureSubject)` → `Future<Uint8List?>` (JPEG enderezado, lado mayor
+1568 px). No sabe nada de salud: recibe qué se fotografía (`CaptureSubject`: título y explicación inicial)
+y devuelve la foto. Para otra funcionalidad (cartas, facturas, etiquetas...) basta con crear otro
+`CaptureSubject`.
+
+| Pieza | Archivo |
+|---|---|
+| Pantalla (vista previa, avisos, linterna, Hacer foto / Usar / Repetir) | `lib/screens/guided_camera_screen.dart` |
+| Medidas de cada fotograma (luz, nitidez, movimiento) | `lib/services/camera/frame_quality.dart` |
+| Cuándo hablar (estable 1,2 s, mínimo 3 s entre avisos, repetir cada 8 s, "ya se ve bien" una vez) | `lib/services/camera/capture_hint_advisor.dart` |
+| Enderezar (EXIF), reducir y comprimir la foto (en otro isolate) | `lib/services/camera/photo_processing.dart` |
+| Umbrales y tiempos | `lib/config/guided_camera_config.dart` |
+
+### Avisos en vivo
+
+Se analiza un fotograma cada 250 ms, solo el **centro** (60 %) y muestreado (unos milisegundos). Todo
+local, sin internet. De más a menos importante:
+
+| Aviso | Cuándo | Lo que dice |
+|---|---|---|
+| Poca luz | brillo medio < 60 | *"Hay poca luz. Busca más luz o toca el botón Linterna."* |
+| Demasiado brillo | brillo medio > 235 | *"Hay demasiado brillo. Inclina un poco el móvil."* |
+| Movimiento | diferencia media con el fotograma anterior > 12 | *"Mantén el móvil quieto."* |
+| Borroso | nitidez (varianza del laplaciano) < 400 | *"No se ve nítido. Aleja un poco el móvil y mantenlo quieto."* |
+| Bien | nada de lo anterior | *"Ya se ve bien. Toca el botón grande para hacer la foto."* + vibración |
+
+"Borroso" también salta si delante no hay nada con letras (una mesa lisa). **No hay todavía** avisos de
+encuadre ("se corta por la derecha", "acércalo"): necesitan el reconocimiento de texto del teléfono, que
+llega con la lectura sin internet (13.5). Mientras tanto, esos problemas los detecta la IA al leer y se
+explican después (`cut_right`, `too_far`...).
+
+### Afinar los umbrales
+
+Los valores salen de pruebas sintéticas: **hay que afinarlos con papeles y cajas reales**. Para ver las
+medidas en la propia cámara:
+
+```bash
+flutter build apk --release --dart-define=CAMERA_DEBUG=true
+```
+
+Abajo a la izquierda aparece `luz · nitidez · mov`. Apunta a un papel bien iluminado, a uno en penumbra,
+mueve el móvil y desenfoca (muy cerca) para ver los valores, y cámbialos sin tocar código:
+
+```bash
+--dart-define=CAMERA_DARK_BELOW=50 --dart-define=CAMERA_SHARP_MIN=300 --dart-define=CAMERA_MOTION_MAX=15
+```
+
+### Detalles técnicos
+
+- Paquete `camera` (CameraX en Android), resolución ~1080p (`ResolutionPreset.veryHigh`), sin audio,
+  formato YUV420: solo se usa el canal de luminancia.
+- Antes de hacer la foto se para el análisis (algunos teléfonos no admiten vista previa + análisis + foto a la vez).
+- CameraX guarda la orientación como dato EXIF: la foto se endereza antes de enviarla (paquete `image`).
+- La cámara se libera al salir de la app y se vuelve a abrir al volver.
+- **Compilación:** la revisión de lint de release se cuelga analizando el plugin de cámara con AGP 9
+  (fallo de lint). Se desactivó solo esa revisión (`lint { checkReleaseBuilds = false }` en
+  `android/app/build.gradle`); `flutter analyze` sigue revisando el código Dart.
+
+## Lectura con IA (13.1 y 13.2)
+
+| Pieza | Archivo |
+|---|---|
+| Instrucciones (regla de oro, informe/receta/análisis, medicina, preguntas) | `lib/prompts/health_reader_prompt.dart` |
+| Respuesta `{legible, problem, kind, text}`, consejos fijos, frase final | `lib/models/health_reading.dart` |
+| Llamada a la IA (mismo proveedor y caché que el lector de fotos, `VISION_*`) | `lib/services/health_reader_service.dart` |
+| Estado de la pantalla, preguntas | `lib/providers/health_reader_provider.dart` |
+| Pantalla | `lib/screens/health_reader_screen.dart` |
+| Grabar una pregunta por voz (reutilizable) | `lib/services/spoken_question_recorder.dart` |
+| Botón "mantén pulsado para preguntar" (compartido con el lector de fotos) | `lib/widgets/hold_to_talk_button.dart` |
+
+Motivos de "no se lee" (`problem`): `blurry`, `dark`, `glare`, `cut_top|bottom|left|right`, `too_far`,
+`too_close`, `rotated`, `other_side` (no se ve la cara con el nombre), `handwriting`, `not_found`.
+
+**Coste:** una llamada con imagen por foto, más una por pregunta (la foto va en caché). Igual que el lector
+de fotos ([6.4](./FUNCIONALIDAD_6.4_LECTOR_FOTOS.md)).
+
+## Privacidad
+
+- La foto (informe, receta o medicina) y las preguntas se envían a la IA (Anthropic) **solo al leerla**. No se
+  guardan en el teléfono ni en ningún servidor de lamb: al salir de la pantalla se pierden.
+- Son **datos de salud**: la declaración de privacidad de `CLAUDE.md` ya lo dice. Avisar a los testers.
+- Guardar las fotos en la galería (13.3) será una parte posterior y pedirá confirmación la primera vez.
+
+## Pendiente
+
+- [ ] 13.5 Sin internet: reconocimiento de texto en el teléfono (ML Kit) con el aviso previo de poca fiabilidad, y
+      avisos de encuadre en vivo con ese mismo reconocimiento
+- [ ] 13.3 Guardar las fotos en álbumes ("Lamb Salud") y "mis informes / mis medicinas"
+- [ ] 13.1 Informes de varias páginas
+- [ ] 13.0 Disparo automático cuando la imagen sea nítida (cuando los umbrales estén afinados)
+- [ ] Afinar umbrales en varios teléfonos; probar con TalkBack

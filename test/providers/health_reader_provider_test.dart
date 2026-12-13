@@ -1,0 +1,156 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/errors/app_error.dart';
+import 'package:lamb/errors/error_category.dart';
+import 'package:lamb/errors/error_codes.dart';
+import 'package:lamb/models/health_reading.dart';
+import 'package:lamb/providers/health_reader_provider.dart';
+import 'package:lamb/services/connectivity_service.dart';
+import 'package:lamb/services/spoken_question_recorder.dart';
+
+import '../helpers/health_fakes.dart';
+import '../helpers/image_reader_fakes.dart';
+
+Future<void> settle([int ms = 20]) => Future.delayed(Duration(milliseconds: ms));
+
+void main() {
+  final photo = Uint8List.fromList([1, 2, 3]);
+
+  late FakeTTSService tts;
+  late FakeHealthReaderService reader;
+  late FakeSpeechService speech;
+  late bool online;
+  late HealthReaderProvider provider;
+
+  setUp(() {
+    tts = FakeTTSService();
+    reader = FakeHealthReaderService();
+    speech = FakeSpeechService();
+    online = true;
+    provider = HealthReaderProvider(
+      subject: HealthSubject.medicine,
+      reader: reader,
+      tts: tts,
+      recorder: SpokenQuestionRecorder(
+        speech: speech,
+        connectivity: ConnectivityService(probe: () async => online),
+        requestMicPermission: () async => true,
+        transcriptGrace: const Duration(milliseconds: 5),
+      ),
+    );
+  });
+
+  test('lee la foto, la dice en voz alta y termina con la frase fija', () async {
+    await provider.readPhoto(photo);
+
+    expect(reader.subjects.single, HealthSubject.medicine);
+    expect(provider.status, HealthReaderStatus.done);
+    expect(tts.spoken.first, 'Leyendo, un momento.');
+    expect(tts.spoken.last, 'En la caja pone: Paracetamol, 500 miligramos. Confírmalo con tu médico o farmacéutico.');
+  });
+
+  test('no legible: dice por qué y cómo repetir, sin leer nada dudoso', () async {
+    reader.reading = FakeHealthReaderService.blurry;
+    await provider.readPhoto(photo);
+
+    expect(provider.status, HealthReaderStatus.unreadable);
+    expect(tts.spoken.last, startsWith('No se lee bien. Está borroso.'));
+    expect(provider.canAsk, isFalse, reason: 'no se pregunta sobre algo que no se ha leído');
+  });
+
+  test('si la IA falla, publica el error y no reintenta sola', () async {
+    reader.error = AppError(
+      category: ErrorCategory.network,
+      code: ErrorCodes.netNoInternet,
+      technicalMessage: 'offline',
+      userMessage: '',
+      canRetry: true,
+    );
+    await provider.readPhoto(photo);
+
+    expect(provider.status, HealthReaderStatus.failed);
+    expect(provider.lastErrorSource, HealthErrorSource.reading);
+    expect(provider.takePendingError()?.code, ErrorCodes.netNoInternet);
+    expect(reader.readPhotos, hasLength(1));
+
+    reader.error = null;
+    await provider.retryReading();
+    expect(provider.status, HealthReaderStatus.done);
+  });
+
+  test('una lectura de la foto anterior que llega tarde se descarta', () async {
+    reader.pendingRead = Completer<HealthReading>();
+    unawaited(provider.readPhoto(photo));
+    await settle();
+
+    final old = reader.pendingRead!;
+    reader.pendingRead = null;
+    reader.reading = FakeHealthReaderService.blurry;
+    await provider.readPhoto(Uint8List.fromList([9]));
+    old.complete(FakeHealthReaderService.legibleMedicine);
+    await settle();
+
+    expect(provider.status, HealthReaderStatus.unreadable);
+  });
+
+  test('preguntar por voz sobre lo leído', () async {
+    await provider.readPhoto(photo);
+
+    await provider.startQuestion();
+    expect(provider.questionState, HealthQuestionState.listening);
+    speech.say('¿cuándo caduca?');
+    await settle();
+    expect(provider.liveTranscript, '¿cuándo caduca?');
+
+    await provider.finishQuestion();
+    expect(reader.questions.single, '¿cuándo caduca?');
+    expect(provider.turns.single.answer, 'Respuesta a: ¿cuándo caduca?');
+    expect(provider.questionState, HealthQuestionState.idle);
+    expect(tts.spoken.last, 'Respuesta a: ¿cuándo caduca?');
+  });
+
+  test('sin internet no se empieza a grabar: se avisa', () async {
+    final recorderConnectivity = ConnectivityService(probe: () async => false);
+    await recorderConnectivity.check();
+    provider = HealthReaderProvider(
+      subject: HealthSubject.medicine,
+      reader: reader,
+      tts: tts,
+      recorder: SpokenQuestionRecorder(speech: speech, connectivity: recorderConnectivity),
+    );
+    await provider.readPhoto(photo);
+
+    await provider.startQuestion();
+    expect(provider.questionState, HealthQuestionState.idle);
+    expect(provider.takePendingError()?.code, ErrorCodes.netNoInternet);
+    expect(speech.starts, 0);
+  });
+
+  test('si no se oyó nada, lo dice y no pregunta a la IA', () async {
+    await provider.readPhoto(photo);
+    await provider.startQuestion();
+    await provider.finishQuestion();
+
+    expect(reader.questions, isEmpty);
+    expect(tts.spoken.last, startsWith('No te escuché.'));
+  });
+
+  test('una foto nueva borra la lectura y las preguntas anteriores', () async {
+    await provider.readPhoto(photo);
+    await provider.startQuestion();
+    speech.say('¿qué es?');
+    await settle();
+    await provider.finishQuestion();
+    expect(provider.turns, hasLength(1));
+
+    await provider.readPhoto(Uint8List.fromList([4, 5]));
+    expect(provider.turns, isEmpty);
+  });
+
+  test('al cerrar libera el servicio de IA', () {
+    provider.dispose();
+    expect(reader.disposed, isTrue);
+  });
+}

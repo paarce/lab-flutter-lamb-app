@@ -15,6 +15,12 @@ enum CommandType {
   /// "leer mis fotos" → Abre el lector de imágenes de la galería
   openImageReader,
 
+  /// "lee el informe" / "lee la receta" → cámara guiada + lectura (Salud, 13.1)
+  readHealthDocument,
+
+  /// "qué medicina es esta" / "lee la medicina" → cámara guiada + lectura (Salud, 13.2)
+  readMedicine,
+
   /// "alto contraste" → Cambia tema
   toggleContrast,
 
@@ -64,6 +70,9 @@ enum CommandType {
 
   /// "comandos de ajustes" → Lista comandos de ajustes
   listCategorySettings,
+
+  /// "comandos de salud" → Lista comandos de salud
+  listCategoryHealth,
 
   /// "cancelar" → Detiene listening
   cancel,

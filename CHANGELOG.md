@@ -9,6 +9,17 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🩺 Salud: cámara guiada y lectura de informes, recetas y medicinas (Funcionalidad 13.0 a 13.2)
+- Nueva categoría **5 · Salud** en el menú principal (rosa oscuro `#AD1457`, 7:1 con blanco), al final para no mover ningún número conocido. Opciones: **5 → 1 Leer informe o receta** y **5 → 2 Leer medicina**. Por voz: "lee el informe", "lee la receta", "qué medicina es esta", "qué pastilla es", "para qué sirve esta pastilla" (este último ya no cancela por contener "para"), "comandos de salud"
+- **Cámara guiada** (`GuidedCameraScreen`, módulo reutilizable: recibe qué se fotografía y devuelve la foto): explica cómo colocar el objeto y avisa por voz mientras se apunta (poca luz, demasiado brillo, mantén quieto, no se ve nítido, *"ya se ve bien"* con vibración). Análisis local de la vista previa (luz, nitidez con la varianza del laplaciano, movimiento), sin internet. Botones de 120 dp **Hacer foto** y **Linterna**; después **Usar foto** o **Repetir**. La foto se endereza (EXIF) y se reduce a 1568 px
+- **Lectura con IA** (mismo proveedor y caché que el lector de fotos): dice si se lee con seguridad y, si no, **no lee nada** y explica por qué y cómo repetir la foto con frases fijas (borroso, reflejo, se corta por un lado, girado, no se ve el nombre, escrito a mano...). Termina siempre con *"Confírmalo con tu médico o farmacéutico."* o *"Si tienes dudas, coméntalo con tu médico."* (lo añade la app, no la IA). Aviso fijo en pantalla: *"Solo leo lo que pone. No doy consejos médicos."*
+- **Preguntas por voz** sobre lo leído, que solo se responden con lo que pone la foto (las de dosis o diagnóstico se remiten al médico o farmacéutico)
+- Sin internet: *"Para leer medicinas necesitas internet."* (la lectura sin conexión es la siguiente parte, 13.5)
+- Botón "mantén pulsado para preguntar" extraído a `HoldToTalkButton` (lo comparten el lector de fotos y Salud) y grabación de preguntas en `SpokenQuestionRecorder`
+- Nuevas dependencias: `camera` (CameraX) e `image`. La revisión de lint de release se desactiva (`checkReleaseBuilds = false`) porque se cuelga analizando el plugin de cámara con AGP 9
+- Umbrales de la cámara configurables con `--dart-define` y visibles con `CAMERA_DEBUG=true` para afinarlos con papeles y cajas reales
+- Documentación: `.claude/docs/FUNCIONALIDAD_13_SALUD.md` y casos de prueba en `manual-test-cases/FUNCIONALIDAD_13_SALUD.md`
+
 ### ▶️ Buscar en YouTube por voz
 - Nuevo comando **"busca en YouTube recetas de arepas"** (también "pon en YouTube...", "quiero ver en YouTube...", "busca vídeos de...") y botón **Asistencia → 5 · Buscar en YouTube** (al final de Asistencia, tras "Ponme al día", compartir pantalla, tutorial y leer mis fotos). Abre la app de YouTube con los resultados; el usuario elige el vídeo
 - La voz **repite lo entendido** antes de abrir (*"Buscando en YouTube: recetas de arepas"*) y se ve en pantalla. La puntuación que añade la transcripción y el "por favor" se quitan

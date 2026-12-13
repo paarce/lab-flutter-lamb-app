@@ -39,6 +39,12 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 4 → 5 | Alto contraste | "alto contraste" |
 | 4 → 6 | Velocidad de la voz: **Más lenta** / **Más rápida** | "habla más despacio" / "habla más rápido" |
 
+| **5** | **Salud** (nueva el 13 dic 2026; ver [FUNCIONALIDAD_13](./FUNCIONALIDAD_13_SALUD.md)) | |
+| 5 → 1 | **Leer informe o receta** (cámara guiada + lectura con IA) | "lee el informe", "lee la receta" |
+| 5 → 2 | **Leer medicina** (caja, frasco, blíster, jarabe, gotas) | "qué medicina es esta", "qué pastilla es" |
+
+> **Cambio del 13 dic 2026:** nueva opción **5 · Salud**, al final del menú principal: no cambia ningún número de los que ya se conocían.
+
 > **Cambio del 12 dic 2026:** "Reiniciar datos móviles" pasó a ser la **primera** opción de Configuración (es algo que pasa a menudo y debe ser lo más accesible). Las demás bajaron un número: el volumen, que era 4 → 1, ahora es 4 → 2, etc. Quien ya conociera los números antiguos debe saberlo.
 
 Solo por voz, sin botón: *"cancelar"*, *"gracias"*, *"adiós"*, *"volumen al 50 por ciento"*.
@@ -72,6 +78,7 @@ Los colores de los widgets de otras pantallas (control remoto, lector de fotos..
 | Información | Naranja oscuro `#BF360C` | 5,6:1 |
 | WhatsApp | Verde `#1B5E20` | 7,9:1 |
 | Configuración | Morado `#6A1B9A` | 9,4:1 |
+| Salud | Rosa oscuro (frambuesa) `#AD1457` | 7,0:1 |
 | Botón "Volver" | Gris azulado `#37474F` | 9,7:1 |
 
 - **El color nunca va solo:** siempre hay número, icono y texto. Un test (`test/models/home_menu_test.dart`) falla si un color baja de 4,5:1 (WCAG 2.1 AA).

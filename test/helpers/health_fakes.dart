@@ -1,0 +1,64 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:lamb/models/health_reading.dart';
+import 'package:lamb/models/image_chat_turn.dart';
+import 'package:lamb/services/health_reader_service.dart';
+
+/// Lectura de Salud controlable desde el test
+class FakeHealthReaderService implements HealthReaderService {
+  FakeHealthReaderService({this.reading = legibleMedicine, this.error});
+
+  static const legibleMedicine = HealthReading(
+    legible: true,
+    kind: HealthDocKind.medicine,
+    text: 'En la caja pone: Paracetamol, 500 miligramos.',
+  );
+
+  static const blurry = HealthReading(
+    legible: false,
+    problem: ReadingProblem.blurry,
+    kind: HealthDocKind.medicine,
+    text: '',
+  );
+
+  HealthReading reading;
+  Object? error;
+
+  /// Si no es null, la lectura espera a que el test lo complete
+  Completer<HealthReading>? pendingRead;
+
+  final List<Uint8List> readPhotos = [];
+  final List<HealthSubject> subjects = [];
+  final List<String> questions = [];
+  bool disposed = false;
+
+  @override
+  String get providerName => 'fake';
+
+  @override
+  Future<HealthReading> read(Uint8List jpegBytes, HealthSubject subject) {
+    readPhotos.add(jpegBytes);
+    subjects.add(subject);
+    if (error != null) return Future.error(error!);
+    final pending = pendingRead;
+    if (pending != null) return pending.future;
+    return Future.value(reading);
+  }
+
+  @override
+  Future<String> ask(
+    Uint8List jpegBytes, {
+    required HealthSubject subject,
+    required HealthReading reading,
+    required List<ImageChatTurn> history,
+    required String question,
+  }) {
+    questions.add(question);
+    if (error != null) return Future.error(error!);
+    return Future.value('Respuesta a: $question');
+  }
+
+  @override
+  void dispose() => disposed = true;
+}

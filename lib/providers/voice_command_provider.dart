@@ -7,6 +7,8 @@ import 'package:permission_handler/permission_handler.dart';
 import '../errors/app_error.dart';
 import '../models/command.dart';
 import '../models/home_menu.dart';
+import '../models/health_reading.dart';
+import '../screens/health_reader_screen.dart';
 import '../screens/image_reader_screen.dart';
 import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
@@ -427,6 +429,19 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// Salud (13.1 / 13.2): abre la cámara guiada y lee lo que pone.
+  ///
+  /// La lectura necesita internet (IA): sin conexión se dice y no se abre nada.
+  Future<void> _openHealthReader(HealthSubject subject) async {
+    if (isOffline) {
+      _note(VoiceOutcome.failed, 'offline');
+      await _say('Para leer ${subject.spokenPlural} necesitas internet.', show: true);
+      return;
+    }
+    await _say(subject.openingMessage);
+    _navigate(HealthReaderScreen(subject: subject));
   }
 
   SearchDestination? _takePendingSearch() {
@@ -1061,6 +1076,16 @@ class VoiceCommandProvider extends ChangeNotifier {
         _resetUnknownCounter();
         break;
 
+      case CommandType.readHealthDocument:
+        await _openHealthReader(HealthSubject.document);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.readMedicine:
+        await _openHealthReader(HealthSubject.medicine);
+        _resetUnknownCounter();
+        break;
+
       case CommandType.openWhatsApp:
         final contactName = command.parameters?['contact'] as String?;
 
@@ -1253,6 +1278,11 @@ class VoiceCommandProvider extends ChangeNotifier {
           'Listing settings category commands',
           name: 'VoiceCommandProvider',
         );
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.listCategoryHealth:
+        await _listCategory('Salud');
         _resetUnknownCounter();
         break;
 

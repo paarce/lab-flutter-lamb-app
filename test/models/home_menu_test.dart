@@ -15,11 +15,19 @@ double contrast(Color a, Color b) {
 
 void main() {
   group('menu structure (agreed with the product owner)', () {
-    test('home has 4 numbered options in this order', () {
+    test('home has 5 numbered options in this order (Salud is new and last)', () {
       expect(
         HomeMenu.categories.map((c) => c.label),
-        ['Asistencia', 'Información', 'WhatsApp', 'Configuración'],
+        ['Asistencia', 'Información', 'WhatsApp', 'Configuración', 'Salud'],
       );
+    });
+
+    test('5 · Salud: leer informe o receta, leer medicina', () {
+      final entries = HomeMenu.categories[4].entries;
+      expect(entries.map((e) => e.displayLabel), ['Leer informe o receta', 'Leer medicina']);
+      expect(entries.map((e) => e.allActions.single.command),
+          [CommandType.readHealthDocument, CommandType.readMedicine]);
+      expect(HomeMenu.pathTo(CommandType.readMedicine), 'toca 5 y luego 2');
     });
 
     test('1 · Asistencia: ponme al día, compartir pantalla, tutorial, leer mis fotos, buscar en YouTube', () {
@@ -128,6 +136,7 @@ void main() {
         AppColors.information,
         AppColors.whatsapp,
         AppColors.settings,
+        AppColors.health,
       ]);
     });
 
@@ -152,7 +161,7 @@ void main() {
       expect(
         HomeMenu.spokenOverview,
         'Opción 1, Asistencia. Opción 2, Información. Opción 3, WhatsApp. '
-        'Opción 4, Configuración.',
+        'Opción 4, Configuración. Opción 5, Salud.',
       );
     });
 

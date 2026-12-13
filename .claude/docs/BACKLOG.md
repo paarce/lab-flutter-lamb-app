@@ -1612,7 +1612,7 @@ probadas con usuarios reales.
 - **Coste:** cada foto es una llamada a la IA con imagen (ya medido en 6.4).
 
 #### Preguntas abiertas
-- ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª). Falta darle un color propio (cumpliendo el contraste ≥ 4,5:1 de `AppColors`).
+- ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª), en rosa oscuro `#AD1457` (7:1 con blanco).
 - ~~¿Cámara del sistema o propia?~~ **Decidido:** propia, con guía por voz.
 - ¿Se guardan siempre las fotos, o solo si el usuario lo pide?
 - ~~¿Se permite leer medicinas sin internet con OCR?~~ **Decidido:** sí, siempre con el aviso previo de poca fiabilidad (ver 13.5).
@@ -1620,9 +1620,10 @@ probadas con usuarios reales.
 
 #### Estatus 13
 - [x] Decisiones de cámara propia y categoría "Salud" (12 dic 2026)
-- [ ] 13.0 Cámara guiada
-- [ ] 13.1 Informes y recetas
-- [ ] 13.2 Medicinas
+- [x] 13.0 Cámara guiada: avisos de luz, brillo, movimiento y nitidez, linterna, revisar la foto (13 dic 2026). Pendiente: avisos de encuadre (con el OCR de 13.5), disparo automático y afinar umbrales en el teléfono
+- [x] 13.1 Informes y recetas con IA y preguntas (13 dic 2026). Pendiente: varias páginas
+- [x] 13.2 Medicinas con IA y preguntas (13 dic 2026)
+- Ver [FUNCIONALIDAD_13_SALUD.md](./FUNCIONALIDAD_13_SALUD.md)
 - [ ] 13.3 Guardar y ordenar
 - [ ] 13.5 Sin internet (OCR en el teléfono)
 - [ ] 13.4 Conectar los puntos (más adelante)

@@ -399,4 +399,45 @@ void main() {
           NLPParser.parse('bajar volumen').type, CommandType.adjustVolumeDown);
     });
   });
+
+  group('NLPParser - Salud (13)', () {
+    for (final phrase in [
+      'qué medicina es esta',
+      '¿Qué pastilla es esta?',
+      'lee la medicina',
+      'léeme la caja de pastillas',
+      'qué es este jarabe',
+      'para qué sirve esta pastilla',
+      'hazle una foto a la medicina',
+      'lee el frasco',
+    ]) {
+      test('"$phrase" → leer medicina', () {
+        expect(NLPParser.parse(phrase).type, CommandType.readMedicine);
+      });
+    }
+
+    for (final phrase in [
+      'lee el informe',
+      'léeme la receta',
+      'lee los análisis',
+      'lee mis resultados',
+      'foto a la receta',
+      'Lee la receta, por favor.',
+    ]) {
+      test('"$phrase" → leer informe o receta', () {
+        expect(NLPParser.parse(phrase).type, CommandType.readHealthDocument);
+      });
+    }
+
+    test('"para qué sirve esta pastilla" no cancela (contiene "para")', () {
+      expect(NLPParser.parse('para qué sirve esta pastilla').type, isNot(CommandType.cancel));
+    });
+
+    test('no roba otros comandos', () {
+      expect(NLPParser.parse('leer mis fotos').type, CommandType.openImageReader);
+      expect(NLPParser.parse('busca en youtube recetas de arepas').type, CommandType.searchOnApp);
+      expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
+      expect(NLPParser.parse('comandos de salud').type, CommandType.listCategoryHealth);
+    });
+  });
 }

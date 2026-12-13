@@ -35,6 +35,9 @@ class AppColors {
   /// 4 · Configuración
   static const Color settings = Color(0xFF6A1B9A); // morado
 
+  /// 5 · Salud
+  static const Color health = Color(0xFFAD1457); // rosa oscuro (frambuesa)
+
   /// Botón "Volver" de los submenús (neutro, distinto de las categorías)
   static const Color menuBack = Color(0xFF37474F); // gris azulado
 
@@ -141,6 +144,7 @@ class AppColors {
     ('Información', onCategory, information),
     ('WhatsApp', onCategory, whatsapp),
     ('Configuración', onCategory, settings),
+    ('Salud', onCategory, health),
     ('Volver', onCategory, menuBack),
     ('Botón de voz ocupado', onVoiceBusy, voiceBusy),
     ('Botón de voz sin internet', onVoiceOffline, voiceOffline),

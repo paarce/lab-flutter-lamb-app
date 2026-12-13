@@ -1,0 +1,327 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
+import 'package:flutter/foundation.dart';
+
+import '../errors/app_error.dart';
+import '../errors/error_category.dart';
+import '../errors/error_codes.dart';
+import '../models/health_reading.dart';
+import '../models/image_chat_turn.dart';
+import '../services/health_reader_service.dart';
+import '../services/spoken_question_recorder.dart';
+import '../services/tts/tts_service.dart';
+
+/// Estado de la lectura de la foto
+enum HealthReaderStatus {
+  /// Esperando la foto de la cámara guiada
+  waitingPhoto,
+
+  /// Esperando a la IA
+  reading,
+
+  /// Leída con seguridad
+  done,
+
+  /// La IA dice que no se lee bien (y por qué)
+  unreadable,
+
+  /// La IA falló (red, tiempo...). Solo se reintenta si el usuario lo pide.
+  failed,
+}
+
+/// Pregunta por voz sobre lo leído
+enum HealthQuestionState { idle, listening, transcribing, answering }
+
+/// Qué falló, para elegir qué hace "Reintentar"
+enum HealthErrorSource { reading, question }
+
+/// Lectura de Salud (Funcionalidad 13.1 informes y recetas, 13.2 medicinas)
+///
+/// Recibe la foto de la cámara guiada, la lee con IA y la dice en voz alta.
+/// Si la IA dice que no se lee con seguridad, NO se lee nada: se explica por
+/// qué y cómo hacer otra foto ([HealthReading.spokenText]). Con la lectura
+/// hecha, se puede preguntar por voz (como en el lector de fotos).
+///
+/// Es dueño de [HealthReaderService] y del [SpokenQuestionRecorder].
+class HealthReaderProvider extends ChangeNotifier {
+  final HealthSubject subject;
+  final HealthReaderService _reader;
+  final TTSService _tts;
+  final SpokenQuestionRecorder? _recorder;
+
+  HealthReaderProvider({
+    required this.subject,
+    required HealthReaderService reader,
+    required TTSService tts,
+    SpokenQuestionRecorder? recorder,
+  })  : _reader = reader,
+        _tts = tts,
+        _recorder = recorder {
+    _recorder?.onChanged = _notify;
+    _recorder?.onUnavailable = () => _publishQuestionError(_noInternetError());
+  }
+
+  HealthReaderStatus _status = HealthReaderStatus.waitingPhoto;
+  Uint8List? _photo;
+  HealthReading? _reading;
+  final List<ImageChatTurn> _turns = [];
+  HealthQuestionState _questionState = HealthQuestionState.idle;
+  String? _pendingQuestion;
+  String? _lastFailedQuestion;
+  AppError? _pendingError;
+  HealthErrorSource _lastErrorSource = HealthErrorSource.reading;
+  bool _isSpeaking = false;
+  bool _disposed = false;
+
+  /// Cambia con cada foto nueva: una lectura o pregunta de la foto anterior
+  /// que llegue tarde se descarta
+  int _photoToken = 0;
+
+  HealthReaderStatus get status => _status;
+  Uint8List? get photo => _photo;
+  HealthReading? get reading => _reading;
+  List<ImageChatTurn> get turns => List.unmodifiable(_turns);
+  HealthQuestionState get questionState => _questionState;
+  String? get pendingQuestion => _pendingQuestion;
+  String get liveTranscript => _recorder?.liveTranscript ?? '';
+  bool get isSpeaking => _isSpeaking;
+  HealthErrorSource get lastErrorSource => _lastErrorSource;
+  bool get questionsAvailable => _recorder != null;
+
+  bool get canAsk =>
+      _recorder != null && _status == HealthReaderStatus.done && _questionState == HealthQuestionState.idle;
+
+  /// Devuelve el último error pendiente de mostrar y lo limpia
+  AppError? takePendingError() {
+    final error = _pendingError;
+    _pendingError = null;
+    return error;
+  }
+
+  // ========================================
+  // Lectura
+  // ========================================
+
+  /// Lee una foto nueva (borra la lectura y las preguntas anteriores)
+  Future<void> readPhoto(Uint8List photo) async {
+    final token = ++_photoToken;
+    if (_questionState != HealthQuestionState.idle) await cancelQuestion();
+    _photo = photo;
+    _reading = null;
+    _turns.clear();
+    _lastFailedQuestion = null;
+    _status = HealthReaderStatus.reading;
+    _notify();
+    unawaited(_speak('Leyendo, un momento.'));
+
+    try {
+      final reading = await _reader.read(photo, subject);
+      if (_disposed || token != _photoToken) return;
+      _reading = reading;
+      _status = reading.legible ? HealthReaderStatus.done : HealthReaderStatus.unreadable;
+      _notify();
+      await _speak(reading.spokenText);
+    } catch (e, stackTrace) {
+      if (_disposed || token != _photoToken) return;
+      final error = _toAppError(e, stackTrace);
+      developer.log('Reading failed: ${error.code}', name: 'HealthReaderProvider', error: error);
+      _status = HealthReaderStatus.failed;
+      if (_isSpeaking) await stopSpeaking();
+      _lastErrorSource = HealthErrorSource.reading;
+      _pendingError = error;
+      _notify();
+    }
+  }
+
+  /// Vuelve a pedir la lectura de la misma foto (acción del usuario)
+  Future<void> retryReading() async {
+    final photo = _photo;
+    if (photo != null) await readPhoto(photo);
+  }
+
+  /// Repite en voz alta la lectura
+  Future<void> repeat() async {
+    final reading = _reading;
+    if (reading != null) await _speak(reading.spokenText);
+  }
+
+  Future<void> stopSpeaking() async {
+    _isSpeaking = false;
+    _notify();
+    try {
+      await _tts.stop();
+    } catch (e) {
+      developer.log('Failed to stop TTS', name: 'HealthReaderProvider', error: e);
+    }
+  }
+
+  // ========================================
+  // Preguntas por voz
+  // ========================================
+
+  Future<void> startQuestion() async {
+    final recorder = _recorder;
+    if (!canAsk || recorder == null) return;
+    _questionState = HealthQuestionState.listening;
+    _lastFailedQuestion = null;
+    _notify();
+    if (_isSpeaking) await stopSpeaking();
+
+    final result = await recorder.start();
+    if (_disposed) return;
+    switch (result) {
+      case RecorderStartResult.listening:
+        return;
+      case RecorderStartResult.noInternet:
+        _publishQuestionError(_noInternetError());
+      case RecorderStartResult.micDenied:
+        _publishQuestionError(AppError(
+          category: ErrorCategory.platformChannel,
+          code: ErrorCodes.micPermissionDenied,
+          technicalMessage: 'Microphone permission denied',
+          userMessage: '',
+          canRetry: false,
+        ));
+      case RecorderStartResult.cancelled:
+        await _speak('Listo. Mantén pulsado el botón Preguntar mientras hablas.');
+    }
+  }
+
+  /// El usuario soltó "Preguntar"
+  Future<void> finishQuestion() async {
+    final recorder = _recorder;
+    if (_questionState != HealthQuestionState.listening || recorder == null) return;
+    final token = _photoToken;
+    _questionState = HealthQuestionState.transcribing;
+    _notify();
+
+    final question = await recorder.finish();
+    if (_disposed || token != _photoToken) return;
+    if (question == null) {
+      _questionState = HealthQuestionState.idle;
+      _notify();
+      return;
+    }
+    if (question.isEmpty) {
+      _questionState = HealthQuestionState.idle;
+      _notify();
+      await _speak('No te escuché. Mantén pulsado el botón Preguntar mientras hablas.');
+      return;
+    }
+    await _ask(question, token);
+  }
+
+  Future<void> cancelQuestion() async {
+    if (_questionState == HealthQuestionState.idle) return;
+    _questionState = HealthQuestionState.idle;
+    _pendingQuestion = null;
+    _notify();
+    await _recorder?.cancel();
+  }
+
+  /// Vuelve a enviar la última pregunta que falló
+  Future<void> retryLastQuestion() async {
+    final question = _lastFailedQuestion;
+    if (question == null || !canAsk) return;
+    await _ask(question, _photoToken);
+  }
+
+  Future<void> _ask(String question, int token) async {
+    final photo = _photo;
+    final reading = _reading;
+    if (photo == null || reading == null) return;
+
+    _questionState = HealthQuestionState.answering;
+    _pendingQuestion = question;
+    _lastFailedQuestion = null;
+    _notify();
+    unawaited(_speak('Buscando la respuesta.'));
+
+    try {
+      final answer = await _reader.ask(
+        photo,
+        subject: subject,
+        reading: reading,
+        history: List.of(_turns),
+        question: question,
+      );
+      if (_disposed || token != _photoToken) return;
+      _turns.add(ImageChatTurn(question: question, answer: answer));
+      _questionState = HealthQuestionState.idle;
+      _pendingQuestion = null;
+      _notify();
+      await _speak(answer);
+    } catch (e, stackTrace) {
+      if (_disposed || token != _photoToken) return;
+      final error = _toAppError(e, stackTrace);
+      developer.log('Question failed: ${error.code}', name: 'HealthReaderProvider', error: error);
+      if (_isSpeaking) await stopSpeaking();
+      _lastFailedQuestion = question;
+      _publishQuestionError(error);
+    }
+  }
+
+  void _publishQuestionError(AppError error) {
+    _questionState = HealthQuestionState.idle;
+    _pendingQuestion = null;
+    _lastErrorSource = HealthErrorSource.question;
+    _pendingError = error;
+    _notify();
+  }
+
+  AppError _noInternetError() => AppError(
+        category: ErrorCategory.network,
+        code: ErrorCodes.netNoInternet,
+        technicalMessage: 'No internet to ask about the health photo',
+        userMessage: '',
+        canRetry: false,
+      );
+
+  AppError _toAppError(Object e, StackTrace stackTrace) => e is AppError
+      ? e
+      : AppError(
+          category: ErrorCategory.llm,
+          code: ErrorCodes.visionRequestFailed,
+          technicalMessage: e.toString(),
+          userMessage: '',
+          canRetry: true,
+          stackTrace: stackTrace,
+        );
+
+  Future<void> _speak(String text) async {
+    if (_disposed) return;
+    _isSpeaking = true;
+    _notify();
+    try {
+      await _tts.speak(
+        text,
+        onComplete: () {
+          _isSpeaking = false;
+          _notify();
+        },
+        onError: (_) {
+          _isSpeaking = false;
+          _notify();
+        },
+      );
+    } catch (e) {
+      developer.log('TTS failed', name: 'HealthReaderProvider', error: e);
+      _isSpeaking = false;
+      _notify();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (_isSpeaking) unawaited(_tts.stop());
+    _recorder?.dispose();
+    _reader.dispose();
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+}
