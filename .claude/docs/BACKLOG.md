@@ -1831,9 +1831,9 @@ No hay documentación oficial de YouTube para esto. Candidatos, de más a menos 
   su propia pantalla de ayuda o frase en la declaración de privacidad.
 
 #### Estatus 15
-- [ ] Verificar el enlace de búsqueda en el teléfono
+- [ ] Verificar el enlace de búsqueda en el teléfono (**pendiente**: implementado con `https://www.youtube.com/results?search_query=` y `url_launcher`; falta comprobar que abre la app y no el navegador)
 - [x] Decisiones: dentro de Asistencia (1 → 4) y diseño para más apps (13 dic 2026)
-- [ ] Comando de voz y botón
+- [x] Comando de voz y botón (implementado el 13 dic 2026)
 - [ ] Declaración de privacidad
 - [ ] Segunda fase (leer resultados), si se decide
 - [ ] Más apps (música, etc.), cuando se decida

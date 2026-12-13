@@ -79,6 +79,10 @@ enum CommandType {
   /// "cuánta batería tengo" → Obtiene nivel de batería
   getBatteryLevel,
 
+  /// "busca en YouTube recetas de arepas" → abre esa app con la búsqueda hecha.
+  /// Parámetros: `app` (id del destino) y `query` (puede faltar: se pregunta)
+  searchOnApp,
+
   /// "resetea los datos móviles" → Apaga y vuelve a encender los datos móviles
   resetMobileData,
 

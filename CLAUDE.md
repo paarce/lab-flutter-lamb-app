@@ -102,6 +102,7 @@ lib/
 │   ├── on_device_speech_service.dart     ✅ STT del teléfono (respaldo sin internet)
 │   ├── connectivity_service.dart         ✅ ¿Hay internet de verdad? (botón de voz naranja)
 │   ├── voice_command_log.dart            ✅ Registro de peticiones de voz (local + Firestore opcional)
+│   ├── app_search_service.dart           ✅ Abre la búsqueda en otra app (YouTube) con un enlace
 │   ├── mobile_data_service.dart          ✅ Reiniciar datos móviles (accesibilidad pulsa el icono del panel rápido)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
 │   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
@@ -586,6 +587,8 @@ Permisos:
 - Micrófono: Comandos de voz y preguntas sobre las fotos
 - Fotos: Leer en voz alta las fotos que el usuario elige
 - Contactos: Abrir el chat de WhatsApp de la persona que el usuario elige
+- Buscar en YouTube: la app abre YouTube con la búsqueda que el usuario dicta.
+  Lo que se busca se envía a YouTube/Google al abrirse; lamb no lo guarda.
 - Registro de uso: la app anota en el propio teléfono lo que se pide por voz
   y si funcionó, para mejorarla. Solo si quien ayuda lo activa, ese registro
   (que incluye lo que se dijo, por ejemplo nombres de contactos) se envía a

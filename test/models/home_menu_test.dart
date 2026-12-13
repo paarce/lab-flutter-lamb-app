@@ -22,14 +22,15 @@ void main() {
       );
     });
 
-    test('1 · Asistencia: compartir pantalla, tutorial, leer mis fotos', () {
+    test('1 · Asistencia: compartir pantalla, tutorial, leer mis fotos, buscar en YouTube', () {
       final entries = HomeMenu.categories[0].entries;
       expect(entries.map((e) => e.displayLabel),
-          ['Compartir pantalla', 'Tutorial', 'Leer mis fotos']);
+          ['Compartir pantalla', 'Tutorial', 'Leer mis fotos', 'Buscar en YouTube']);
       expect(entries.map((e) => e.allActions.single.command), [
         CommandType.shareScreen,
         CommandType.playTutorial,
         CommandType.openImageReader,
+        CommandType.searchOnApp,
       ]);
     });
 
@@ -152,8 +153,8 @@ void main() {
     test('category summary read when entering a submenu', () {
       expect(
         HomeMenu.spokenCategory(HomeMenu.categories[0]),
-        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
-        'Opción 2, tutorial. Opción 3, leer mis fotos.',
+        'Asistencia. Hay 4 opciones. Opción 1, compartir pantalla. '
+        'Opción 2, tutorial. Opción 3, leer mis fotos. Opción 4, buscar en youtube.',
       );
     });
 
@@ -184,7 +185,7 @@ void main() {
 
     test('contents summary for TalkBack hints', () {
       expect(HomeMenu.categories[0].contentsSummary,
-          'compartir pantalla, tutorial y leer mis fotos');
+          'compartir pantalla, tutorial, leer mis fotos y buscar en youtube');
     });
   });
 }

@@ -19,6 +19,7 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 1 → 1 | Compartir pantalla | "compartir pantalla" |
 | 1 → 2 | Tutorial | "tutorial" |
 | 1 → 3 | Leer mis fotos | "leer mis fotos" |
+| 1 → 4 | **Buscar en YouTube** (pregunta qué buscar; con la frase ya dicha abre YouTube con esa búsqueda) | "busca en YouTube recetas de arepas" |
 | **2** | **Información** | |
 | 2 → 1 | Qué hora es | "qué hora es" |
 | 2 → 2 | Qué día es hoy | "qué día es hoy" |

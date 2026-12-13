@@ -9,6 +9,18 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### ▶️ Buscar en YouTube por voz
+- Nuevo comando **"busca en YouTube recetas de arepas"** (también "pon en YouTube...", "quiero ver en YouTube...", "busca vídeos de...") y botón **Asistencia → 4 · Buscar en YouTube**. Abre la app de YouTube con los resultados; el usuario elige el vídeo
+- La voz **repite lo entendido** antes de abrir (*"Buscando en YouTube: recetas de arepas"*) y se ve en pantalla. La puntuación que añade la transcripción y el "por favor" se quitan
+- Desde el botón, o diciendo solo "YouTube": pregunta *"¿Qué quieres buscar en YouTube?"* y **la siguiente frase es la búsqueda** (aunque contenga palabras de otros comandos, como "para" o "hora"). Solo vale un minuto y se cancela con "cancelar", "no" o "nada"
+- Lo que se busca puede contener cualquier palabra clave sin dispararse otro comando: la búsqueda se comprueba **antes** que cancelar, hora, etc.
+- **Sin internet**: *"Para buscar en YouTube necesitas internet."* y no abre nada (la voz sí funciona sin conexión)
+- Si no se puede abrir: *"No he podido abrir YouTube. Pide ayuda a un familiar."*
+- Diseñado para **más apps**: `lib/models/search_destination.dart` (`SearchDestinations`): añadir una app es añadir una entrada (nombre hablado, host, ruta y parámetro del enlace). El parser, la IA de respaldo y los mensajes salen de ahí
+- Enlace: `https://www.youtube.com/results?search_query=...` con `url_launcher` (nueva dependencia): el sistema lo entrega a YouTube y, si no, al navegador. **A verificar en el teléfono** que abre la app y no el navegador
+- Queda en el registro de comandos de voz (`searchOnApp`, con motivos `asked_query`, `offline`, `not_opened`)
+- Casos de prueba: `.claude/docs/manual-test-cases/FUNCIONALIDAD_15_BUSCAR_EN_YOUTUBE.md`
+
 ### 📊 Registro de comandos de voz
 - Cada petición de voz se anota: lo que se transcribió, **con o sin internet**, qué motor lo transcribió (ElevenLabs o la voz del teléfono), si lo interpretó el parser local o la IA de respaldo, qué comando entendió y el **resultado** (bien / no entendido / falló, con el motivo: `contact_not_found`, `stt_unavailable`, ...)
 - **En el teléfono siempre** (últimos 500) y **en Firestore (`voice_logs`) solo si quien ayuda lo activa** en Estado del teléfono → "Registro de comandos de voz" (apagado por defecto; al activarlo envía también lo ya guardado). Sin internet, Firestore lo guarda y lo envía después

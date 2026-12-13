@@ -143,6 +143,13 @@ class HomeMenu {
           hint: 'Toca dos veces para ver tus fotos y escuchar lo que contienen',
           voicePhrase: 'leer mis fotos',
         )),
+        MenuEntry.single(MenuAction(
+          label: 'Buscar en YouTube',
+          icon: Icons.smart_display,
+          command: CommandType.searchOnApp,
+          hint: 'Toca dos veces y di qué quieres ver. Se abrirá YouTube con esa búsqueda',
+          voicePhrase: 'busca en YouTube',
+        )),
       ],
     ),
     MenuCategory(

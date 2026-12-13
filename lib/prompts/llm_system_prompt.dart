@@ -51,6 +51,7 @@ Sistema (NUEVO):
 - get_time: Obtener hora actual ("qué hora es")
 - get_date: Obtener fecha actual ("qué día es hoy")
 - get_battery: Obtener nivel de batería ("cuánta batería tengo")
+- search_app: Buscar en una app, ahora solo YouTube. params: {"app": "youtube", "query": "lo que busca"} ("busca en YouTube recetas de arepas")
 - reset_mobile_data: Reiniciar los datos móviles para recuperar la señal ("resetea los datos móviles", "reinicia el internet")
 
 Social (LIMITADO - SOLO ESTOS):
@@ -124,6 +125,7 @@ Sistema (NUEVO):
 - "cuánta batería tengo" → {"type": "get_battery", "params": null}
 - "nivel de batería" → {"type": "get_battery", "params": null}
 - "resetea los datos móviles" → {"type": "reset_mobile_data", "params": null}
+- "busca en YouTube recetas de arepas" → {"type": "search_app", "params": {"app": "youtube", "query": "recetas de arepas"}}
 
 Social (LIMITADO):
 - "gracias" → {"type": "thank_you", "params": null}

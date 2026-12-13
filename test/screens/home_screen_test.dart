@@ -262,7 +262,7 @@ void main() {
         matchesSemantics(
           label: 'Opción 1, Asistencia',
           hint: 'Toca dos veces para ver: '
-              'compartir pantalla, tutorial y leer mis fotos',
+              'compartir pantalla, tutorial, leer mis fotos y buscar en youtube',
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
@@ -286,10 +286,11 @@ void main() {
           findsOneWidget);
       expect(find.bySemanticsLabel('Opción 2, Tutorial'), findsOneWidget);
       expect(find.bySemanticsLabel('Opción 3, Leer mis fotos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 4, Buscar en YouTube'), findsOneWidget);
       expect(
         tts.spoken.last,
-        'Asistencia. Hay 3 opciones. Opción 1, compartir pantalla. '
-        'Opción 2, tutorial. Opción 3, leer mis fotos.',
+        'Asistencia. Hay 4 opciones. Opción 1, compartir pantalla. '
+        'Opción 2, tutorial. Opción 3, leer mis fotos. Opción 4, buscar en youtube.',
       );
       expect(find.text('Mantén presionado para hablar'), findsOneWidget,
           reason: 'voice button also in submenus');
