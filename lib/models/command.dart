@@ -79,6 +79,9 @@ enum CommandType {
   /// "cuánta batería tengo" → Obtiene nivel de batería
   getBatteryLevel,
 
+  /// "busca en YouTube recetas de arepas" → abre esa app con la búsqueda hecha.
+  /// Parámetros: `app` (id del destino) y `query` (puede faltar: se pregunta)
+  searchOnApp,
   /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
   startTheDay,
 

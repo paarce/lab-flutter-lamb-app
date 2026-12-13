@@ -201,6 +201,72 @@ void main() {
       expect(command.parameters?['contact'], isNull);
     });
 
+    group('searchOnApp command', () {
+      for (final (phrase, query) in [
+        ('busca en YouTube recetas de arepas', 'recetas de arepas'),
+        ('Busca en YouTube recetas de arepas.', 'recetas de arepas'),
+        ('pon en youtube música de Simón Díaz', 'música de simón díaz'),
+        ('buscar en you tube gimnasia para mayores', 'gimnasia para mayores'),
+        ('busca en youtube por favor canciones de Serrat', 'canciones de serrat'),
+        ('quiero ver en youtube partidos de béisbol', 'partidos de béisbol'),
+        ('busca vídeos de cómo plantar tomates', 'cómo plantar tomates'),
+        ('busca videos sobre el jardín', 'el jardín'),
+      ]) {
+        test('"$phrase"', () {
+          final command = NLPParser.parse(phrase);
+          expect(command.type, CommandType.searchOnApp);
+          expect(command.parameters?['app'], 'youtube');
+          expect(command.parameters?['query'], query);
+        });
+      }
+
+      test('lo que se busca puede contener palabras de otros comandos', () {
+        for (final (phrase, query) in [
+          ('busca en youtube la hora del planeta', 'la hora del planeta'),
+          ('busca en youtube recetas para cenar', 'recetas para cenar'),
+          ('busca en youtube buenos días mi amor', 'buenos días mi amor'),
+          ('busca en youtube cómo bajar el volumen', 'cómo bajar el volumen'),
+          ('busca en youtube batería de cocina', 'batería de cocina'),
+        ]) {
+          final command = NLPParser.parse(phrase);
+          expect(command.type, CommandType.searchOnApp, reason: phrase);
+          expect(command.parameters?['query'], query, reason: phrase);
+        }
+      });
+
+      test('solo el nombre de la app: abre la pregunta de qué buscar (sin texto)', () {
+        for (final phrase in ['youtube', 'YouTube.', 'abre youtube', 'abrir YouTube']) {
+          final command = NLPParser.parse(phrase);
+          expect(command.type, CommandType.searchOnApp, reason: phrase);
+          expect(command.parameters?['app'], 'youtube');
+          expect(command.parameters?.containsKey('query'), isFalse, reason: phrase);
+        }
+        expect(NLPParser.parse('busca en youtube').parameters?.containsKey('query'), isFalse);
+      });
+
+      test('otras frases no son una búsqueda', () {
+        for (final phrase in ['qué hora es', 'abrir whatsapp', 'leer mis fotos', 'chat de María']) {
+          expect(NLPParser.parse(phrase).type, isNot(CommandType.searchOnApp), reason: phrase);
+        }
+      });
+
+      test('cleanSearchQuery quita la puntuación y el "por favor" final', () {
+        expect(NLPParser.cleanSearchQuery('  Recetas de arepas, por favor. '), 'Recetas de arepas');
+        expect(NLPParser.cleanSearchQuery('¿Cómo plantar tomates?'), 'Cómo plantar tomates');
+        expect(NLPParser.cleanSearchQuery(null), '');
+        expect(NLPParser.cleanSearchQuery('...'), '');
+      });
+
+      test('isCancelOnly: solo "cancelar" y parecidos, no una frase con "para"', () {
+        for (final t in ['cancelar', 'Cancela.', 'no', 'Nada', 'déjalo']) {
+          expect(NLPParser.isCancelOnly(t), isTrue, reason: t);
+        }
+        for (final t in ['recetas para cenar', 'música', 'no me acuerdo del nombre']) {
+          expect(NLPParser.isCancelOnly(t), isFalse, reason: t);
+        }
+      });
+    });
+
     group('startTheDay command', () {
       for (final phrase in [
         'ponme al día',

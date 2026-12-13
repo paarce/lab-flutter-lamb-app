@@ -22,15 +22,21 @@ void main() {
       );
     });
 
-    test('1 · Asistencia: ponme al día, compartir pantalla, tutorial, leer mis fotos', () {
+    test('1 · Asistencia: ponme al día, compartir pantalla, tutorial, leer mis fotos, buscar en YouTube', () {
       final entries = HomeMenu.categories[0].entries;
-      expect(entries.map((e) => e.displayLabel),
-          ['Ponme al día', 'Compartir pantalla', 'Tutorial', 'Leer mis fotos']);
+      expect(entries.map((e) => e.displayLabel), [
+        'Ponme al día',
+        'Compartir pantalla',
+        'Tutorial',
+        'Leer mis fotos',
+        'Buscar en YouTube',
+      ]);
       expect(entries.map((e) => e.allActions.single.command), [
         CommandType.startTheDay,
         CommandType.shareScreen,
         CommandType.playTutorial,
         CommandType.openImageReader,
+        CommandType.searchOnApp,
       ]);
     });
 
@@ -153,8 +159,8 @@ void main() {
     test('category summary read when entering a submenu', () {
       expect(
         HomeMenu.spokenCategory(HomeMenu.categories[0]),
-        'Asistencia. Hay 4 opciones. Opción 1, ponme al día. Opción 2, compartir pantalla. '
-        'Opción 3, tutorial. Opción 4, leer mis fotos.',
+        'Asistencia. Hay 5 opciones. Opción 1, ponme al día. Opción 2, compartir pantalla. '
+        'Opción 3, tutorial. Opción 4, leer mis fotos. Opción 5, buscar en youtube.',
       );
     });
 
@@ -186,7 +192,7 @@ void main() {
 
     test('contents summary for TalkBack hints', () {
       expect(HomeMenu.categories[0].contentsSummary,
-          'ponme al día, compartir pantalla, tutorial y leer mis fotos');
+          'ponme al día, compartir pantalla, tutorial, leer mis fotos y buscar en youtube');
     });
   });
 }

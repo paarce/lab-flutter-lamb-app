@@ -15,7 +15,9 @@ import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
+import '../models/search_destination.dart';
 import '../models/voice_log_entry.dart';
+import '../services/app_search_service.dart';
 import '../services/mobile_data_service.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
@@ -83,7 +85,16 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
   final MobileDataService _mobileData;
 
-  /// Reloj (inyectable para los tests): decide "buenos días / tardes / noches"
+  /// Abre la búsqueda en otra app (YouTube...)
+  final AppSearchService _appSearch;
+
+  /// Tras "YouTube" sin decir qué buscar, la siguiente frase es la búsqueda
+  SearchDestination? _pendingSearch;
+  DateTime? _pendingSearchAt;
+  static const _pendingSearchValidFor = Duration(seconds: 60);
+
+  /// Reloj (inyectable para los tests): decide "buenos días / tardes / noches" y
+  /// cuánto dura la pregunta pendiente de "¿qué quieres buscar?"
   final DateTime Function() _now;
 
   /// Registro de las peticiones de voz (opcional)
@@ -200,6 +211,7 @@ class VoiceCommandProvider extends ChangeNotifier {
     ConnectivityService? connectivityService,
     OnDeviceSpeechService? onDeviceSpeechService,
     MobileDataService? mobileDataService,
+    AppSearchService? appSearchService,
     VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
     Duration reconnectionCheckEvery = const Duration(seconds: 4),
@@ -215,6 +227,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         _connectivity = connectivityService,
         _onDeviceService = onDeviceSpeechService,
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
+        _appSearch = appSearchService ?? UrlLauncherAppSearchService(),
         _log = voiceCommandLog,
         _ttsService = ttsService,
         _themeProvider = themeProvider,
@@ -274,6 +287,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   }) async {
     if (isBusy) return;
     developer.log('Menu command: $type', name: 'VoiceCommandProvider');
+    if (type != CommandType.searchOnApp) _pendingSearch = null;
 
     // Corta lo que se esté leyendo (ej. el resumen del submenú)
     try {
@@ -413,6 +427,55 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  SearchDestination? _takePendingSearch() {
+    final destination = _pendingSearch;
+    final at = _pendingSearchAt;
+    _pendingSearch = null;
+    _pendingSearchAt = null;
+    if (destination == null || at == null) return null;
+    return _now().difference(at) <= _pendingSearchValidFor ? destination : null;
+  }
+
+  /// "Busca en YouTube recetas de arepas": abre YouTube con esa búsqueda.
+  ///
+  /// - Sin texto de búsqueda (botón del menú o solo "YouTube"): pregunta qué buscar y la
+  ///   siguiente frase es la búsqueda.
+  /// - Sin internet: lo dice y no abre nada (la voz sí funciona sin conexión, YouTube no).
+  /// - Repite lo entendido antes de abrir; el texto también se ve en pantalla.
+  Future<void> _searchOnApp(Map<String, dynamic>? parameters) async {
+    final destination =
+        SearchDestinations.byId(parameters?['app'] as String?) ?? SearchDestinations.all.first;
+    final query = NLPParser.cleanSearchQuery(parameters?['query'] as String?);
+
+    if (query.isEmpty) {
+      _pendingSearch = destination;
+      _pendingSearchAt = _now();
+      _note(VoiceOutcome.success, 'asked_query');
+      await _say(
+        '¿Qué quieres buscar en ${destination.name}? '
+        'Mantén pulsado el botón y dímelo.',
+        show: true,
+      );
+      return;
+    }
+
+    if (isOffline) {
+      _note(VoiceOutcome.failed, 'offline');
+      await _say('Para buscar en ${destination.name} necesitas internet.', show: true);
+      return;
+    }
+
+    await _say('Buscando en ${destination.name}: $query', show: true);
+    final opened = await _appSearch.open(destination.urlFor(query));
+    if (!opened) {
+      _note(VoiceOutcome.failed, 'not_opened');
+      await _say(
+        'No he podido abrir ${destination.name}. Pide ayuda a un familiar.',
+        show: true,
+      );
+    }
   }
 
   /// "Ponme al día": saludo según la hora, la hora y la fecha, y deja la pregunta abierta.
@@ -864,6 +927,29 @@ class VoiceCommandProvider extends ChangeNotifier {
     _attemptReason = null;
 
     try {
+      // Si se acaba de preguntar "¿qué quieres buscar?", esta frase ES la búsqueda
+      // (salvo que sea solo "cancelar"): no se interpreta como otro comando.
+      final pending = _takePendingSearch();
+      if (pending != null && !NLPParser.isCancelOnly(transcript)) {
+        final query = NLPParser.cleanSearchQuery(transcript);
+        final searchCommand = VoiceCommand.now(
+          type: CommandType.searchOnApp,
+          originalText: transcript,
+          parameters: {'app': pending.id, 'query': query},
+        );
+        _lastCommand = searchCommand;
+        await _executeCommand(searchCommand);
+        _record(transcript: transcript, command: searchCommand.type.name);
+        _setState(VoiceCommandState.idle);
+        return;
+      }
+      if (pending != null) {
+        await _ttsService.speak('De acuerdo, no busco nada.');
+        _record(transcript: transcript, command: 'cancel');
+        _setState(VoiceCommandState.idle);
+        return;
+      }
+
       // Paso 1: Parser local de keywords (rápido, <50ms)
       var command = NLPParser.parse(transcript);
 
@@ -1201,6 +1287,11 @@ class VoiceCommandProvider extends ChangeNotifier {
           );
           await _ttsService.speak('No pude obtener la fecha');
         }
+        break;
+
+      case CommandType.searchOnApp:
+        await _searchOnApp(command.parameters);
+        _resetUnknownCounter();
         break;
 
       case CommandType.startTheDay:

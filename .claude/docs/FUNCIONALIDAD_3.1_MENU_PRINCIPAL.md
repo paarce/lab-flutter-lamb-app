@@ -20,6 +20,7 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 1 → 2 | Compartir pantalla | "compartir pantalla" |
 | 1 → 3 | Tutorial | "tutorial" |
 | 1 → 4 | Leer mis fotos | "leer mis fotos" |
+| 1 → 5 | **Buscar en YouTube** (pregunta qué buscar; con la frase ya dicha abre YouTube con esa búsqueda) | "busca en YouTube recetas de arepas" |
 
 > **Cambio del 13 dic 2026:** "Ponme al día" es la **primera** opción de Asistencia (es lo primero que se hará cada día). Las demás bajaron un número: compartir pantalla era 1 → 1 y ahora es 1 → 2; el tutorial era 1 → 2 y ahora 1 → 3; leer mis fotos era 1 → 3 y ahora 1 → 4. Quien ya conociera los números antiguos debe saberlo (y quien explique el tutorial por teléfono: *"toca 1 y luego 3"*).
 | **2** | **Información** | |

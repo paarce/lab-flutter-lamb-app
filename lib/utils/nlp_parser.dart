@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:lamb/models/command.dart';
+import 'package:lamb/models/search_destination.dart';
 
 /// Parser simple de lenguaje natural basado en keywords
 ///
@@ -279,6 +280,80 @@ class NLPParser {
     r'\s+(?:los\s+|mis\s+)?datos',
   );
 
+  /// "busca en YouTube recetas de arepas", "pon en youtube música", "busca vídeos de..."
+  /// (el nombre de la app sale de [SearchDestinations]). Grupo 1: lo que se busca.
+  static final _searchOnAppPattern = RegExp(
+    r'(?:busca\w*|pon\w*|encuentra\w*|quiero\s+ver)\s+(?:en|por)\s+'
+    '(?:${SearchDestinations.namesPattern})\\b\\s*(.*)',
+  );
+
+  /// "busca vídeos de recetas": sin decir la app, se asume la primera (YouTube)
+  static final _searchVideosPattern = RegExp(
+    r'(?:busca\w*|pon\w*|encuentra\w*)\s+v[ií]deos?\s+(?:de|sobre)\s+(.+)',
+  );
+
+  /// Solo el nombre de la app ("youtube", "abre youtube"): se pregunta qué buscar
+  static final _openAppPattern = RegExp(
+    r'^(?:(?:abre|abrir|pon|poner|ve\s+a|ir\s+a)\s+)?(?:' +
+        SearchDestinations.namesPattern +
+        r')\s*\W*$',
+  );
+
+  static VoiceCommand? _parseSearchOnApp(String normalized, String original) {
+    final search = _searchOnAppPattern.firstMatch(normalized);
+    if (search != null) {
+      final destination = SearchDestinations.mentionedIn(normalized) ?? SearchDestinations.all.first;
+      final query = cleanSearchQuery(search.group(1));
+      return VoiceCommand.now(
+        type: CommandType.searchOnApp,
+        originalText: original,
+        parameters: {'app': destination.id, if (query.isNotEmpty) 'query': query},
+      );
+    }
+    final videos = _searchVideosPattern.firstMatch(normalized);
+    if (videos != null) {
+      final query = cleanSearchQuery(videos.group(1));
+      if (query.isNotEmpty) {
+        return VoiceCommand.now(
+          type: CommandType.searchOnApp,
+          originalText: original,
+          parameters: {'app': SearchDestinations.all.first.id, 'query': query},
+        );
+      }
+    }
+    if (_openAppPattern.hasMatch(normalized)) {
+      final destination = SearchDestinations.mentionedIn(normalized) ?? SearchDestinations.all.first;
+      return VoiceCommand.now(
+        type: CommandType.searchOnApp,
+        originalText: original,
+        parameters: {'app': destination.id},
+      );
+    }
+    return null;
+  }
+
+  /// ¿Es solo una orden de cancelar? ("cancelar", "no", "nada"). Distinto de
+  /// [parse]: allí "para" dentro de una frase ("recetas para cenar") ya cancela.
+  static bool isCancelOnly(String text) {
+    final t = cleanSearchQuery(text).toLowerCase();
+    return const ['cancelar', 'cancela', 'detener', 'parar', 'para', 'no', 'nada', 'déjalo', 'olvídalo']
+        .contains(t);
+  }
+
+  /// Deja un texto de búsqueda limpio: sin la puntuación que añade la transcripción
+  /// ni el "por favor" final.
+  static String cleanSearchQuery(String? text) {
+    var q = (text ?? '')
+        .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    q = q
+        .replaceFirst(RegExp(r'\s+por favor$', caseSensitive: false), '')
+        .replaceFirst(RegExp(r'^por favor\s+', caseSensitive: false), '')
+        .trim();
+    return q;
+  }
+
   /// Parsea texto reconocido por STT y retorna el comando identificado
   ///
   /// [recognizedText] Texto transcrito por el servicio de STT
@@ -289,6 +364,12 @@ class NLPParser {
 
     // DEBUG: Mostrar texto normalizado
     debugPrint('🔎 [NLPParser] Parsing: "$normalized"');
+
+    // Prioridad 0: buscar en otra app ("busca en YouTube ..."). Va antes que todo lo
+    // demás: lo que se busca puede contener cualquier palabra clave ("para",
+    // "hora", "batería"...) y no debe confundirse con otro comando.
+    final search = _parseSearchOnApp(normalized, recognizedText);
+    if (search != null) return search;
 
     // Prioridad 1: Comando cancelar (puede interrumpir otros comandos)
     if (_matchesAny(normalized, _cancelKeywords)) {
