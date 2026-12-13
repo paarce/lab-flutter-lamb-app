@@ -1,9 +1,29 @@
 # BACKLOG - App de Accesibilidad para Adultos Mayores
 
 **Fecha de creación:** 24 dic 2025
-**Última actualización:** 04 feb 2026
+**Última actualización:** 12 dic 2026
 **Versión:** 2.2
 **Sprint objetivo:** MVP (Semanas 1-6)
+
+---
+
+## NUEVAS FUNCIONALIDADES DEFINIDAS (12-13 dic 2026)
+
+Pensadas para el uso diario del adulto mayor. Cada una tiene su sección más abajo, con decisiones ya tomadas
+y preguntas abiertas.
+
+| # | Funcionalidad | Esfuerzo | Depende de | Riesgo principal |
+|---|---|---|---|---|
+| 16 | "Ponme al día" (hora, fecha, chats de WhatsApp sin leer) | Bajo (v1) / medio | 14 para el paso de WhatsApp | Conflicto del parser con "buenos días" y con la palabra "hora" |
+| 15 | Buscar en YouTube por voz (diseñado para más apps) | Bajo | Verificar el enlace de búsqueda en el teléfono | Enlace no documentado por YouTube |
+| 14 | Chats de WhatsApp sin leer (accesibilidad, 5 primeros) | Medio | Servicio de accesibilidad (ya existe) | Depende de la pantalla de WhatsApp (frágil) |
+| 13 | Salud: cámara guiada, informes y recetas, medicinas, guardar en galería | Alto | Cámara nueva, OCR en el teléfono, privacidad | Seguridad del paciente (lecturas erróneas) y datos de salud |
+
+**Orden de implementación sugerido** (de menos a más riesgo; lo decide el usuario): 16 v1 (hora y fecha) → 15 →
+14 → 16 completa → 13 (la mayor, por partes: 13.0 cámara, 13.1, 13.2, 13.3, 13.5; 13.4 mucho más adelante).
+
+Menú, según lo decidido: **Asistencia** gana "Ponme al día" (1 → 1) y "Buscar en YouTube" (al final); **WhatsApp**
+gana "Mensajes sin leer"; nueva categoría **Salud** (la 5.ª).
 
 ---
 
@@ -1468,6 +1488,456 @@ posible para ellos. No hay decisión tomada.
 - ¿Cómo se firman y versionan los builds para que una actualización reemplace a la anterior
   sin perder datos (contactos recientes, ajustes)?
 - ¿Coste y límites de cada opción, y qué implica para la política de privacidad?
+
+### FUNCIONALIDAD 13: Salud y citas médicas 🔍
+
+**Estatus:** Definida a grandes rasgos (12 dic 2026). Es una categoría "paraguas": se irán añadiendo
+funcionalidades. Por ahora, 13.0 a 13.3; 13.4 queda anotada para más adelante.
+
+**Decisiones del usuario (12 dic 2026)**
+- **Cámara propia** dentro de la app, con avisos de voz sobre la calidad de la imagen (nítida, más cerca, más lejos...). Se descarta la cámara del sistema.
+- **Menú: categoría nueva "Salud"** (la 5.ª del menú principal) con estas opciones dentro. No mueve ningún número de los que ya se conocen.
+- **Sin internet:** la cámara sigue funcionando y toma la foto. Si es posible, convertir la imagen en palabras sin conexión (ver 13.5); si no, bloquear la función con un aviso claro.
+
+**Contexto:** el adulto mayor va a muchas citas médicas y recibe informes y recetas. También
+tiene medicinas compradas hace tiempo y, con baja visión, muchas veces no sabe cuál es el
+frasco, la gota, el jarabe o el blister que tiene en la mano. Reutiliza lo ya hecho en
+[6.4 Lector de fotos](./FUNCIONALIDAD_6.4_LECTOR_FOTOS.md) (IA que lee y explica una imagen,
+preguntas por voz), pero **sacando la foto en el momento** con la cámara, en vez de elegirla de la galería.
+
+**Regla de oro (en todas): solo LEER lo que ya escribió el médico o el fabricante.** Nunca recomendar,
+diagnosticar, sugerir dosis ni comparar medicinas. Ante una pregunta médica, la app remite al
+médico o al farmacéutico. Un error de lectura aquí puede hacer daño: la app debe preferir decir
+"no se lee bien" a adivinar.
+
+#### 13.0 Cámara guiada (módulo propio y reutilizable)
+
+```
+Como adulto mayor con baja visión
+Quiero que la cámara me ayude a hacer una foto que se lea bien
+Para no tener que ver la pantalla ni acertar a la primera
+```
+
+- [ ] Pantalla de cámara con **un botón enorme** para disparar y la vista previa a pantalla completa
+- [ ] **Avisos de voz en vivo**: "más luz", "mantén el móvil quieto", "acércalo", "aléjalo un poco", "se corta por la derecha", "ya se ve bien" (y un tono o vibración cuando está lista)
+- [ ] Disparo manual y, opcionalmente, **automático** cuando la imagen es nítida y el texto cabe entero
+- [ ] Revisar la foto antes de usarla: "¿se ve bien?" (repetir / usar)
+- [ ] Funciona sin internet (los avisos son locales; ver 13.5)
+- [ ] Diseñada como **módulo independiente** (recibe "qué se está fotografiando" y devuelve la imagen): reutilizable por otras funcionalidades. Candidatas: leer cartas, facturas, etiquetas de comida o productos de limpieza, el papel de la farmacia, un mando o aparato con botones pequeños.
+
+#### 13.1 Leer informes médicos y recetas con la cámara
+
+```
+Como adulto mayor con baja visión
+Quiero hacer una foto a un informe o a una receta y que la app me los lea y explique
+Para entender lo que me ha dado el médico sin depender de otra persona
+```
+
+- [ ] Abrir la cámara guiada (13.0) desde el menú Salud y por voz ("leer informe", "leer receta") y hacer la foto
+- [ ] Lectura y explicación como en 6.4: tipo de documento, valores, lo que está fuera de rango (sin diagnosticar), receta: medicamento, dosis y pauta **tal como están escritas**
+- [ ] Preguntar por voz sobre lo leído ("¿cada cuántas horas?", "¿cuánto sale el colesterol?")
+- [ ] Si no se lee bien, decir **por qué** y cómo arreglarlo: "está borroso, mantén el móvil quieto", "hay poca luz", "se corta por arriba", "está girado"
+- [ ] Informes de varias páginas: pedir la siguiente página y unir la lectura
+
+#### 13.2 Leer medicinas (caja, frasco, blister, jarabe, gotas)
+
+```
+Como adulto mayor con baja visión
+Quiero apuntar la cámara a una medicina y que me diga qué es
+Para no confundir una pastilla, un jarabe o unas gotas con otra
+```
+
+- [ ] Leer lo impreso: nombre, principio activo, concentración, forma (comprimidos, jarabe, gotas), caducidad, lote si es legible, "para qué sirve" **solo si lo pone en el envase**
+- [ ] Blister: leer lo que pone en el reverso (nombre y caducidad suelen estar ahí)
+- [ ] Si no es legible: **guiar con la voz** ("gira el frasco", "ponlo de lado", "acércalo", "más luz", "ya se lee"). Nunca inventar un nombre
+- [ ] Decir siempre de dónde sale lo que se lee ("en la caja pone...") y terminar con una frase fija: "Confírmalo con tu médico o farmacéutico"
+- [ ] Preguntar por voz sobre lo leído ("¿hasta cuándo caduca?"). Las preguntas sobre cuánto tomar se responden **solo con lo que ponga el envase o la receta**, o se remite al médico
+
+#### 13.3 Guardar las fotos de salud en la galería, ordenadas
+
+```
+Como adulto mayor (o familiar que ayuda)
+Quiero que las fotos de informes, recetas y medicinas se guarden juntas y ordenadas
+Para volver a leerlas o enseñárselas al médico
+```
+
+- [ ] Guardar la foto hecha en 13.1 / 13.2 en la galería del teléfono, dentro de un **álbum propio** ("Lamb Salud"), con subcarpetas o álbumes por tipo: Informes, Recetas, Medicinas
+- [ ] "Leer mis informes" / "leer mis medicinas": abrir directamente ese álbum con el lector de 6.4
+- [ ] Preguntar antes de guardar la primera vez (la foto quedaría también en la galería y, si está activada, en Google Fotos)
+
+#### 13.4 (más adelante) Conectar los puntos: de dónde viene cada medicina
+
+Idea del usuario, **sin diseñar todavía**. Relacionar lo que se lee: "esta medicina te la recetó
+el doctor X el día Y, en el informe Z". **No es recomendación médica**: solo enlaza lo que ya
+dicen los documentos. Implica guardar de forma estructurada (en el teléfono) los datos extraídos de
+informes y recetas (médico, fecha, medicamentos), y decidir cómo se corrigen los errores de lectura.
+Es lo más delicado en privacidad y fiabilidad de toda la categoría: dejarlo hasta tener 13.1 a 13.3
+probadas con usuarios reales.
+
+#### 13.5 Sin internet
+
+- La cámara guiada (13.0) y guardar la foto (13.3) **funcionan sin internet**.
+- **Convertir la imagen en palabras sin conexión: es posible, con límites.** Un reconocimiento de
+  texto (OCR) que corre en el propio teléfono (Google ML Kit, español incluido, Android e iOS)
+  transcribe el texto impreso. **No puede explicar ni interpretar** como la IA (no distingue "valor
+  fuera de rango", no contesta preguntas), solo leer en voz alta lo que pone, tal cual.
+- Calidad esperable: bien con texto impreso claro (cajas, informes impresos); peor con letra
+  estilizada, blísteres con brillo, y **mal con letra manuscrita** (recetas escritas a mano).
+- Propuesta para sin internet: leer el texto transcrito con un aviso fijo ("lectura básica sin
+  internet, puede haber errores, confírmalo con tu médico o farmacéutico"); no admitir preguntas;
+  guardar la foto y **ofrecer explicarla con la IA cuando vuelva la conexión**.
+- Si la transcripción sale vacía o con muy poca confianza: decir que no se lee y guiar con la cámara,
+  sin inventar nada.
+- Bonus: el mismo OCR del teléfono puede alimentar los **avisos en vivo** de la cámara (¿hay texto?,
+  ¿está cortado?, ¿se ve demasiado pequeño? → "acércalo"). Así una sola dependencia sirve para guiar y
+  para leer sin conexión.
+- **Decidido (12 dic 2026): se permite leer también las medicinas sin internet**, siempre con el aviso
+  **antes** de leer nada, **cada vez** (no solo la primera). Texto propuesto: *"No tengo internet. Voy a
+  leerte solo el texto que reconozco en la foto. Puede que no sea fiable y que falten o sobren palabras.
+  Confírmalo con tu médico o farmacéutico."* Después se lee **tal cual salga**, sin completar ni corregir
+  lo que no se lee (una palabra dudosa se dice como dudosa, nunca se rellena). Sin preguntas ni
+  explicaciones hasta que haya conexión.
+- **Cámara:** paquete `camera` (vista previa + disparo) más análisis de los fotogramas de la vista previa:
+  nitidez (varianza del Laplaciano), luz (luminancia media) y encuadre/tamaño (OCR en vivo). El aviso
+  "acércalo / aléjalo" es la parte menos fiable: depende de que el OCR vea el texto. Hay que afinar los
+  umbrales con documentos y envases reales, en distintos teléfonos.
+- **Lectura:** se reutiliza `ImageReaderService` y la capa de IA unificada (ADR-001) con indicaciones nuevas (informe, receta, medicina) y una respuesta estructurada `legible: sí/no` + motivo, para poder guiar al usuario.
+- **Guardar y ordenar:** `photo_manager` (ya en el proyecto) puede guardar imágenes: en Android en una carpeta propia (`Pictures/Lamb Salud/...`) sin permiso extra desde Android 10; en iOS en álbumes (planos, no anidados: "Lamb Informes", "Lamb Recetas", "Lamb Medicinas"). El lector de 6.4 ya sabe listar álbumes.
+- **Sin internet:** la lectura con IA necesita internet. Opción para una segunda fase: texto impreso con reconocimiento en el propio teléfono (ML Kit, sin conexión) como respaldo básico, menos preciso; se podría combinar con el trabajo de "funcionar sin conexión".
+
+#### Riesgos y decisiones de privacidad
+- **Seguridad del paciente:** una lectura equivocada de un nombre o una dosis es el peor fallo posible. Mitigaciones previstas: no adivinar, indicar la fuente, repetir si hay duda, aviso fijo de confirmar con el médico/farmacéutico, y pruebas con medicinas reales de varios formatos.
+- **Privacidad:** son datos de salud. La foto se envía a la IA (Anthropic), como ya ocurre en 6.4: hay que actualizar la declaración de privacidad y el aviso antes de usarlo con testers. Guardarlas en la galería las expone a otras apps y a la copia en la nube del teléfono: avisar y pedir confirmación.
+- **No es un producto sanitario:** la app no da consejo médico. Mantener ese mensaje en la pantalla y en la voz.
+- **Coste:** cada foto es una llamada a la IA con imagen (ya medido en 6.4).
+
+#### Preguntas abiertas
+- ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª). Falta darle un color propio (cumpliendo el contraste ≥ 4,5:1 de `AppColors`).
+- ~~¿Cámara del sistema o propia?~~ **Decidido:** propia, con guía por voz.
+- ¿Se guardan siempre las fotos, o solo si el usuario lo pide?
+- ~~¿Se permite leer medicinas sin internet con OCR?~~ **Decidido:** sí, siempre con el aviso previo de poca fiabilidad (ver 13.5).
+- ¿Qué más entra en "Salud y citas": agenda de citas, recordatorio de medicinas, llamar al médico...? (el usuario irá describiéndolas)
+
+#### Estatus 13
+- [x] Decisiones de cámara propia y categoría "Salud" (12 dic 2026)
+- [ ] 13.0 Cámara guiada
+- [ ] 13.1 Informes y recetas
+- [ ] 13.2 Medicinas
+- [ ] 13.3 Guardar y ordenar
+- [ ] 13.5 Sin internet (OCR en el teléfono)
+- [ ] 13.4 Conectar los puntos (más adelante)
+
+### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍
+
+**Estatus:** Análisis hecho, sin implementar (anotado el 12 dic 2026).
+
+```
+Como adulto mayor con baja visión que está en muchos grupos y chats
+Quiero decir "dime los mensajes sin leer de hoy" y que la app me diga de qué chats o grupos son
+Para no dejar sin contestar a nadie porque su mensaje quedó enterrado abajo en la lista
+```
+
+**Qué pide el usuario:** que la app diga **quién o qué grupo** tiene mensajes sin leer hoy, **sin leer el
+contenido de los mensajes** (solo nombres de contactos y grupos). Por voz y por botón.
+
+**Hecho clave:** WhatsApp no ofrece ninguna API para cuentas personales. La API oficial (WhatsApp Business
+Platform) es para empresas, y las librerías no oficiales (tipo WhatsApp Web) incumplen sus condiciones y
+pueden bloquear el número: **descartadas**. Quedan dos caminos legítimos en Android, que se complementan:
+
+#### Opción A: Escuchar las notificaciones de WhatsApp (`NotificationListenerService`)
+La app, con el permiso "Acceso a notificaciones", ve las notificaciones de `com.whatsapp`: el título
+trae el contacto o el grupo. Se lleva un **registro local** de los chats con avisos pendientes.
+- **Cómo se lleva la cuenta:** WhatsApp muestra **una notificación por chat** (cada mensaje nuevo actualiza la
+  misma). La app **copia cada una a su propia lista** al aparecer ("María, 3 avisos, 10:40"); la anotación
+  sigue aunque la notificación desaparezca de la pantalla.
+- **Cómo sabe si ya se leyó (HIPÓTESIS A VERIFICAR):** si WhatsApp retira su propia notificación
+  (`REASON_APP_CANCEL`) se podría dar por leído ese chat. Si el usuario solo **desliza** la notificación
+  (`REASON_CANCEL`) **no** se da por leído. **Ojo:** esto solo vale si WhatsApp retira únicamente la
+  notificación del chat que se abre. Si al abrir la aplicación retira **todas** (según versión/teléfono),
+  no se puede saber cuáles se leyeron. **Primer experimento al implementar:** con mensajes reales de varios
+  chats, mirar con `adb shell dumpsys notification` qué se retira al abrir WhatsApp y al abrir un chat.
+- **Plan si el criterio no es fiable (diseño robusto):** (1) chat abierto desde lamb ("abrir chat María"):
+  se sabe con certeza; (2) chat abierto desde WhatsApp: el servicio de accesibilidad puede leer solo el
+  **título** de la pantalla de conversación y marcarlo como leído; (3) la opción B (filtro "No leídos")
+  sirve para **reconciliar** el registro con la lista real; (4) decir "hoy te escribieron..." en vez de
+  "sin leer", y permitir "ya los vi" para vaciar la lista.
+- **Ventajas:** robusta (API oficial de Android, no depende del aspecto de WhatsApp), instantánea,
+  **funciona sin internet** (todo es local), no lee el contenido: solo se guardan nombre, número de avisos y hora.
+- **Límites:** (1) **los chats silenciados no generan notificación**, y muchos grupos se silencian, así que
+  no aparecerían; (2) no sabe nada de lo que llegó antes de activar el permiso o con la app cerrada por el
+  sistema; (3) si el usuario desactivó las notificaciones de WhatsApp, no ve nada; (4) los fabricantes
+  (Samsung, Xiaomi...) pueden matar el servicio: hay que pedir la excepción de batería (ya se pide en
+  "Estado del teléfono").
+
+#### Opción B: Leer la lista de chats con el servicio de accesibilidad (ya lo usamos)
+Al pedirlo, la app abre WhatsApp, pulsa el filtro **"No leídos"** que incluye WhatsApp en la lista de chats,
+lee los nombres y el número de mensajes de cada fila, y vuelve atrás. Las filas muestran la hora, así que se
+puede quedar solo con las de **hoy**.
+- **Ventajas:** ve **todos** los chats con mensajes sin leer, **incluidos los silenciados**; el dato es el
+  real que muestra WhatsApp.
+- **Límites:** frágil (depende de la pantalla de WhatsApp y de su idioma; cada actualización puede romperlo,
+  como ya avisan las reglas de automatización de WhatsApp del proyecto); tarda unos segundos y la pantalla
+  de WhatsApp se ve mientras lo hace; el teléfono debe estar desbloqueado; lee contenido de otra app
+  (limitarlo a nombres, solo cuando el usuario lo pide, como ya se hace con el reinicio de datos móviles).
+- Verificar cómo se llama el filtro en cada idioma y versión de WhatsApp.
+
+#### Decisión del usuario (13 dic 2026): ir directamente por la opción B
+Razón: la opción A obliga a reconciliar con la lista real de WhatsApp (por no poder saber qué chats
+se leyeron al desaparecer las notificaciones), así que se salta y se implementa la B, que lee la fuente
+real. La A queda descartada salvo que más adelante se quiera un aviso en segundo plano.
+
+**¿Hay un enlace directo (deep link) a "No leídos" o a los mensajes de un día? No.** Según la
+documentación oficial de WhatsApp (búsqueda del 13 dic 2026), solo existen: `https://wa.me/<número>`
+(con `?text=` para rellenar un mensaje), `whatsapp://send` y `whatsapp://app` (abrir la aplicación).
+No hay enlace documentado para abrir la lista filtrada por no leídos, ni por fecha. Por tanto: abrir
+WhatsApp con `whatsapp://app` (o el intent de lanzamiento) y **pulsar el filtro "No leídos" con el servicio
+de accesibilidad**. Para "de hoy": la lista no tiene filtro por fecha; las filas van ordenadas por reciente
+y muestran la hora ("10:23") o "Ayer", así que se lee de arriba abajo y se **para** en la primera fila que
+no sea de hoy. Fuentes: [Cómo usar click to chat](https://faq.whatsapp.com/5913398998672934),
+[Cómo enlazar a WhatsApp desde otra app](https://faq.whatsapp.com/425247423114725/?cms_platform=iphone),
+[Integrar WhatsApp en Android](https://whatsapp.com/faq/android/28000012).
+No se usan actividades internas de WhatsApp (no documentadas, pueden cambiar sin aviso).
+
+#### Recomendación (anterior, superada por la decisión de arriba)
+**Por fases:** primero A (rápida y sólida, cubre los chats importantes y funciona offline), y B solo como
+"completar con los silenciados" si en las pruebas se echan en falta. Con A sola ya se resuelve el caso
+"me escribieron varias personas a la vez y se enterró": todo lo que sonó queda apuntado.
+
+#### Qué se puede y qué no
+- **Sí:** "dime los mensajes sin leer" → *"Tienes mensajes sin leer de María, de Juan y del grupo Familia."*
+  (con la cuenta si se pide: "María, 3 mensajes"). Abrir el chat de uno por voz con lo que ya existe
+  ("abrir chat María").
+- **De hoy:** el registro de A guarda la hora; se filtra por el día. B lo saca de la hora de cada fila.
+- **No fiable / no posible:** **"mensajes por contestar"** (leídos pero sin responder). WhatsApp no lo
+  expone y la app no puede saber si se respondió. Solo se puede ofrecer "sin leer", y un recordatorio
+  si el usuario marca el chat como no leído desde WhatsApp.
+- **Avisar sin que se pida** (que la app diga sola "tienes mensajes de...") tiene sentido como opción
+  (p. ej. al abrir lamb, o un recordatorio a una hora fija), pero es una decisión de molestia/batería:
+  dejarla para después de probar la versión por voz.
+
+#### Versión 1 acordada (13 dic 2026): los 5 primeros chats no leídos
+Sin restricción por día: la de "hoy" era una simplificación que complicaba sin aportar. Se leen los
+**primeros 5 chats no leídos** de la lista (los más recientes), sean de hoy, de ayer o de antes. Si
+sale barato, la voz puede añadir el día que muestra la fila ("María, de hoy"; "Juan, de ayer"). El
+número (5) debe ser un valor configurable en un solo sitio, por si se quiere subir a 10.
+
+Mismo patrón que el reinicio de datos móviles (lo que se avisa y cuándo):
+1. **Antes de empezar**, por voz: *"Voy a mirar tus mensajes sin leer en WhatsApp. No toques ni cierres
+   el teléfono: tarda unos segundos."*
+2. La app abre WhatsApp, pulsa "No leídos", lee los nombres y vuelve atrás (WhatsApp queda como estaba).
+3. **Al terminar**, por voz: *"Listo. Tienes mensajes sin leer de María, Juan y el grupo Familia."* (solo
+   nombres, nunca el contenido). Si no hay: *"No tienes mensajes sin leer."* Si hay más de 5: *"...y hay
+   más. Te he dicho los 5 más recientes."*
+4. Si algo falla (WhatsApp no instalado, no se encuentra el filtro, sin accesibilidad, teléfono bloqueado):
+   mensaje claro y pedir ayuda a un familiar, como en el reinicio de datos.
+
+#### Criterios de aceptación (borrador)
+- [ ] Comando de voz ("dime los mensajes sin leer", "qué chats tengo sin leer") y botón en el menú de WhatsApp (3 → 3). Lo entiende el parser local
+- [ ] Aviso hablado **antes** (no tocar el teléfono) y **al terminar** (los chats), como en el reinicio de datos móviles
+- [ ] Lee los **5 primeros** chats no leídos (valor configurable); dice solo nombres de contactos y grupos
+- [ ] Deja WhatsApp como estaba: quita el filtro "No leídos" y vuelve a la pantalla anterior
+- [ ] No se queda colgado: tiempo máximo y mensaje de error claro
+- [ ] Sin servicio de accesibilidad: lo explica y remite a quien ayuda (como en el reinicio)
+- [ ] Funciona sin internet (todo es local) y queda en el registro de comandos de voz
+- [ ] Declaración de privacidad actualizada: la app lee la lista de chats de WhatsApp cuando el usuario lo pide, solo nombres, sin guardar nada
+- [ ] Pruebas con WhatsApp real: chats individuales, grupos, silenciados, lista vacía, nombre del filtro en español e inglés, fotos de perfil, chats fijados
+
+#### Riesgos y preguntas abiertas
+- Android 13+ aplica "ajustes restringidos" también al acceso a notificaciones en apps instaladas desde un archivo: el mismo paso extra que ya se explica para la accesibilidad.
+- Los **grupos silenciados** son justo los que más se entierran: si son importantes para el usuario, hace falta la opción B.
+- ¿Se quiere que los mensajes de ciertos contactos (familia) tengan prioridad al decirlos?
+- ~~¿Basta con "de hoy" o también "de los últimos días"?~~ **Decidido:** los 5 más recientes, sin filtro por día.
+- Con el filtro "No leídos" de WhatsApp, ¿los chats **fijados** salen siempre arriba aunque sean antiguos? Comprobar con WhatsApp real; puede alterar "los 5 más recientes".
+- iPhone: **no es posible** (iOS no deja leer notificaciones de otras apps ni su pantalla).
+
+#### Estatus 14
+- [ ] Decidir A sola o A + B
+- [ ] Implementación A (notificaciones)
+- [ ] Implementación B (lista de chats con accesibilidad), si hace falta
+- [ ] Declaración de privacidad y "Estado del teléfono"
+- [ ] Pruebas con WhatsApp real (individuales, grupos, silenciados)
+
+### FUNCIONALIDAD 15: Buscar en YouTube por voz 🔍
+
+**Estatus:** Idea acotada, sin implementar (anotada el 13 dic 2026).
+
+```
+Como adulto mayor con baja visión
+Quiero decir lo que quiero ver y que se abra YouTube con esa búsqueda ya hecha
+Para no tener que escribir con un teclado que no veo bien
+```
+
+**Qué pide el usuario:** usar el reconocimiento de voz para armar el texto de búsqueda y **abrir YouTube con
+esa búsqueda**. Después el usuario hace scroll y elige el vídeo él mismo (o el primero).
+
+#### Flujo propuesto (versión 1)
+1. Comando de voz con la frase dentro: *"busca en YouTube recetas de arepas"* (lo entiende el parser local:
+   lo que va después de "busca en YouTube" es la búsqueda). O botón del menú: la app pregunta *"¿Qué quieres
+   buscar en YouTube?"*, el usuario mantiene el botón de voz y lo dice.
+2. La voz repite lo entendido y abre: *"Buscando en YouTube: recetas de arepas."* El texto también queda
+   visible en grande. Quitar la puntuación que añade la transcripción (como ya se hace con los nombres de contactos).
+3. Se abre la aplicación de YouTube con los resultados. Si no está instalada, se abre en el navegador.
+4. Sin internet: *"Para buscar en YouTube necesitas internet."* (la voz sí funciona sin conexión, YouTube no).
+
+#### Cómo se abre YouTube con la búsqueda (a verificar en el teléfono)
+No hay documentación oficial de YouTube para esto. Candidatos, de más a menos preferible:
+- **Enlace web** `https://www.youtube.com/results?search_query=<texto codificado>` con `ACTION_VIEW`: el sistema
+  lo entrega a la app de YouTube si está instalada, y si no, al navegador. Es lo más estable y sirve también en iPhone.
+- **Intent de búsqueda** (`ACTION_SEARCH`, paquete `com.google.android.youtube`, extra `query`): lo citan
+  foros antiguos ([ejemplo](https://www.b4x.com/android/forum/threads/solved-launch-youtube-search-with-my-string.44049/)),
+  sin confirmación para versiones actuales.
+- Primer paso al implementar: probar el enlace web con `adb shell am start -a android.intent.action.VIEW -d "<enlace>"`
+  en el Samsung y comprobar que abre la app de YouTube y no el navegador.
+- Declarar el paquete de YouTube en `<queries>` del manifiesto (Android 11+) si se quiere saber si está instalado.
+
+#### Lo que no se puede o complica
+- **Elegir un vídeo desde lamb:** la YouTube API oficial permite buscar, pero requiere una clave y cuota, y
+  reproducir dentro de lamb añade mucho trabajo y condiciones. Para la versión 1: abrir YouTube y que elija el usuario.
+- **El usuario con baja visión no ve bien los resultados** (miniaturas y títulos pequeños). Ideas para una
+  segunda fase, mismo patrón que "mensajes sin leer de WhatsApp": que el servicio de accesibilidad **lea en
+  voz alta los títulos de los primeros resultados** ("Uno: ..., Dos: ...") y el usuario diga "pon el 2"; o
+  "pon el primero" pulsando el primer resultado. Es frágil (depende de la pantalla de YouTube) y requiere
+  decidir si se quiere.
+- **Volver a lamb:** una vez en YouTube, se vuelve con el botón de atrás o inicio del teléfono. Hay que
+  decidir si basta o si hace falta ayuda.
+- **Mala transcripción:** una búsqueda mal oída da resultados raros. Por eso la voz repite lo que entendió y se ve en pantalla.
+
+#### Criterios de aceptación (borrador)
+- [ ] Comando de voz "busca en YouTube ..." y variantes ("pon en YouTube ...", "busca vídeos de ...") en el parser local
+- [ ] Botón en el menú que pregunta qué buscar y usa la voz para dictar la búsqueda
+- [ ] La voz repite la búsqueda antes de abrir y se muestra en pantalla
+- [ ] Abre la app de YouTube con los resultados; si no está instalada, abre el navegador
+- [ ] Sin internet: aviso claro, sin abrir nada
+- [ ] Búsqueda vacía o "cancela": no abre nada
+- [ ] Queda en el registro de comandos de voz (con el texto de búsqueda y si se abrió bien)
+- [ ] Declaración de privacidad: lo que se busca se envía a YouTube/Google al abrirse (no lo guarda lamb)
+- [ ] Pruebas con TalkBack; con frases largas, con tildes y con búsquedas vacías
+
+#### Preguntas abiertas
+- ~~¿Dónde va en el menú?~~ **Decidido (13 dic 2026): dentro de Asistencia** (categoría 1). Hoy Asistencia tiene
+  1 compartir pantalla, 2 tutorial y 3 leer mis fotos; la propuesta es añadirla como **1 → 4**, al final, para no
+  mover los números que ya se conocen. Cambiarlo es una línea en `lib/models/home_menu.dart`.
+- ~~¿Solo YouTube, o más apps?~~ **Decidido: se incluirán más aplicaciones más adelante** (música, vídeo, etc.).
+  Por eso la versión 1 debe construirse como algo genérico y no solo para YouTube: ver abajo.
+- ¿Segunda fase: leer los resultados y elegir por voz?
+
+#### Diseño pensado para más apps ("dime qué quieres y lo abro")
+- Una lista de **destinos de búsqueda** (YouTube primero) con: nombre que se dice ("YouTube"), paquete de la
+  app, plantilla del enlace de búsqueda, mensaje de voz y qué hacer si no está instalada. Añadir una app
+  nueva sería añadir una entrada, igual que el menú y el parser se alimentan de una sola fuente.
+- Comando general "busca en <app> <texto>" que reconoce el nombre de la app dentro de la lista, más el atajo
+  del botón del menú de cada app que se quiera destacar.
+- Cada app nueva se verifica por separado (su enlace de búsqueda y su comportamiento cambian), y puede añadir
+  su propia pantalla de ayuda o frase en la declaración de privacidad.
+
+#### Estatus 15
+- [ ] Verificar el enlace de búsqueda en el teléfono
+- [x] Decisiones: dentro de Asistencia (1 → 4) y diseño para más apps (13 dic 2026)
+- [ ] Comando de voz y botón
+- [ ] Declaración de privacidad
+- [ ] Segunda fase (leer resultados), si se decide
+- [ ] Más apps (música, etc.), cuando se decida
+
+### FUNCIONALIDAD 16: "Buenos días" / empezar el día 🔍
+
+**Estatus:** Idea definida, sin implementar (anotada el 13 dic 2026). Depende de la 14 para el paso de WhatsApp.
+
+```
+Como adulto mayor con baja visión
+Quiero decir "buenos días" y que la app me ponga al día de una vez
+Para empezar el día sabiendo la hora, la fecha y quién me ha escrito, sin tener que pedir cada cosa
+```
+
+**Qué pide el usuario:** un comando que **encadena varias cosas**, de lo más sencillo a lo más complejo.
+
+#### Secuencia
+1. **Saludo y hora:** *"Buenos días. Son las 8 y 30 de la mañana."* (comando de hora que ya existe)
+2. **Fecha:** *"Hoy es sábado 13 de diciembre."* (comando de fecha que ya existe)
+3. **WhatsApp:** abrir WhatsApp y obtener los **chats sin leer** (solo nombres, los 5 primeros;
+   [funcionalidad 14](#)) y decirlos.
+4. **Mientras se hace el paso 3**, para no dejar silencio: la hora y la fecha ya recogidas se dicen **durante**
+   la lectura de WhatsApp. Así el usuario no espera en blanco.
+5. **Al terminar:** *"¿Qué quieres hacer?"* y la app queda lista para cualquier comando (ver abajo).
+
+#### Cómo encaja el orden con lo que ya hacemos
+Como el paso 3 usa el servicio de accesibilidad y pide "no toques el teléfono", el guion sería:
+- *"Buenos días. Voy a mirar tus mensajes de WhatsApp: no toques el teléfono, tarda unos segundos."* (aviso
+  **antes** de empezar, igual que en el reinicio de datos móviles)
+- Arranca la lectura de WhatsApp en segundo plano y **a la vez** la voz dice hora y fecha.
+- Al terminar ambas: *"Tienes mensajes sin leer de María, Juan y el grupo Familia."* (o "no tienes mensajes sin leer").
+- *"¿Qué quieres hacer? Mantén el botón para hablar."*
+
+Detalle: la voz del teléfono y el servicio de accesibilidad pueden trabajar a la vez (ya ocurre con el reinicio
+de datos). Lo que hay que cuidar es que **la voz no se pise** con los avisos del propio servicio.
+
+#### Después: "ofrecerle cualquier comando"
+- Lo normal en la app es **mantener pulsado** el botón de voz (evita activaciones accidentales). Propuesta
+  v1: terminar con "mantén el botón para decir lo que necesitas" y mostrar el menú.
+- Opción para valorar después: **escuchar automáticamente** unos segundos tras terminar la rutina, sin pulsar
+  nada (más cómodo para baja visión, pero puede captar ruido y la TV de fondo: decidir con pruebas).
+
+#### Detalles a resolver
+- **"Buenos días" hoy se rechaza como "conversación"**: el parser lo trata como saludo sin objetivo
+  (`_greetingKeywords`: *buenos días, buenas tardes, buenas noches, buen día*) y dice "no puedo mantener
+  conversaciones". Hay que hacer que el comando de empezar el día tenga **prioridad** sobre el saludo
+  (dejando "hola" y "buenas tardes/noches" como están, o decidiendo si "buenas tardes" también lanza la
+  rutina). Frases: "buenos días", "buen día", "empezar el día", "comenzar el día", "ponme al día".
+- **Interrumpir:** si el usuario pulsa el botón de voz o dice "cancelar" en medio, se corta la voz y se cancela
+  la lectura de WhatsApp (y se vuelve a la pantalla de lamb sin dejar WhatsApp abierto).
+- **Si un paso falla** (sin accesibilidad, WhatsApp no instalado, teléfono bloqueado, WhatsApp sin el filtro):
+  decir una frase corta y **seguir con lo demás**; la rutina nunca debe quedarse a medias en silencio.
+- **Sin internet:** todo es local, funciona igual (hora, fecha y WhatsApp no necesitan red).
+- **Duración:** que la rutina no sea larga. Medirla con un usuario real; cada paso se puede acortar o saltar.
+
+#### Pensado para crecer
+La rutina se define como **una lista de pasos** (hora, fecha, WhatsApp...), igual que el menú es una sola
+fuente. Pasos candidatos más adelante, **uno a uno y a decisión del usuario**:
+- **Batería**, solo si es baja ("tienes un 15 % de batería, conéctalo").
+- **Estado de la red** ("no tienes internet": se puede ofrecer reiniciar los datos).
+- **Medicinas y citas** de la categoría Salud (recordatorios; funcionalidad 13).
+- Quién ayuda podría **activar o apagar pasos** y cambiar el orden desde "Estado del teléfono".
+
+#### Criterios de aceptación (borrador)
+- [ ] Comando de voz "ponme al día" (alias: buenos días, buen día, empezar/comenzar el día, resumen del día) y botón en **Asistencia, 1 → 1**
+- [ ] Dice la hora y la fecha (con los mismos textos de los comandos existentes)
+- [ ] Aviso hablado **antes** del paso de WhatsApp (no tocar el teléfono) y resultado **al terminar**
+- [ ] La hora y la fecha se dicen **mientras** WhatsApp se está leyendo (sin silencios largos)
+- [ ] Termina invitando a decir un comando (sin escucha automática: se vuelve a pulsar el botón de voz)
+- [ ] "Buenos días" ya **no** se rechaza como conversación; "hola", "buenas tardes/noches" responden enseñando "ponme al día"
+- [ ] La rutina se comprueba **antes** que hora/fecha en el parser (sin chocar con la palabra "hora")
+- [ ] Cancelable (botón de voz o "cancelar") sin dejar WhatsApp abierto
+- [ ] Si falla un paso, lo dice y continúa
+- [ ] Queda en el registro de comandos de voz
+- [ ] Sin la funcionalidad 14 todavía: la v1 puede ir solo con hora y fecha y añadir WhatsApp después
+
+#### Decisiones (13 dic 2026)
+- **Botón en el menú de Asistencia, en primer lugar (1 → 1).** Consecuencia: los demás bajan un número
+  (compartir pantalla 1 → 2, tutorial 1 → 3, leer mis fotos 1 → 4, y buscar en YouTube 1 → 5). Hay que
+  avisar a quien ya conozca los números y actualizar la tabla de [FUNCIONALIDAD_3.1](./FUNCIONALIDAD_3.1_MENU_PRINCIPAL.md).
+- **El comando no debe depender de la hora del día.** Nombre estándar propuesto: **"Ponme al día"**
+  (botón y frase principal). Alias: "buenos días", "buen día", "empezar el día", "comenzar el día",
+  "resumen del día", "qué hay de nuevo". "Buenos días" **no está prohibido**: solo hoy cae en el rechazo de
+  conversación; se le da prioridad para que lance la rutina.
+- **"Buenas tardes" / "buenas noches" / "hola"** siguen como saludo amable que no ejecuta nada, pero la
+  respuesta enseña la frase: *"Hola. Si quieres que te ponga al día, di: ponme al día."*
+- Cuidado al escribir el parser: el comando de hora se activa con **cualquier frase que contenga "hora"**
+  (incluso "aHORA"), y el de fecha con "fecha". La frase de la rutina no debe contener esas palabras y debe
+  comprobarse **antes** que los comandos de sistema (como el reinicio de datos móviles).
+
+- **La app no pregunta sola** "¿quieres que te ponga al día?" al abrirse. Descartado por ahora; se
+  reconsiderará solo si más adelante interesa.
+- **El final de la rutina es como el de cualquier comando:** deja la pregunta abierta (*"¿Qué quieres
+  hacer?"*) y, si el usuario quiere otro comando, vuelve a **mantener pulsado** el botón de voz. Sin
+  escucha automática.
+
+#### Preguntas abiertas
+- Ninguna por ahora.
+
+#### Estatus 16
+- [ ] Paso hora + fecha + saludo (v1, no depende de nada)
+- [ ] Paso WhatsApp (depende de la funcionalidad 14)
+- [ ] "Buenos días" con prioridad sobre el saludo rechazado
+- [ ] Pasos futuros (batería, red, salud): a decidir cuando se pidan
 
 ---
 
