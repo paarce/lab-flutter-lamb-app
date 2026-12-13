@@ -1934,7 +1934,7 @@ fuente. Pasos candidatos más adelante, **uno a uno y a decisión del usuario**:
 - Ninguna por ahora.
 
 #### Estatus 16
-- [ ] Paso hora + fecha + saludo (v1, no depende de nada)
+- [x] Paso hora + fecha + saludo (v1) — implementado el 13 dic 2026 (PR "Ponme al día")
 - [ ] Paso WhatsApp (depende de la funcionalidad 14)
 - [ ] "Buenos días" con prioridad sobre el saludo rechazado
 - [ ] Pasos futuros (batería, red, salud): a decidir cuando se pidan
