@@ -2,17 +2,20 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_colors.dart';
 import '../models/health_reading.dart';
 import '../models/image_chat_turn.dart';
+import '../models/offline_reading.dart';
 import '../providers/health_reader_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/error_handler_service.dart';
 import '../services/health_reader_service.dart';
+import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
 import '../services/tts/tts_service.dart';
 import '../widgets/hold_to_talk_button.dart';
@@ -36,6 +39,9 @@ class HealthReaderScreen extends StatelessWidget {
   final ElevenLabsService? speechService;
   final Future<bool> Function()? requestMicPermission;
 
+  /// Reconocimiento de texto para leer sin internet (por defecto ML Kit)
+  final OnDeviceTextRecognizer? textRecognizer;
+
   const HealthReaderScreen({
     super.key,
     required this.subject,
@@ -43,6 +49,7 @@ class HealthReaderScreen extends StatelessWidget {
     this.readerService,
     this.speechService,
     this.requestMicPermission,
+    this.textRecognizer,
   });
 
   @override
@@ -50,7 +57,10 @@ class HealthReaderScreen extends StatelessWidget {
     return ChangeNotifierProvider<HealthReaderProvider>(
       create: (context) {
         final speech = speechService ?? _readOptional<ElevenLabsService>(context);
+        final connectivity = _readOptional<ConnectivityService>(context);
         return HealthReaderProvider(
+          ocr: textRecognizer ?? (kIsWeb ? null : MlKitTextRecognizer()),
+          connectivity: connectivity,
           subject: subject,
           reader: readerService ?? HealthReaderService.fromConfig(),
           tts: context.read<TTSService>(),
@@ -58,7 +68,7 @@ class HealthReaderScreen extends StatelessWidget {
               ? null
               : SpokenQuestionRecorder(
                   speech: speech,
-                  connectivity: _readOptional<ConnectivityService>(context),
+                  connectivity: connectivity,
                   requestMicPermission: requestMicPermission,
                 ),
         );
@@ -181,6 +191,24 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
       case HealthReaderStatus.waitingPhoto:
       case HealthReaderStatus.reading:
         children = [_progress('Leyendo, un momento...')];
+      case HealthReaderStatus.readingOffline:
+        children = [_progress('Sin internet. Buscando el texto de la foto...')];
+      case HealthReaderStatus.offlineDone:
+        children = [
+          _header(Icons.wifi_off, 'Lectura sin internet'),
+          const SizedBox(height: 12),
+          const _OfflineWarning(),
+          const SizedBox(height: 12),
+          _body(provider.offlineReading!.displayText),
+          const SizedBox(height: 12),
+          _body(OfflineReading.closing),
+        ];
+      case HealthReaderStatus.offlineNoText:
+        children = [
+          _header(Icons.wifi_off, 'No reconozco texto'),
+          const SizedBox(height: 12),
+          _body(OfflineReading.noText),
+        ];
       case HealthReaderStatus.failed:
         children = [_status('No pude leer la foto. Toca Reintentar u Otra foto.')];
       case HealthReaderStatus.unreadable:
@@ -349,7 +377,8 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
   }
 
   Widget _buildControls(HealthReaderProvider provider) {
-    final reading = provider.status == HealthReaderStatus.reading;
+    final reading = provider.status == HealthReaderStatus.reading ||
+        provider.status == HealthReaderStatus.readingOffline;
     return Container(
       color: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.all(8),
@@ -371,6 +400,15 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
   }
 
   Widget _mainAction(HealthReaderProvider provider) {
+    // Antes que "Detener": la voz dice justo "toca Leer con internet"
+    if (provider.canReadOnline) {
+      return _ControlButton(
+        icon: Icons.cloud_done,
+        label: 'Leer con internet',
+        hint: 'Ya hay internet. Toca dos veces para una lectura más fiable de la misma foto',
+        onPressed: provider.readWithInternet,
+      );
+    }
     if (provider.isSpeaking) {
       return _ControlButton(
         icon: Icons.stop,
@@ -382,6 +420,7 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
     switch (provider.status) {
       case HealthReaderStatus.waitingPhoto:
       case HealthReaderStatus.reading:
+      case HealthReaderStatus.readingOffline:
         return const _ControlButton(
           icon: Icons.hourglass_bottom,
           label: 'Leyendo',
@@ -397,6 +436,8 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
         );
       case HealthReaderStatus.done:
       case HealthReaderStatus.unreadable:
+      case HealthReaderStatus.offlineDone:
+      case HealthReaderStatus.offlineNoText:
         return _ControlButton(
           icon: Icons.replay,
           label: 'Repetir',
@@ -440,6 +481,36 @@ class _NoAdviceNotice extends StatelessWidget {
       child: const Text(
         'Solo leo lo que pone. No doy consejos médicos.',
         style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onCategory),
+      ),
+    );
+  }
+}
+
+/// Aviso de poca fiabilidad de la lectura sin internet (también se dice antes de leer)
+class _OfflineWarning extends StatelessWidget {
+  const _OfflineWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.voiceOffline,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber, color: AppColors.onVoiceOffline, size: 36),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              OfflineReading.warning,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onVoiceOffline),
+            ),
+          ),
+        ],
       ),
     );
   }

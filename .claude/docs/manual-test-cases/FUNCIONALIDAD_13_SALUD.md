@@ -1,7 +1,7 @@
 # Funcionalidad 13: Salud (cámara guiada + leer informes, recetas y medicinas): casos de prueba manuales
 
 **ESTADO: implementado SIN probar en un teléfono** (el Samsung estaba bloqueado). Lo primero: A1 (que la
-cámara se abre) y A3 (que los avisos de voz tienen sentido). Diseño: [FUNCIONALIDAD_13_SALUD.md](../FUNCIONALIDAD_13_SALUD.md).
+cámara se abre), A3 a A8d (que los avisos de voz tienen sentido) y F1 (lectura sin internet con su aviso). Diseño: [FUNCIONALIDAD_13_SALUD.md](../FUNCIONALIDAD_13_SALUD.md).
 
 Para afinar los avisos, compila con `--dart-define=CAMERA_DEBUG=true`: la cámara muestra abajo a la izquierda
 `luz · nitidez · mov`. Anota los valores de los casos A3 a A6.
@@ -21,6 +21,9 @@ si hay, una receta escrita a mano.
 | A6 | P0 | Borroso / demasiado cerca | Pega el móvil a la caja (a 3 o 4 cm) | *"No se ve nítido. Aleja un poco el móvil y mantenlo quieto."* |
 | A7 | P0 | Ya se ve bien | Papel bien iluminado, a un palmo, quieto | *"Ya se ve bien. Toca el botón grande para hacer la foto."* + vibración; el aviso de pantalla tiene borde verde. No se repite mientras siga bien |
 | A8 | P1 | No habla demasiado | Apunta 30 segundos moviendo poco | Los avisos no se pisan entre sí ni con la explicación inicial; el mismo aviso no se repite antes de unos 8 s |
+| A8b | P0 | Sin letras | Apunta a una pared o mesa lisa con buena luz | *"No se ve nítido..."* o *"No veo letras. Apunta a la parte escrita."*; nunca *"ya se ve bien"* |
+| A8c | P0 | Se corta | Apunta a una caja dejando el nombre cortado por la derecha | *"Se corta por la derecha. Mueve el móvil un poco a la derecha."* (prueba también izquierda, arriba y abajo, con el móvil en vertical) |
+| A8d | P1 | Muy cerca / lejos | Acerca mucho el papel (se corta por los dos lados) y luego aléjalo a un metro | *"Está muy cerca y se corta..."* / *"Las letras se ven pequeñas. Acerca un poco el móvil."* |
 | A9 | P0 | Hacer foto | Toca **Hacer foto** | Vibración, *"Foto hecha. Un momento."*, se ve la foto y *"Toca Usar foto para que te la lea, o Repetir para hacer otra."* |
 | A10 | P1 | Repetir | En la revisión, toca **Repetir** | Vuelve la vista previa y los avisos: *"Vuelve a apuntar..."* |
 | A11 | P1 | Foto en vertical | Haz la foto con el móvil en vertical a un papel en vertical | La foto de la revisión y la miniatura salen derechas (no giradas) |
@@ -60,11 +63,25 @@ si hay, una receta escrita a mano.
 | # | P | Caso | Pasos | Resultado esperado |
 |---|---|------|-------|--------------------|
 | D1 | P0 | Por voz | "qué medicina es esta", "qué pastilla es", "lee la receta", "léeme el informe", "para qué sirve esta pastilla" | Abren la lectura correspondiente. "Para qué sirve..." **no** cancela |
-| D2 | P0 | Sin internet | Modo avión → menú 5 → 2 | *"Para leer medicinas necesitas internet."* y no se abre la cámara |
-| D3 | P1 | Se va la red al leer | Haz la foto y activa el modo avión antes de "Usar foto" | Diálogo de error accesible con **Reintentar**; *"No pude leer la foto. Toca Reintentar u Otra foto."* |
-| D4 | P1 | Preguntar sin internet | Lectura hecha → modo avión → Preguntar | Aviso de que no hay internet; no se queda escuchando |
+| D2 | P0 | Sin internet abre la cámara | Modo avión → menú 5 → 2 | *"Vamos a hacer una foto a la medicina."* y la cámara funciona con sus avisos |
+| D3 | P1 | Se va la red al leer | Haz la foto y activa el modo avión antes de "Usar foto" | Sin diálogo de error: pasa a la lectura sin internet (sección F) |
+| D4 | P1 | Preguntar sin internet | Lectura con IA hecha → modo avión → Preguntar | Aviso de que no hay internet; no se queda escuchando |
 | D5 | P1 | "Comandos de salud" | Di "comandos de salud" | *"Opción 5 del menú, Salud. Puedes tocar el número o decirme: "lee el informe", "qué medicina es esta" y "lee la receta"."* |
 | D6 | P2 | Registro | Estado del teléfono → registro | Aparecen `readMedicine` / `readHealthDocument`; sin internet, fallo con motivo `offline` |
+
+## F. Sin internet (13.5)
+
+| # | P | Caso | Pasos | Resultado esperado |
+|---|---|------|-------|--------------------|
+| F1 | P0 | Aviso antes de leer | Modo avión → 5 → 2 → foto clara de una caja → Usar foto | **Antes de leer nada:** *"No tengo internet. Voy a leerte solo el texto que reconozco en la foto. Puede que no sea fiable y que falten o sobren palabras. Confírmalo con tu médico o farmacéutico."* Después el texto de la caja y *"Esta lectura puede tener errores. Cuando haya internet, toca Leer con internet."* |
+| F2 | P0 | Cada vez | Repite F1 con otra foto, y toca **Repetir** | El aviso se dice **cada vez**, también al repetir |
+| F3 | P0 | Tal cual | Compara lo leído con la caja | Lee lo impreso, sin completar ni corregir. "500 mg" se dice "500 miligramos" |
+| F4 | P1 | Palabra dudosa | Caja con brillo o letra pequeña | Las palabras dudosas aparecen como *"(dudosa: ...)"* y se dicen así |
+| F5 | P0 | Sin texto | Foto de una superficie sin letras | *"No tengo internet y no reconozco ningún texto en la foto..."* |
+| F6 | P0 | Sin preguntas | Tras F1 | No aparece **Preguntar** |
+| F7 | P0 | Vuelve internet | Tras F1, quita el modo avión | En unos segundos: *"Ya hay internet. Toca Leer con internet para una lectura más fiable."* y aparece el botón **Leer con internet**; al tocarlo, lectura completa con la IA y ya se puede preguntar |
+| F8 | P1 | Receta a mano | Modo avión → 5 → 1 → receta manuscrita | Aviso, y lo poco que reconozca (o "no reconozco ningún texto"); nunca inventa |
+| F9 | P1 | Informe impreso | Modo avión → 5 → 1 → informe | Aviso y el texto del informe línea a línea |
 
 ## E. Accesibilidad
 

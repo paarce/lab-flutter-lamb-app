@@ -1625,7 +1625,7 @@ probadas con usuarios reales.
 - [x] 13.2 Medicinas con IA y preguntas (13 dic 2026)
 - Ver [FUNCIONALIDAD_13_SALUD.md](./FUNCIONALIDAD_13_SALUD.md)
 - [ ] 13.3 Guardar y ordenar
-- [ ] 13.5 Sin internet (OCR en el teléfono)
+- [x] 13.5 Sin internet: OCR en el teléfono con aviso previo cada vez, "Leer con internet" al volver la conexión, y avisos de encuadre en vivo (13 dic 2026)
 - [ ] 13.4 Conectar los puntos (más adelante)
 
 ### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍

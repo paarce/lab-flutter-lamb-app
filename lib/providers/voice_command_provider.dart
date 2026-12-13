@@ -433,13 +433,10 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Salud (13.1 / 13.2): abre la cámara guiada y lee lo que pone.
   ///
-  /// La lectura necesita internet (IA): sin conexión se dice y no se abre nada.
+  /// También sin internet: la cámara funciona y la pantalla lee el texto con el
+  /// reconocimiento del teléfono, con un aviso de poca fiabilidad (13.5).
   Future<void> _openHealthReader(HealthSubject subject) async {
-    if (isOffline) {
-      _note(VoiceOutcome.failed, 'offline');
-      await _say('Para leer ${subject.spokenPlural} necesitas internet.', show: true);
-      return;
-    }
+    if (isOffline) _note(VoiceOutcome.success, 'offline_reading');
     await _say(subject.openingMessage);
     _navigate(HealthReaderScreen(subject: subject));
   }

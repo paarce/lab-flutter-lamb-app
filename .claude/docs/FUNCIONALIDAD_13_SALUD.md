@@ -36,8 +36,7 @@ Menú **5 · Salud** (o por voz):
 5. Si no se lee bien: *"No se lee bien. Está borroso. Mantén el móvil quieto... Toca Otra foto para intentarlo de nuevo."*
 6. Con la lectura hecha: **Preguntar sobre lo que pone** (mantener pulsado), **Repetir**, **Otra foto**.
 
-Sin internet (por ahora): *"Para leer medicinas necesitas internet."* y no se abre la cámara.
-La lectura sin conexión con el reconocimiento de texto del teléfono es la siguiente parte (13.5).
+Sin internet también funciona (13.5): ver [Sin internet](#sin-internet-135).
 
 ## Cámara guiada (13.0): módulo reutilizable
 
@@ -65,12 +64,18 @@ local, sin internet. De más a menos importante:
 | Demasiado brillo | brillo medio > 235 | *"Hay demasiado brillo. Inclina un poco el móvil."* |
 | Movimiento | diferencia media con el fotograma anterior > 12 | *"Mantén el móvil quieto."* |
 | Borroso | nitidez (varianza del laplaciano) < 400 | *"No se ve nítido. Aleja un poco el móvil y mantenlo quieto."* |
+| Sin letras | el reconocimiento de texto no ve nada | *"No veo letras. Apunta a la parte escrita."* |
+| Muy cerca | líneas cortadas por los dos lados | *"Está muy cerca y se corta. Aleja un poco el móvil."* |
+| Se corta | una línea a menos del 2 % de un borde | *"Se corta por la izquierda. Mueve el móvil un poco a la izquierda."* (y derecha, arriba, abajo) |
+| Letra pequeña | alto mediano de línea < 2,5 % del lado corto | *"Las letras se ven pequeñas. Acerca un poco el móvil."* |
 | Bien | nada de lo anterior | *"Ya se ve bien. Toca el botón grande para hacer la foto."* + vibración |
 
-"Borroso" también salta si delante no hay nada con letras (una mesa lisa). **No hay todavía** avisos de
-encuadre ("se corta por la derecha", "acércalo"): necesitan el reconocimiento de texto del teléfono, que
-llega con la lectura sin internet (13.5). Mientras tanto, esos problemas los detecta la IA al leer y se
-explican después (`cut_right`, `too_far`...).
+"Borroso" también salta si delante no hay nada con letras (una mesa lisa).
+
+Los avisos de **encuadre** (sin letras, se corta, letra pequeña) salen del **reconocimiento de texto del
+teléfono** (ML Kit) sobre la vista previa, cada 0,9 s y solo en Android (`lib/services/camera/text_framing.dart`).
+Son la parte menos fiable: dependen de que se reconozca el texto. La calidad (luz, movimiento, nitidez) manda:
+con mala imagen no se mira el encuadre. Si el reconocimiento falla, siguen los avisos de calidad.
 
 ### Afinar los umbrales
 
@@ -117,17 +122,49 @@ Motivos de "no se lee" (`problem`): `blurry`, `dark`, `glare`, `cut_top|bottom|l
 **Coste:** una llamada con imagen por foto, más una por pregunta (la foto va en caché). Igual que el lector
 de fotos ([6.4](./FUNCIONALIDAD_6.4_LECTOR_FOTOS.md)).
 
+## Sin internet (13.5)
+
+Decidido con el usuario: **se permite leer sin internet, también las medicinas, siempre con un aviso antes,
+cada vez**. Sin conexión la cámara funciona igual y la foto se lee con el **reconocimiento de texto del
+teléfono** (Google ML Kit, alfabeto latino; el modelo va dentro de la app, no necesita internet ni Google Play):
+
+1. Antes de leer nada: *"No tengo internet. Voy a leerte solo el texto que reconozco en la foto. Puede que no
+   sea fiable y que falten o sobren palabras. Confírmalo con tu médico o farmacéutico."*
+2. El texto **tal cual**, línea a línea. Las unidades detrás de un número se dicen como se leen ("500 mg" →
+   "500 miligramos"). **Una palabra dudosa** (confianza < 0,5, solo Android) se dice como dudosa:
+   *"(dudosa: Paracetrnol)"*. Nunca se corrige ni se completa.
+3. Cierre: *"Esta lectura puede tener errores. Cuando haya internet, toca Leer con internet."*
+4. Sin preguntas ni explicaciones (el botón "Preguntar" no aparece).
+5. Si no se reconoce texto: *"No tengo internet y no reconozco ningún texto en la foto. Prueba con más luz..."*
+6. Cuando vuelve la conexión: *"Ya hay internet. Toca Leer con internet para una lectura más fiable."* y aparece
+   el botón **Leer con internet** (la misma foto, con la IA).
+
+También se usa si la IA falla **por la red** a mitad de la lectura (sin diálogo de error: se lee igualmente).
+
+Calidad esperable: bien con texto impreso claro (cajas, informes impresos); peor con letra estilizada y
+blísteres con brillo; **mal con letra a mano**. No interpreta nada (no sabe qué es un valor fuera de rango).
+
+| Pieza | Archivo |
+|---|---|
+| Reconocimiento de texto (fotos JPEG y fotogramas NV21) | `lib/services/ocr/on_device_text_recognizer.dart` |
+| Aviso, texto con dudosas, unidades, cierre | `lib/models/offline_reading.dart` |
+
+**Compilación:** ML Kit añade ~30 MB a la APK universal (librerías nativas por arquitectura) y necesita reglas
+de R8 (`android/app/proguard-rules.pro`) porque el plugin menciona los modelos de chino, japonés, coreano y
+devanagari, que no se instalan.
+
 ## Privacidad
 
-- La foto (informe, receta o medicina) y las preguntas se envían a la IA (Anthropic) **solo al leerla**. No se
+- Sin internet, el texto se reconoce **en el propio teléfono**: no sale nada.
+- Con internet, la foto (informe, receta o medicina) y las preguntas se envían a la IA (Anthropic) **solo al leerla**. No se
   guardan en el teléfono ni en ningún servidor de lamb: al salir de la pantalla se pierden.
 - Son **datos de salud**: la declaración de privacidad de `CLAUDE.md` ya lo dice. Avisar a los testers.
 - Guardar las fotos en la galería (13.3) será una parte posterior y pedirá confirmación la primera vez.
 
 ## Pendiente
 
-- [ ] 13.5 Sin internet: reconocimiento de texto en el teléfono (ML Kit) con el aviso previo de poca fiabilidad, y
-      avisos de encuadre en vivo con ese mismo reconocimiento
+- [x] 13.5 Sin internet: reconocimiento de texto en el teléfono con el aviso previo, y avisos de encuadre en vivo
+- [ ] Avisos de encuadre en iOS (ML Kit necesita fotogramas BGRA; ahora solo Android)
 - [ ] 13.3 Guardar las fotos en álbumes ("Lamb Salud") y "mis informes / mis medicinas"
 - [ ] 13.1 Informes de varias páginas
 - [ ] 13.0 Disparo automático cuando la imagen sea nítida (cuando los umbrales estén afinados)

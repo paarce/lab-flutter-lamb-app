@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,8 @@ import '../models/capture_subject.dart';
 import '../services/camera/capture_hint_advisor.dart';
 import '../services/camera/frame_quality.dart';
 import '../services/camera/photo_processing.dart';
+import '../services/camera/text_framing.dart';
+import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/tts/tts_service.dart';
 import '../utils/app_haptics.dart';
 import '../widgets/accessible_button.dart';
@@ -37,7 +40,12 @@ typedef PhotoCapturer = Future<Uint8List?> Function(BuildContext context, Captur
 class GuidedCameraScreen extends StatefulWidget {
   final CaptureSubject subject;
 
-  const GuidedCameraScreen({super.key, required this.subject});
+  /// Reconocimiento de texto para los avisos de encuadre. Por defecto ML Kit
+  /// en Android; en iOS no hay avisos de encuadre (ML Kit necesita otro
+  /// formato de fotograma).
+  final OnDeviceTextRecognizer? textRecognizer;
+
+  const GuidedCameraScreen({super.key, required this.subject, this.textRecognizer});
 
   /// Abre la cámara guiada como pantalla nueva y espera la foto
   static Future<Uint8List?> capture(BuildContext context, CaptureSubject subject) {
@@ -90,10 +98,23 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
   /// Últimas medidas, solo para afinar umbrales en depuración
   FrameAssessment? _debugAssessment;
 
+  /// Avisos de encuadre con el texto reconocido en la vista previa
+  OnDeviceTextRecognizer? _recognizer;
+  bool _ownsRecognizer = false;
+  bool _framingBusy = false;
+  DateTime _lastFraming = DateTime.fromMillisecondsSinceEpoch(0);
+  CaptureHint? _framingHint;
+  DateTime? _framingAt;
+
   @override
   void initState() {
     super.initState();
     _tts = context.read<TTSService>();
+    _recognizer = widget.textRecognizer;
+    if (_recognizer == null && !kIsWeb && Platform.isAndroid) {
+      _recognizer = MlKitTextRecognizer();
+      _ownsRecognizer = true;
+    }
     WidgetsBinding.instance.addObserver(this);
     unawaited(_start());
   }
@@ -105,6 +126,7 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
     final controller = _controller;
     _controller = null;
     if (controller != null) unawaited(_disposeController(controller));
+    if (_ownsRecognizer) unawaited(_recognizer?.close());
     super.dispose();
   }
 
@@ -152,7 +174,10 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
         // el análisis de la vista previa
         ResolutionPreset.veryHigh,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.yuv420,
+        // NV21 en Android: lo que necesita el reconocimiento de texto. Los dos
+        // formatos empiezan por el canal de luminancia, que es lo que mide
+        // FrameQuality
+        imageFormatGroup: !kIsWeb && Platform.isAndroid ? ImageFormatGroup.nv21 : ImageFormatGroup.yuv420,
       );
       await controller.initialize();
       if (_disposed) {
@@ -205,6 +230,8 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
     _advisor.reset();
     _previousCoarse = null;
     _shownHint = null;
+    _framingHint = null;
+    _framingAt = null;
     await controller.startImageStream(_onFrame);
   }
 
@@ -236,7 +263,12 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
     );
     _previousCoarse = assessment.coarse;
 
-    final hint = FrameQuality.hintFor(assessment);
+    _maybeCheckFraming(image, now);
+    final framingAt = _framingAt;
+    final framing = framingAt != null && now.difference(framingAt) <= GuidedCameraConfig.framingValidFor
+        ? _framingHint
+        : null;
+    final hint = TextFraming.combine(FrameQuality.hintFor(assessment), framing);
     final toSpeak = _advisor.update(hint, now, canSpeak: !_tts.isSpeaking);
     if (_advisor.current != _shownHint || GuidedCameraConfig.showMetrics) {
       setState(() {
@@ -248,6 +280,50 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
       if (toSpeak == CaptureHint.good) AppHaptics.success();
       unawaited(_tts.speak(toSpeak.message));
     }
+  }
+
+  /// Busca texto en un fotograma (cada [GuidedCameraConfig.framingInterval],
+  /// sin solaparse) para avisar si se corta o se ve pequeño
+  void _maybeCheckFraming(CameraImage image, DateTime now) {
+    final recognizer = _recognizer;
+    final controller = _controller;
+    if (recognizer == null || controller == null || _framingBusy) return;
+    if (image.format.group != ImageFormatGroup.nv21) return;
+    if (now.difference(_lastFraming) < GuidedCameraConfig.framingInterval) return;
+    _lastFraming = now;
+    _framingBusy = true;
+    unawaited(() async {
+      try {
+        final page = await recognizer.readNv21(
+          image.planes.first.bytes,
+          width: image.width,
+          height: image.height,
+          rotationDegrees: _rotationDegrees(controller),
+        );
+        _framingHint = TextFraming.hintFor(page);
+        _framingAt = DateTime.now();
+      } catch (e) {
+        // Sin avisos de encuadre: los de luz y nitidez siguen funcionando
+        developer.log('Live text recognition failed', name: 'GuidedCamera', error: e);
+      } finally {
+        _framingBusy = false;
+      }
+    }());
+  }
+
+  /// Cuánto hay que girar el fotograma para verlo derecho (sensor + posición del móvil)
+  int _rotationDegrees(CameraController controller) {
+    const deviceDegrees = {
+      DeviceOrientation.portraitUp: 0,
+      DeviceOrientation.landscapeLeft: 90,
+      DeviceOrientation.portraitDown: 180,
+      DeviceOrientation.landscapeRight: 270,
+    };
+    final sensor = controller.description.sensorOrientation;
+    final device = deviceDegrees[controller.value.deviceOrientation] ?? 0;
+    return controller.description.lensDirection == CameraLensDirection.front
+        ? (sensor + device) % 360
+        : (sensor - device + 360) % 360;
   }
 
   Future<void> _applyTorch() async {

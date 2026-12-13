@@ -59,15 +59,14 @@ void main() {
     expect((opened.single as HealthReaderScreen).subject, HealthSubject.document);
   });
 
-  test('sin internet lo dice y no abre la cámara', () async {
+  test('sin internet también abre la cámara (la pantalla lee el texto en el teléfono)', () async {
     online = false;
     await connectivity.check();
 
     await provider.runCommand(CommandType.readMedicine);
 
-    expect(opened, isEmpty);
-    expect(tts.spoken.last, 'Para leer medicinas necesitas internet.');
-    expect(provider.lastResponse, 'Para leer medicinas necesitas internet.');
+    expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+    expect(tts.spoken.last, 'Vamos a hacer una foto a la medicina.');
   });
 
   test('"comandos de salud" lee las frases de la categoría', () async {

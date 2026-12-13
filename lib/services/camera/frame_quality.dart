@@ -48,6 +48,16 @@ enum CaptureHint {
   tooBright,
   moving,
   blurry,
+
+  // Encuadre: a partir del texto reconocido en la vista previa (TextFraming)
+  noText,
+  tooClose,
+  cutLeft,
+  cutRight,
+  cutTop,
+  cutBottom,
+  tooFar,
+
   good,
 }
 
@@ -63,6 +73,20 @@ extension CaptureHintText on CaptureHint {
         return 'Mantén el móvil quieto.';
       case CaptureHint.blurry:
         return 'No se ve nítido. Aleja un poco el móvil y mantenlo quieto.';
+      case CaptureHint.noText:
+        return 'No veo letras. Apunta a la parte escrita.';
+      case CaptureHint.tooClose:
+        return 'Está muy cerca y se corta. Aleja un poco el móvil.';
+      case CaptureHint.cutLeft:
+        return 'Se corta por la izquierda. Mueve el móvil un poco a la izquierda.';
+      case CaptureHint.cutRight:
+        return 'Se corta por la derecha. Mueve el móvil un poco a la derecha.';
+      case CaptureHint.cutTop:
+        return 'Se corta por arriba. Mueve el móvil un poco hacia arriba.';
+      case CaptureHint.cutBottom:
+        return 'Se corta por abajo. Mueve el móvil un poco hacia abajo.';
+      case CaptureHint.tooFar:
+        return 'Las letras se ven pequeñas. Acerca un poco el móvil.';
       case CaptureHint.good:
         return 'Ya se ve bien. Toca el botón grande para hacer la foto.';
     }

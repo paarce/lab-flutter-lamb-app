@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/models/capture_subject.dart';
 import 'package:lamb/models/health_reading.dart';
+import 'package:lamb/models/offline_reading.dart';
 import 'package:lamb/screens/health_reader_screen.dart';
+import 'package:lamb/services/connectivity_service.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:provider/provider.dart';
 
@@ -25,10 +27,18 @@ void main() {
   });
 
   /// Pantalla de inicio con un botón que abre la lectura de Salud
-  Future<void> pumpScreen(WidgetTester tester, {HealthSubject subject = HealthSubject.medicine}) async {
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    HealthSubject subject = HealthSubject.medicine,
+    ConnectivityService? connectivity,
+    FakeTextRecognizer? ocr,
+  }) async {
     await tester.pumpWidget(
-      Provider<TTSService>.value(
-        value: tts,
+      MultiProvider(
+        providers: [
+          Provider<TTSService>.value(value: tts),
+          if (connectivity != null) ChangeNotifierProvider<ConnectivityService>.value(value: connectivity),
+        ],
         child: MaterialApp(
           home: Builder(
             builder: (context) => Scaffold(
@@ -37,6 +47,7 @@ void main() {
                   builder: (_) => HealthReaderScreen(
                     subject: subject,
                     readerService: reader,
+                    textRecognizer: ocr ?? FakeTextRecognizer(),
                     capturePhoto: (context, captureSubject) async {
                       cameraOpenedFor.add(captureSubject);
                       return photos.isEmpty ? null : photos.removeAt(0);
@@ -97,5 +108,29 @@ void main() {
 
     expect(find.textContaining('En la caja pone: Paracetamol'), findsOneWidget);
     expect(reader.readPhotos, hasLength(1));
+  });
+
+  testWidgets('sin internet: aviso de poca fiabilidad, texto del teléfono y sin "Preguntar"', (tester) async {
+    var online = false;
+    final connectivity = ConnectivityService(probe: () async => online);
+    await tester.runAsync(connectivity.check);
+    final ocr = FakeTextRecognizer(FakeTextRecognizer.lines(['Ibuprofeno 600 mg']));
+
+    await pumpScreen(tester, connectivity: connectivity, ocr: ocr);
+
+    expect(find.text('Lectura sin internet'), findsOneWidget);
+    expect(find.text(OfflineReading.warning), findsOneWidget);
+    expect(find.text('Ibuprofeno 600 mg'), findsOneWidget);
+    expect(reader.readPhotos, isEmpty);
+    expect(find.bySemanticsLabel('Leer con internet'), findsNothing);
+
+    online = true;
+    await tester.runAsync(connectivity.check);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Leer con internet'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Leer con internet'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('En la caja pone: Paracetamol'), findsOneWidget);
   });
 }

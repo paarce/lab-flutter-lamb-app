@@ -18,12 +18,6 @@ extension HealthSubjectX on HealthSubject {
         HealthSubject.medicine => 'Medicina',
       };
 
-  /// "Para leer [informes y recetas] necesitas internet"
-  String get spokenPlural => switch (this) {
-        HealthSubject.document => 'informes y recetas',
-        HealthSubject.medicine => 'medicinas',
-      };
-
   /// Lo que se dice al abrir (antes de la cámara)
   String get openingMessage => switch (this) {
         HealthSubject.document => 'Vamos a hacer una foto al informe o la receta.',

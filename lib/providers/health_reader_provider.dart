@@ -8,7 +8,10 @@ import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
 import '../models/health_reading.dart';
 import '../models/image_chat_turn.dart';
+import '../models/offline_reading.dart';
+import '../services/connectivity_service.dart';
 import '../services/health_reader_service.dart';
+import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
 import '../services/tts/tts_service.dart';
 
@@ -28,6 +31,15 @@ enum HealthReaderStatus {
 
   /// La IA falló (red, tiempo...). Solo se reintenta si el usuario lo pide.
   failed,
+
+  /// Sin internet: leyendo el texto con el reconocimiento del teléfono
+  readingOffline,
+
+  /// Sin internet: texto reconocido leído con el aviso de poca fiabilidad
+  offlineDone,
+
+  /// Sin internet: no se reconoce ningún texto
+  offlineNoText,
 }
 
 /// Pregunta por voz sobre lo leído
@@ -43,28 +55,43 @@ enum HealthErrorSource { reading, question }
 /// qué y cómo hacer otra foto ([HealthReading.spokenText]). Con la lectura
 /// hecha, se puede preguntar por voz (como en el lector de fotos).
 ///
-/// Es dueño de [HealthReaderService] y del [SpokenQuestionRecorder].
+/// Sin internet (13.5): lee el texto con el reconocimiento del propio teléfono,
+/// **siempre** con el aviso de poca fiabilidad antes ([OfflineReading]), sin
+/// preguntas. También si la IA falla por la red. Cuando vuelve la conexión,
+/// ofrece "Leer con internet".
+///
+/// Es dueño de [HealthReaderService], del [SpokenQuestionRecorder] y del
+/// reconocimiento de texto.
 class HealthReaderProvider extends ChangeNotifier {
   final HealthSubject subject;
   final HealthReaderService _reader;
   final TTSService _tts;
   final SpokenQuestionRecorder? _recorder;
+  final OnDeviceTextRecognizer? _ocr;
+  final ConnectivityService? _connectivity;
 
   HealthReaderProvider({
     required this.subject,
     required HealthReaderService reader,
     required TTSService tts,
     SpokenQuestionRecorder? recorder,
+    OnDeviceTextRecognizer? ocr,
+    ConnectivityService? connectivity,
   })  : _reader = reader,
         _tts = tts,
-        _recorder = recorder {
+        _recorder = recorder,
+        _ocr = ocr,
+        _connectivity = connectivity {
     _recorder?.onChanged = _notify;
     _recorder?.onUnavailable = () => _publishQuestionError(_noInternetError());
+    _connectivity?.addListener(_onConnectivityChanged);
   }
 
   HealthReaderStatus _status = HealthReaderStatus.waitingPhoto;
   Uint8List? _photo;
   HealthReading? _reading;
+  OfflineReading? _offlineReading;
+  bool _announcedOnline = false;
   final List<ImageChatTurn> _turns = [];
   HealthQuestionState _questionState = HealthQuestionState.idle;
   String? _pendingQuestion;
@@ -81,6 +108,14 @@ class HealthReaderProvider extends ChangeNotifier {
   HealthReaderStatus get status => _status;
   Uint8List? get photo => _photo;
   HealthReading? get reading => _reading;
+  OfflineReading? get offlineReading => _offlineReading;
+
+  bool get isOnline => _connectivity?.isOnline ?? true;
+
+  /// Lectura sin internet en pantalla y ya hay conexión: "Leer con internet"
+  bool get canReadOnline =>
+      isOnline &&
+      (_status == HealthReaderStatus.offlineDone || _status == HealthReaderStatus.offlineNoText);
   List<ImageChatTurn> get turns => List.unmodifiable(_turns);
   HealthQuestionState get questionState => _questionState;
   String? get pendingQuestion => _pendingQuestion;
@@ -109,8 +144,16 @@ class HealthReaderProvider extends ChangeNotifier {
     if (_questionState != HealthQuestionState.idle) await cancelQuestion();
     _photo = photo;
     _reading = null;
+    _offlineReading = null;
+    _announcedOnline = false;
     _turns.clear();
     _lastFailedQuestion = null;
+
+    if (!isOnline && _ocr != null) {
+      await _readOffline(photo, token);
+      return;
+    }
+
     _status = HealthReaderStatus.reading;
     _notify();
     unawaited(_speak('Leyendo, un momento.'));
@@ -126,6 +169,12 @@ class HealthReaderProvider extends ChangeNotifier {
       if (_disposed || token != _photoToken) return;
       final error = _toAppError(e, stackTrace);
       developer.log('Reading failed: ${error.code}', name: 'HealthReaderProvider', error: error);
+      if (error.category == ErrorCategory.network && _ocr != null) {
+        // Se fue la red a mitad: lectura básica en el teléfono, con su aviso
+        _connectivity?.reportOffline();
+        await _readOffline(photo, token);
+        return;
+      }
       _status = HealthReaderStatus.failed;
       if (_isSpeaking) await stopSpeaking();
       _lastErrorSource = HealthErrorSource.reading;
@@ -134,14 +183,54 @@ class HealthReaderProvider extends ChangeNotifier {
     }
   }
 
+  /// Sin internet: texto reconocido en el teléfono, con el aviso antes
+  Future<void> _readOffline(Uint8List photo, int token) async {
+    _status = HealthReaderStatus.readingOffline;
+    _notify();
+    if (_isSpeaking) await stopSpeaking();
+
+    OfflineReading offline;
+    try {
+      offline = OfflineReading.fromPage(await _ocr!.readJpeg(photo));
+    } catch (e) {
+      developer.log('On-device text recognition failed', name: 'HealthReaderProvider', error: e);
+      offline = const OfflineReading([]);
+    }
+    if (_disposed || token != _photoToken) return;
+
+    _offlineReading = offline;
+    _status = offline.hasText ? HealthReaderStatus.offlineDone : HealthReaderStatus.offlineNoText;
+    developer.log('Offline reading: ${offline.lines.length} lines', name: 'HealthReaderProvider');
+    _notify();
+    await _speak(offline.spokenText);
+  }
+
+  /// "Leer con internet": la misma foto, con la IA
+  Future<void> readWithInternet() => retryReading();
+
+  void _onConnectivityChanged() {
+    final offlineShown =
+        _status == HealthReaderStatus.offlineDone || _status == HealthReaderStatus.offlineNoText;
+    if (isOnline && offlineShown && !_announcedOnline) {
+      _announcedOnline = true;
+      unawaited(_speak('Ya hay internet. Toca Leer con internet para una lectura más fiable.'));
+    }
+    _notify();
+  }
+
   /// Vuelve a pedir la lectura de la misma foto (acción del usuario)
   Future<void> retryReading() async {
     final photo = _photo;
     if (photo != null) await readPhoto(photo);
   }
 
-  /// Repite en voz alta la lectura
+  /// Repite en voz alta la lectura (sin internet, con el aviso otra vez)
   Future<void> repeat() async {
+    final offline = _offlineReading;
+    if (offline != null) {
+      await _speak(offline.spokenText);
+      return;
+    }
     final reading = _reading;
     if (reading != null) await _speak(reading.spokenText);
   }
@@ -315,9 +404,11 @@ class HealthReaderProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _connectivity?.removeListener(_onConnectivityChanged);
     if (_isSpeaking) unawaited(_tts.stop());
     _recorder?.dispose();
     _reader.dispose();
+    unawaited(_ocr?.close());
     super.dispose();
   }
 

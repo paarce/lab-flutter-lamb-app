@@ -9,6 +9,15 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 📴 Salud sin internet y avisos de encuadre (Funcionalidad 13.5)
+- **Sin internet se puede leer** (también las medicinas): la cámara funciona igual y la foto se lee con el **reconocimiento de texto del teléfono** (Google ML Kit, alfabeto latino, modelo dentro de la app)
+- **Siempre, cada vez, un aviso antes de leer nada:** *"No tengo internet. Voy a leerte solo el texto que reconozco en la foto. Puede que no sea fiable y que falten o sobren palabras. Confírmalo con tu médico o farmacéutico."* Después el texto **tal cual**; las palabras dudosas se dicen como *"(dudosa: ...)"*, nunca se corrigen; "500 mg" se dice "500 miligramos". Sin preguntas
+- Cuando vuelve la conexión: *"Ya hay internet. Toca Leer con internet..."* y botón **Leer con internet** (misma foto, con la IA)
+- Si la IA falla por la red a mitad, pasa sola a la lectura del teléfono
+- El menú y la voz ya no bloquean Salud sin internet
+- **Avisos de encuadre en vivo** en la cámara guiada (Android): *"No veo letras"*, *"Se corta por la derecha..."*, *"Está muy cerca..."*, *"Las letras se ven pequeñas..."*, con el mismo reconocimiento de texto sobre la vista previa
+- Nueva dependencia `google_mlkit_text_recognition` (~30 MB más en la APK universal); reglas de R8 en `android/app/proguard-rules.pro`
+
 ### 🩺 Salud: cámara guiada y lectura de informes, recetas y medicinas (Funcionalidad 13.0 a 13.2)
 - Nueva categoría **5 · Salud** en el menú principal (rosa oscuro `#AD1457`, 7:1 con blanco), al final para no mover ningún número conocido. Opciones: **5 → 1 Leer informe o receta** y **5 → 2 Leer medicina**. Por voz: "lee el informe", "lee la receta", "qué medicina es esta", "qué pastilla es", "para qué sirve esta pastilla" (este último ya no cancela por contener "para"), "comandos de salud"
 - **Cámara guiada** (`GuidedCameraScreen`, módulo reutilizable: recibe qué se fotografía y devuelve la foto): explica cómo colocar el objeto y avisa por voz mientras se apunta (poca luz, demasiado brillo, mantén quieto, no se ve nítido, *"ya se ve bien"* con vibración). Análisis local de la vista previa (luz, nitidez con la varianza del laplaciano, movimiento), sin internet. Botones de 120 dp **Hacer foto** y **Linterna**; después **Usar foto** o **Repetir**. La foto se endereza (EXIF) y se reduce a 1568 px
