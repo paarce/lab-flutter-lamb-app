@@ -70,10 +70,10 @@ void main() {
       );
     });
 
-    test('4 · Configuración: datos móviles, volumen, máximo, silencio, contraste, velocidad',
+    test('4 · Configuración: datos móviles, volumen, máximo, silencio, contraste, velocidad, actualizar',
         () {
       final entries = HomeMenu.categories[3].entries;
-      expect(entries, hasLength(6));
+      expect(entries, hasLength(7));
       // Reiniciar datos móviles es la primera: pasa a menudo y debe ser lo más fácil de encontrar
       expect(entries[0].displayLabel, 'Reiniciar datos móviles');
       expect(entries[0].allActions.single.command, CommandType.resetMobileData);
@@ -88,6 +88,11 @@ void main() {
       expect(entries[5].displayLabel, 'Velocidad de la voz');
       expect(entries[5].allActions.map((a) => a.command),
           [CommandType.decreaseSpeechSpeed, CommandType.increaseSpeechSpeed]);
+      // La última: no mueve ningún número que ya se conociera
+      expect(entries[6].displayLabel, 'Actualizar la app');
+      expect(entries[6].allActions.map((a) => a.command),
+          [CommandType.checkAppUpdate, CommandType.installAppUpdate]);
+      expect(HomeMenu.pathTo(CommandType.installAppUpdate), 'toca 4 y luego 7');
     });
 
     test('every command appears only once in the menu', () {
@@ -181,7 +186,8 @@ void main() {
       expect(text, contains('"subir volumen"'));
       expect(text, contains('"alto contraste"'));
       expect(text, contains('"habla más despacio"'));
-      expect(text, contains('"habla más rápido".'));
+      expect(text, contains('"habla más rápido"'));
+      expect(text, endsWith('"busca actualizaciones" y "actualiza la app".'));
       expect(text, contains('Puedes tocar el número o decirme: "resetea los datos móviles", "bajar volumen"'));
     });
 

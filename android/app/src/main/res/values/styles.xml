@@ -15,4 +15,8 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+    <!-- Tema de las pantallas del SDK de Firebase App Distribution (instalar una
+         actualización). Sin un tema AppCompat esa pantalla cierra la app con
+         "You need to use a Theme.AppCompat theme" -->
+    <style name="FirebaseAppDistributionTheme" parent="Theme.AppCompat.DayNight.NoActionBar" />
 </resources>

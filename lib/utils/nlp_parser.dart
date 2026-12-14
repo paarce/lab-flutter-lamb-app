@@ -276,6 +276,20 @@ class NLPParser {
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
 
+  /// "actualiza la app", "instala la actualización", "pon la versión nueva"
+  static final _installAppUpdatePattern = RegExp(
+    r'(?:actualiz\w*|instal\w*|pon\w*|descarg\w*)\s+(?:la\s+|esta\s+|mi\s+)?'
+    r'(?:app|aplicaci[oó]n|lamb|actualizaci[oó]n|(?:nueva\s+)?versi[oó]n(?:\s+nueva)?)',
+  );
+
+  /// "busca actualizaciones", "hay una versión nueva", "tengo la última versión"
+  static final _checkAppUpdatePattern = RegExp(
+    r'busca\w*\s+(?:una\s+|alguna\s+)?(?:actualizaci[oó]n|actualizaciones|versi[oó]n\s+nueva|nueva\s+versi[oó]n)'
+    r'|hay\s+(?:alguna\s+|una\s+)?(?:actualizaci[oó]n|actualizaciones|versi[oó]n\s+nueva|nueva\s+versi[oó]n)'
+    r'|(?:tengo|tienes)\s+(?:la\s+)?[uú]ltima\s+versi[oó]n'
+    r'|(?:comprueba|revisa|mira)\w*\s+(?:si\s+hay\s+)?(?:actualizaciones?|versi[oó]n\s+nueva)',
+  );
+
   /// "mis fotos de salud", "mis medicinas", "lee mis recetas": las fotos de Salud
   /// guardadas (13.3). Va antes que leer una medicina con la cámara: "mis" +
   /// plural son las guardadas.
@@ -401,6 +415,20 @@ class NLPParser {
     // "hora", "batería"...) y no debe confundirse con otro comando.
     final search = _parseSearchOnApp(normalized, recognizedText);
     if (search != null) return search;
+
+    // Prioridad 0a: actualizar lamb. Instalar antes que buscar ("instala la actualización").
+    if (_installAppUpdatePattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.installAppUpdate,
+        originalText: recognizedText,
+      );
+    }
+    if (_checkAppUpdatePattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.checkAppUpdate,
+        originalText: recognizedText,
+      );
+    }
 
     // Prioridad 0b: Salud ("qué medicina es esta", "lee la receta"). Antes de
     // cancelar ("para qué sirve esta pastilla" contiene "para") y del lector de

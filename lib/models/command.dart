@@ -97,6 +97,12 @@ enum CommandType {
   /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
   startTheDay,
 
+  /// "busca actualizaciones" / "hay una versión nueva" → dice si hay una versión nueva de lamb
+  checkAppUpdate,
+
+  /// "actualiza la app" / "instala la actualización" → descarga e instala la versión nueva
+  installAppUpdate,
+
   /// "resetea los datos móviles" → Apaga y vuelve a encender los datos móviles
   resetMobileData,
 

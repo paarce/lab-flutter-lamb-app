@@ -1,6 +1,7 @@
 package com.accessibilityapp.lamb
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.util.Log
@@ -92,6 +93,9 @@ class AssistantAccessibilityService : AccessibilityService() {
     /** Reinicia los datos móviles pulsando el icono del panel rápido (a petición del usuario) */
     val mobileDataResetter: MobileDataResetter by lazy { MobileDataResetter(this) }
 
+    /** Pulsa los cuadros del instalador al actualizar lamb (solo un rato tras pedirlo el usuario) */
+    val appUpdateConfirmer: AppUpdateConfirmer by lazy { AppUpdateConfirmer(this) }
+
     private var step = Step.OPEN_MODE_MENU
     private var lastActionAt = 0L
 
@@ -130,6 +134,14 @@ class AssistantAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        // Ver también las vistas que Android marca como "no importantes" (el interruptor
+        // de "Instalar apps desconocidas" de Samsung es una). Hecho aquí además de en el
+        // XML porque un servicio ya activado no vuelve a leer las banderas del XML
+        // Si se estaba actualizando la app, seguir pulsando el instalador ("Abrir")
+        appUpdateConfirmer.resumeIfArmed()
+        serviceInfo = serviceInfo?.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+        }
         Log.d(TAG, "Accessibility Service connected and ready")
     }
 
