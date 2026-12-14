@@ -276,6 +276,14 @@ class NLPParser {
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
 
+  /// "mis fotos de salud", "mis medicinas", "lee mis recetas": las fotos de Salud
+  /// guardadas (13.3). Va antes que leer una medicina con la cámara: "mis" +
+  /// plural son las guardadas.
+  static final _healthPhotosPattern = RegExp(
+    r'\bmis\s+(?:fotos\s+de\s+(?:salud|(?:las\s+|los\s+)?(?:medicinas|informes|recetas|an[aá]lisis))'
+    r'|medicinas|medicamentos|informes|recetas|an[aá]lisis)\b',
+  );
+
   /// "qué medicina es esta", "lee la caja de pastillas", "para qué sirve esta pastilla"
   /// (Salud, 13.2). Abre la cámara guiada; la lectura solo dice lo que pone el envase.
   static final _readMedicinePattern = RegExp(
@@ -397,6 +405,12 @@ class NLPParser {
     // Prioridad 0b: Salud ("qué medicina es esta", "lee la receta"). Antes de
     // cancelar ("para qué sirve esta pastilla" contiene "para") y del lector de
     // fotos: aquí se hace la foto en el momento con la cámara guiada.
+    if (_healthPhotosPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.openHealthPhotos,
+        originalText: recognizedText,
+      );
+    }
     if (_readMedicinePattern.hasMatch(normalized)) {
       return VoiceCommand.now(
         type: CommandType.readMedicine,

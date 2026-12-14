@@ -9,6 +9,7 @@ import 'package:lamb/models/health_reading.dart';
 import 'package:lamb/models/offline_reading.dart';
 import 'package:lamb/providers/health_reader_provider.dart';
 import 'package:lamb/services/connectivity_service.dart';
+import 'package:lamb/services/health_photo_store.dart';
 import 'package:lamb/services/ocr/on_device_text_recognizer.dart';
 import 'package:lamb/services/spoken_question_recorder.dart';
 
@@ -237,6 +238,72 @@ void main() {
     test('al cerrar libera el reconocimiento de texto', () {
       provider.dispose();
       expect(ocr.closed, isTrue);
+    });
+  });
+
+  group('guardar en la galería (13.3)', () {
+    late FakeHealthPhotoStore store;
+    late FakeHealthSaveConsent consent;
+
+    setUp(() {
+      store = FakeHealthPhotoStore();
+      consent = FakeHealthSaveConsent();
+      provider = HealthReaderProvider(
+        subject: HealthSubject.document,
+        reader: reader,
+        tts: tts,
+        store: store,
+        consent: consent,
+        now: () => DateTime(2026, 12, 13, 10, 30, 5),
+      );
+    });
+
+    test('la primera vez hay que preguntar; al aceptar, se recuerda', () async {
+      await provider.readPhoto(photo);
+      expect(await provider.needsSaveConsent(), isTrue);
+
+      await provider.savePhoto(consentGiven: true);
+
+      expect(consent.granted, isTrue);
+      expect(await provider.needsSaveConsent(), isFalse);
+    });
+
+    test('se guarda en el álbum de lo que se leyó, con fecha en el nombre', () async {
+      await provider.readPhoto(photo); // la IA dice que es una medicina
+      await provider.savePhoto();
+
+      expect(store.albums.single, HealthAlbum.medicines);
+      expect(store.fileNames.single, 'Medicina 2026-12-13 10.30.05.jpg');
+      expect(provider.saved, isTrue);
+      expect(provider.canSave, isFalse, reason: 'una sola vez por foto');
+      expect(tts.spoken.last, startsWith('Foto guardada en el álbum Lamb Medicinas.'));
+    });
+
+    test('si no se pudo guardar, lo dice y se puede reintentar', () async {
+      store.succeeds = false;
+      await provider.readPhoto(photo);
+      await provider.savePhoto();
+
+      expect(provider.saved, isFalse);
+      expect(provider.canSave, isTrue);
+      expect(tts.spoken.last, 'No pude guardar la foto. Pide ayuda a un familiar.');
+    });
+
+    test('una foto nueva se puede volver a guardar; releer la misma no', () async {
+      await provider.readPhoto(photo);
+      await provider.savePhoto();
+      await provider.retryReading();
+      expect(provider.saved, isTrue);
+
+      await provider.readPhoto(Uint8List.fromList([9, 9]));
+      expect(provider.saved, isFalse);
+    });
+
+    test('sin saber el tipo (lectura sin internet), se usa la opción del menú', () {
+      expect(HealthAlbum.forReading(HealthSubject.document, null), HealthAlbum.reports);
+      expect(HealthAlbum.forReading(HealthSubject.medicine, null), HealthAlbum.medicines);
+      expect(HealthAlbum.forReading(HealthSubject.document, HealthDocKind.prescription), HealthAlbum.prescriptions);
+      expect(HealthAlbum.allNames, ['Lamb Informes', 'Lamb Recetas', 'Lamb Medicinas']);
     });
   });
 }

@@ -18,8 +18,12 @@ void main() {
   late FakeHealthReaderService reader;
   late List<CaptureSubject> cameraOpenedFor;
   late List<Uint8List?> photos;
+  late FakeHealthPhotoStore store;
+  late FakeHealthSaveConsent consent;
 
   setUp(() {
+    store = FakeHealthPhotoStore();
+    consent = FakeHealthSaveConsent();
     tts = FakeTTSService();
     reader = FakeHealthReaderService();
     cameraOpenedFor = [];
@@ -48,6 +52,8 @@ void main() {
                     subject: subject,
                     readerService: reader,
                     textRecognizer: ocr ?? FakeTextRecognizer(),
+                    photoStore: store,
+                    saveConsent: consent,
                     capturePhoto: (context, captureSubject) async {
                       cameraOpenedFor.add(captureSubject);
                       return photos.isEmpty ? null : photos.removeAt(0);
@@ -134,6 +140,33 @@ void main() {
     expect(find.textContaining('En la caja pone: Paracetamol'), findsOneWidget);
   });
 
+  testWidgets('Guardar: la primera vez pregunta; con "Guardar" se guarda y queda "Guardada"', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar la foto'), findsOneWidget);
+    expect(tts.spoken.last, contains('¿La guardo?'));
+
+    await tester.tap(find.text('Guardar').last);
+    await tester.pumpAndSettle();
+
+    expect(store.albums.single.albumName, 'Lamb Medicinas');
+    expect(consent.granted, isTrue);
+    expect(find.bySemanticsLabel('Guardada'), findsOneWidget);
+  });
+
+  testWidgets('"No guardar" no guarda nada', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No guardar'));
+    await tester.pumpAndSettle();
+
+    expect(store.albums, isEmpty);
+    expect(tts.spoken.last, 'De acuerdo, no la guardo.');
+  });
+
   testWidgets('el gesto de atrás repite la foto; atrás otra vez en la cámara vuelve al menú', (tester) async {
     photos.add(Uint8List.fromList([4, 4]));
     await pumpScreen(tester);
@@ -159,5 +192,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('abrir'), findsOneWidget);
     expect(cameraOpenedFor, hasLength(1));
+  });
+
+  testWidgets('el botón principal (Detener / Repetir) está en medio, como en el lector de fotos', (tester) async {
+    await pumpScreen(tester);
+    final left = tester.getCenter(find.bySemanticsLabel('Otra foto')).dx;
+    final middle = tester.getCenter(find.bySemanticsLabel(RegExp(r'^(Detener|Repetir)$'))).dx;
+    final right = tester.getCenter(find.bySemanticsLabel('Guardar')).dx;
+    expect(left < middle && middle < right, isTrue);
   });
 }

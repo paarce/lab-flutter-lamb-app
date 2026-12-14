@@ -13,6 +13,17 @@ class HealthReaderPrompt {
         HealthSubject.medicine => '$_common\n$_medicine\n$_format\n$_questions',
       };
 
+  /// Se añade a las instrucciones del lector de fotos (6.4) en "Mis fotos de
+  /// salud" (13.3): son fotos de informes, recetas y medicinas guardadas
+  static const String galleryAddendum = '''
+
+ESTAS FOTOS SON DE SALUD (informes, recetas, análisis y envases de medicinas que la persona guardó):
+- Solo LEES lo que está escrito. NUNCA recomiendas, diagnosticas, sugieres dosis ni comparas medicinas.
+- Si el nombre de una medicina o una dosis no se lee con seguridad, NO lo adivines: di que no se lee bien.
+- Di de dónde sale lo que lees ("en la caja pone...", "en la receta pone...").
+- Termina siempre con: "Confírmalo con tu médico o farmacéutico."
+- En las preguntas, lo mismo: solo con lo que está escrito; si preguntan cuánto tomar o qué significa, si no lo pone, que lo pregunte a su médico o farmacéutico.''';
+
   /// Mensaje que acompaña a la foto
   static String userInstruction(HealthSubject subject) => switch (subject) {
         HealthSubject.document => 'Lee este papel siguiendo las instrucciones.',

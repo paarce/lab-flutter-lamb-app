@@ -28,6 +28,7 @@ Asistencia y Control Remoto:
 Salud (hace una foto con la cámara y lee lo que pone; NUNCA da consejos médicos):
 - read_health_document: Leer un informe médico, una receta o unos análisis con la cámara ("lee la receta", "qué pone en este informe")
 - read_medicine: Leer una medicina con la cámara: caja, frasco, blíster, jarabe, gotas ("qué medicina es esta", "qué pastilla es")
+- open_health_photos: Ver y leer las fotos de salud ya guardadas ("mis fotos de salud", "mis medicinas", "mis recetas")
 
 WhatsApp:
 - open_chat: Abrir chat de WhatsApp de un contacto (requiere param "contact" con el nombre)

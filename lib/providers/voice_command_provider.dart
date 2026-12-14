@@ -13,7 +13,14 @@ import '../screens/image_reader_screen.dart';
 import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
 import '../screens/whatsapp_screen.dart';
+import '../prompts/health_reader_prompt.dart';
+import '../prompts/image_reader_prompt.dart';
 import '../services/connectivity_service.dart';
+import '../services/gallery_service.dart';
+import '../services/health_photo_store.dart';
+import '../services/image_reader_service.dart';
+import '../services/llm/llm_client_factory.dart';
+import '../services/llm/llm_config.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
@@ -1080,6 +1087,21 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.readMedicine:
         await _openHealthReader(HealthSubject.medicine);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.openHealthPhotos:
+        await _say('Abriendo tus fotos de salud. Quédate en una foto y te la leeré.');
+        _navigate(ImageReaderScreen(
+          title: 'Mis fotos de salud',
+          emptyMessage: 'Todavía no has guardado fotos de salud. Para guardar una, '
+              'toca Guardar después de leerla.',
+          galleryService: PhotoManagerGalleryService(albumNames: HealthAlbum.allNames),
+          readerService: ImageReaderService(
+            client: LLMClientFactory.create(LLMUse.imageReading),
+            systemPrompt: ImageReaderPrompt.system + HealthReaderPrompt.galleryAddendum,
+          ),
+        ));
         _resetUnknownCounter();
         break;
 

@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:lamb/models/health_reading.dart';
 import 'package:lamb/models/image_chat_turn.dart';
+import 'package:lamb/services/health_photo_store.dart';
 import 'package:lamb/services/health_reader_service.dart';
 import 'package:lamb/services/ocr/on_device_text_recognizer.dart';
 
@@ -95,4 +96,32 @@ class FakeTextRecognizer implements OnDeviceTextRecognizer {
 
   @override
   Future<void> close() async => closed = true;
+}
+
+/// Galería en memoria para las fotos de Salud
+class FakeHealthPhotoStore implements HealthPhotoStore {
+  bool succeeds = true;
+  final List<HealthAlbum> albums = [];
+  final List<String> fileNames = [];
+
+  @override
+  Future<bool> save(Uint8List jpeg, HealthAlbum album, DateTime when) async {
+    if (!succeeds) return false;
+    albums.add(album);
+    fileNames.add(album.fileName(when));
+    return true;
+  }
+}
+
+/// Permiso para guardar, en memoria
+class FakeHealthSaveConsent implements HealthSaveConsent {
+  FakeHealthSaveConsent({this.granted = false});
+
+  bool granted;
+
+  @override
+  Future<bool> isGranted() async => granted;
+
+  @override
+  Future<void> grant() async => granted = true;
 }

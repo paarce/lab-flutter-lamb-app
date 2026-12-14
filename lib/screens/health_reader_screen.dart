@@ -14,6 +14,7 @@ import '../providers/health_reader_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/error_handler_service.dart';
+import '../services/health_photo_store.dart';
 import '../services/health_reader_service.dart';
 import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
@@ -42,6 +43,10 @@ class HealthReaderScreen extends StatelessWidget {
   /// Reconocimiento de texto para leer sin internet (por defecto ML Kit)
   final OnDeviceTextRecognizer? textRecognizer;
 
+  /// Dónde se guardan las fotos y si ya se aceptó guardarlas (13.3)
+  final HealthPhotoStore? photoStore;
+  final HealthSaveConsent? saveConsent;
+
   const HealthReaderScreen({
     super.key,
     required this.subject,
@@ -50,6 +55,8 @@ class HealthReaderScreen extends StatelessWidget {
     this.speechService,
     this.requestMicPermission,
     this.textRecognizer,
+    this.photoStore,
+    this.saveConsent,
   });
 
   @override
@@ -61,6 +68,8 @@ class HealthReaderScreen extends StatelessWidget {
         return HealthReaderProvider(
           ocr: textRecognizer ?? (kIsWeb ? null : MlKitTextRecognizer()),
           connectivity: connectivity,
+          store: photoStore ?? (kIsWeb ? null : PhotoManagerHealthPhotoStore()),
+          consent: saveConsent ?? HiveHealthSaveConsent(),
           subject: subject,
           reader: readerService ?? HealthReaderService.fromConfig(),
           tts: context.read<TTSService>(),
@@ -407,7 +416,19 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
             ),
           ),
           const SizedBox(width: 8),
+          // En medio, como en el lector de fotos: Detener / Repetir / Reintentar
           Expanded(child: _mainAction(provider)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ControlButton(
+              icon: provider.saved ? Icons.check : Icons.save_alt,
+              label: provider.saved ? 'Guardada' : 'Guardar',
+              hint: provider.saved
+                  ? 'La foto ya está en el álbum ${provider.album.albumName}'
+                  : 'Toca dos veces para guardar la foto en el álbum ${provider.album.albumName}',
+              onPressed: provider.canSave ? _save : null,
+            ),
+          ),
         ],
       ),
     );
@@ -458,6 +479,44 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
           hint: 'Toca dos veces para escucharlo otra vez',
           onPressed: provider.repeat,
         );
+    }
+  }
+
+  /// Guardar en la galería. La primera vez se pregunta: la foto quedará en la
+  /// galería y, si hay copia en la nube, también allí.
+  Future<void> _save() async {
+    final provider = context.read<HealthReaderProvider>();
+    if (!await provider.needsSaveConsent()) {
+      await provider.savePhoto();
+      return;
+    }
+    if (!mounted) return;
+    const question = 'La foto se guardará en la galería del teléfono, en un álbum de Lamb. '
+        'Si tienes copia de las fotos en la nube, como Google Fotos, también se guardará allí. '
+        '¿La guardo?';
+    if (provider.isSpeaking) await provider.stopSpeaking();
+    if (!mounted) return;
+    unawaited(context.read<TTSService>().speak(question));
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Semantics(
+          header: true,
+          child: const Text('Guardar la foto', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+        ),
+        content: const Text(question, style: TextStyle(fontSize: 24)),
+        actions: [
+          _DialogButton(label: 'Guardar', onPressed: () => Navigator.of(dialogContext).pop(true)),
+          _DialogButton(label: 'No guardar', onPressed: () => Navigator.of(dialogContext).pop(false)),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (accepted == true) {
+      await provider.savePhoto(consentGiven: true);
+    } else {
+      unawaited(context.read<TTSService>().speak('De acuerdo, no la guardo.'));
     }
   }
 
@@ -551,6 +610,34 @@ class _PhotoStrip extends StatelessWidget {
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const Center(
             child: Icon(Icons.broken_image, size: 64, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón del aviso de guardar: ancho completo y 80 dp
+class _DialogButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const _DialogButton({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox(
+          width: double.infinity,
+          height: 80,
+          child: ElevatedButton(
+            onPressed: onPressed,
+            child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
           ),
         ),
       ),

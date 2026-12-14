@@ -37,12 +37,20 @@ class ImageReaderScreen extends StatelessWidget {
   final ElevenLabsService? speechService;
   final Future<bool> Function()? requestMicPermission;
 
+  /// Título de la pantalla ("Mis fotos", "Mis fotos de salud")
+  final String title;
+
+  /// Lo que se ve si no hay fotos
+  final String emptyMessage;
+
   const ImageReaderScreen({
     super.key,
     this.galleryService,
     this.readerService,
     this.speechService,
     this.requestMicPermission,
+    this.title = 'Mis fotos',
+    this.emptyMessage = 'No hay fotos en tu galería.',
   });
 
   @override
@@ -56,7 +64,7 @@ class ImageReaderScreen extends StatelessWidget {
         connectivity: _readOptional<ConnectivityService>(context),
         requestMicPermission: requestMicPermission,
       )..initialize(),
-      child: const _ImageReaderView(),
+      child: _ImageReaderView(title: title, emptyMessage: emptyMessage),
     );
   }
 
@@ -70,7 +78,10 @@ class ImageReaderScreen extends StatelessWidget {
 }
 
 class _ImageReaderView extends StatefulWidget {
-  const _ImageReaderView();
+  final String title;
+  final String emptyMessage;
+
+  const _ImageReaderView({required this.title, required this.emptyMessage});
 
   @override
   State<_ImageReaderView> createState() => _ImageReaderViewState();
@@ -111,7 +122,7 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
     return Scaffold(
       backgroundColor: isReady ? Colors.black : null,
       appBar: AppBar(
-        title: Semantics(header: true, child: const Text('Mis fotos')),
+        title: Semantics(header: true, child: Text(widget.title)),
         leading: Semantics(
           label: 'Volver',
           hint: 'Toca dos veces para regresar a la pantalla anterior',
@@ -197,7 +208,7 @@ class _ImageReaderViewState extends State<_ImageReaderView> {
       case ImageReaderStatus.empty:
         return _buildMessage(
           icon: Icons.photo_library_outlined,
-          message: 'No hay fotos en tu galería.',
+          message: widget.emptyMessage,
         );
       case ImageReaderStatus.error:
         return _buildMessage(

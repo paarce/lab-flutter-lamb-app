@@ -429,6 +429,12 @@ void main() {
       });
     }
 
+    for (final phrase in ['mis fotos de salud', 'mis medicinas', 'lee mis recetas', 'abre mis informes']) {
+      test('"$phrase" → fotos de salud guardadas', () {
+        expect(NLPParser.parse(phrase).type, CommandType.openHealthPhotos);
+      });
+    }
+
     test('"para qué sirve esta pastilla" no cancela (contiene "para")', () {
       expect(NLPParser.parse('para qué sirve esta pastilla').type, isNot(CommandType.cancel));
     });

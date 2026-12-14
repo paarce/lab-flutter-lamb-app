@@ -28,6 +28,7 @@ Menú **5 · Salud** (o por voz):
 |---|---|---|
 | 5 → 1 Leer informe o receta | "lee el informe", "lee la receta", "lee los análisis" | Cámara guiada → lectura con IA → preguntas |
 | 5 → 2 Leer medicina | "qué medicina es esta", "qué pastilla es", "lee la caja", "para qué sirve esta pastilla" | Igual, con instrucciones para envases |
+| 5 → 3 Mis fotos de salud | "mis fotos de salud", "mis medicinas", "mis recetas", "mis informes" | Lector de fotos (6.4) solo con los álbumes de Salud |
 
 1. La app dice *"Vamos a hacer una foto a la medicina."* y abre la **cámara guiada**.
 2. La cámara explica cómo colocar el objeto y avisa por voz mientras se apunta.
@@ -36,7 +37,7 @@ Menú **5 · Salud** (o por voz):
 4. **Atrás** (gesto o botón del sistema) en la lectura **repite la foto**; atrás otra vez en la cámara vuelve al
    menú. El botón **Volver** de arriba va directo al menú.
 5. Si no se lee bien: *"No se lee bien. Está borroso. Mantén el móvil quieto... Toca Otra foto para intentarlo de nuevo."*
-6. Con la lectura hecha: **Preguntar sobre lo que pone** (mantener pulsado), **Repetir**, **Otra foto**.
+6. Con la lectura hecha: **Preguntar sobre lo que pone** (mantener pulsado), **Repetir**, **Otra foto** y **Guardar**.
 
 Sin internet también funciona (13.5): ver [Sin internet](#sin-internet-135).
 
@@ -158,19 +159,39 @@ de R8 (`android/app/proguard-rules.pro`): conservar las clases de ML Kit (las bu
 release falla al arrancar y nunca reconoce nada) e ignorar que el plugin menciona los modelos de chino, japonés, coreano y
 devanagari, que no se instalan.
 
+## Guardar y volver a leer (13.3)
+
+- Botón **Guardar** en la lectura (con internet o sin él). Es una acción del usuario: **no se guarda nada solo**.
+- **La primera vez se pregunta** (con voz y diálogo): *"La foto se guardará en la galería del teléfono, en un álbum de
+  Lamb. Si tienes copia de las fotos en la nube, como Google Fotos, también se guardará allí. ¿La guardo?"*
+  La respuesta afirmativa se recuerda (Hive, `settings` → `health_save_consent_v1`).
+- Álbumes planos: **Lamb Informes**, **Lamb Recetas**, **Lamb Medicinas**, según lo que leyó la IA; sin internet, según la
+  opción del menú. Android: `Pictures/Lamb Medicinas` (sin permiso extra desde Android 10). iOS: álbum con ese nombre.
+  Nombre del archivo: `Medicina 2026-12-13 10.30.05.jpg`.
+- *"Foto guardada en el álbum Lamb Medicinas. Para verla, ve a Mis fotos de salud."* El botón pasa a **Guardada**.
+- **5 → 3 Mis fotos de salud** abre el lector de fotos (6.4) solo con esos álbumes, de la más reciente a la más
+  antigua. Las instrucciones de la IA llevan la regla de oro añadida (`HealthReaderPrompt.galleryAddendum`):
+  solo leer, no adivinar nombres ni dosis, terminar con "confírmalo con tu médico o farmacéutico".
+
+| Pieza | Archivo |
+|---|---|
+| Álbumes, guardar, permiso de la primera vez | `lib/services/health_photo_store.dart` |
+| Lector de fotos filtrado por álbumes | `PhotoManagerGalleryService(albumNames: ...)` en `lib/services/gallery_service.dart` |
+
 ## Privacidad
 
 - Sin internet, el texto se reconoce **en el propio teléfono**: no sale nada.
 - Con internet, la foto (informe, receta o medicina) y las preguntas se envían a la IA (Anthropic) **solo al leerla**. No se
   guardan en el teléfono ni en ningún servidor de lamb: al salir de la pantalla se pierden.
 - Son **datos de salud**: la declaración de privacidad de `CLAUDE.md` ya lo dice. Avisar a los testers.
-- Guardar las fotos en la galería (13.3) será una parte posterior y pedirá confirmación la primera vez.
+- Guardar en la galería solo si el usuario toca **Guardar**, y la primera vez se avisa de que la foto queda en la
+  galería y, si la hay, en la copia en la nube.
 
 ## Pendiente
 
 - [x] 13.5 Sin internet: reconocimiento de texto en el teléfono con el aviso previo, y avisos de encuadre en vivo
 - [ ] Avisos de encuadre en iOS (ML Kit necesita fotogramas BGRA; ahora solo Android)
-- [ ] 13.3 Guardar las fotos en álbumes ("Lamb Salud") y "mis informes / mis medicinas"
+- [x] 13.3 Guardar las fotos en álbumes y "Mis fotos de salud"
 - [ ] 13.1 Informes de varias páginas
 - [ ] 13.0 Disparo automático cuando la imagen sea nítida (cuando los umbrales estén afinados)
 - [ ] Afinar umbrales en varios teléfonos; probar con TalkBack
