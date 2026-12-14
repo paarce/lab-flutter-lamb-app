@@ -81,6 +81,12 @@ flutter {
 dependencies {
     // Multidex para Firebase
     implementation 'androidx.multidex:multidex:2.0.1'
+
+    // Actualizar la app desde Firebase App Distribution (Funcionalidad: buscar e instalar
+    // actualizaciones). SDK de Firebase en beta: la API y la implementación completa. Es
+    // para versiones de prueba distribuidas en privado; no iría en una app de Google Play
+    implementation 'com.google.firebase:firebase-appdistribution-api:16.0.0-beta14'
+    implementation 'com.google.firebase:firebase-appdistribution:16.0.0-beta14'
 }
 
 // Google Services (debe estar al final del archivo)
