@@ -9,6 +9,30 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💬 Chats sin leer: de cualquier día, separados por día, y más formas de pedirlo (Funcionalidad 14)
+- **Separa los chats por día:** *"Tienes mensajes sin leer de 4 chats. De hoy: Ana y Beto. De ayer: Carla. De días anteriores: Dani."* Los días sin chats no se nombran; nombra como mucho 5 (hoy, ayer, antes) y dice cuántos faltan. Lo que no se reconoce (otro idioma de WhatsApp) cuenta como "días anteriores", nunca como hoy ni ayer. "Ayer" se reconoce aparte (también como fecha: el 12 de diciembre si hoy es 13)
+- **Nombra todos los chats sin leer, sean de hoy, de ayer o de antes.** Antes solo contaba los de hoy y, con mensajes de ayer sin leer, decía *"No tienes mensajes sin leer de hoy"* sin nombrar a nadie. Era un error: el BACKLOG ya decía *"los 5 más recientes, sin filtro por día"*. Ahora: *"Tienes mensajes sin leer de 3 chats: Ana, Beto y Carla."*
+- **Más formas de pedirlo:** "revisa mis WhatsApps sin leer" no se reconocía ("WhatsApps" en plural, y "revisa"). Ahora vale "sin leer" / "no leídos" / "por leer" junto a cualquier palabra de WhatsApp (whatsapp, wasap, güasap, mensajes, chats, grupos...) en cualquier orden, y "revisa / mira / comprueba / chequea mis whatsapps, mensajes o chats"
+
+### 🔒 WhatsApp siempre queda en el filtro "Todos" (Funcionalidad 14)
+- **Auditoría** del lector: había 7 caminos (tiempo agotado, error, WhatsApp que se va de delante, lista desplazada que esconde los filtros, restauración sin comprobar, "ya estaba puesto", muerte del proceso) en los que WhatsApp podía quedar con "No leídos" puesto. Ahora **toda salida pasa por una fase de restauración** que elige "Todos" y **comprueba** que quedó (reintenta hasta 30 veces, sube la lista, vuelve a abrir WhatsApp, va a la pestaña Chats)
+- **Marca persistente** `filter_dirty`: se anota antes de tocar un filtro y se borra solo al verificar "Todos"; si lamb muere a mitad, se arregla la próxima vez
+- Si aun así no se puede comprobar, lamb lo dice: *"Atención: no he podido dejar WhatsApp mostrando todos los chats. Di 'abre WhatsApp todos' para arreglarlo."*
+- **Nuevo comando "abre WhatsApp todos"** ("whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp") y botón **3 → 4**: abre WhatsApp con todos los chats y se queda en WhatsApp. "Abrir WhatsApp" lo arregla solo si quedó un filtro marcado
+- Verificado en el Samsung: uso normal, **interrumpido a mitad** (pulsar Inicio) y **peor estado a mano** (filtro puesto + otra pestaña). Sin verificar: lista desplazada y marca persistente. Casos en `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md` (A2)
+
+### 💬 Chats de WhatsApp sin leer (Funcionalidad 14)
+- Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
+- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes sin leer, **cuántos chats y sus nombres, sin contar los mensajes de cada uno** (era demasiado largo; máximo 5 nombres): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."*
+- **Avisos de voz antes** (*"Voy a abrir WhatsApp... No toques el teléfono"*) **y después**. El de antes se espera a que acabe para que el resultado no lo corte
+- **Solo toma el nombre, la hora y el número de mensajes** de cada fila: nunca el texto de los mensajes. Los nombres se dicen sin emojis. El registro de la app no guarda nombres
+- ~~"De hoy"~~ **Sustituido (15 dic 2026):** se nombran todos los chats sin leer, sin filtrar por día
+- Errores con mensaje propio: WhatsApp sin configurar, teléfono bloqueado, sin accesibilidad, sin WhatsApp, filtro no encontrado
+- Funciona sin internet (solo lee la pantalla de WhatsApp)
+- **Diagnóstico:** la estructura de la pantalla de WhatsApp se deja en `adb logcat -s WhatsAppUnread` con los textos tapados
+- **Verificado con una cuenta real** (WhatsApp 2.26.48.78, español): cada chat es un `contact_row_container` con `conversations_row_contact_name`, `conversations_row_date` y `conversations_row_message_count` ("1 mensaje no leído", con un carácter invisible delante); los filtros son `RadioButton` con descripciones largas ("Filtro No leídos, 1, ..."). Al terminar elige **"Todos"** (son botones de opción: pulsar otra vez "No leídos" no lo quita). Las fechas antiguas salen como "5 de diciembre de 2026", que también se entienden. Los filtros aparecen cuando la lista ya cargó: se espera hasta ~10 s
+- Pendiente de probar: varios chats, grupos con emojis, más de 5, desplazamiento y otros idiomas. Ver `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md`
+
 ### 🐛 Compartir pantalla: salir con "atrás" dejaba la sesión abierta
 - Con el código de sesión ya generado, la flecha de volver (o el gesto de atrás) cerraba la pantalla pero **la pantalla seguía compartiéndose**: solo "Terminar Sesión" cerraba la sesión
 - Ahora **atrás termina la sesión** y dice *"Has dejado de compartir tu pantalla."* Si el familiar ya está conectado, **pregunta antes** (un toque sin querer cortaría la ayuda)

@@ -215,6 +215,23 @@ class HomeMenu {
               'en tu agenda el chat que quieres abrir',
           voicePhrase: 'mis contactos',
         )),
+        // Al final, para no mover los números que ya se conocen
+        MenuEntry.single(MenuAction(
+          label: 'Chats sin leer',
+          icon: Icons.mark_chat_unread,
+          command: CommandType.whatsAppUnread,
+          hint: 'Toca dos veces para que te diga de qué chats de WhatsApp tienes '
+              'mensajes sin leer hoy. Abrirá WhatsApp unos segundos',
+          voicePhrase: 'chats sin leer',
+        )),
+        // Arregla un filtro de WhatsApp que se haya quedado puesto
+        MenuEntry.single(MenuAction(
+          label: 'WhatsApp con todos los chats',
+          icon: Icons.forum,
+          command: CommandType.openWhatsAppAll,
+          hint: 'Toca dos veces para abrir WhatsApp mostrando todos los chats, sin ningún filtro',
+          voicePhrase: 'abre WhatsApp todos',
+        )),
       ],
       // Con un contacto favorito guardado, se abre su chat directamente
       extraVoicePhrases: [
