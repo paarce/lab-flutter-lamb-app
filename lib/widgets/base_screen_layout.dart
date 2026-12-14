@@ -32,6 +32,10 @@ class BaseScreenLayout extends StatelessWidget {
   /// Si se muestra el botón de retroceso en el AppBar (default: true)
   final bool showBackButton;
 
+  /// Qué hace la flecha de volver. Por defecto cierra la pantalla (`pop`); una pantalla
+  /// que tiene que hacer algo antes de salir (ej. terminar una sesión) lo indica aquí.
+  final VoidCallback? onBack;
+
   /// Lista de widgets que conforman el contenido scrollable
   final List<Widget> content;
 
@@ -50,6 +54,7 @@ class BaseScreenLayout extends StatelessWidget {
     super.key,
     required this.title,
     this.showBackButton = true,
+    this.onBack,
     required this.content,
     this.footerActions = const [],
     this.appBarActions,
@@ -71,7 +76,7 @@ class BaseScreenLayout extends StatelessWidget {
                 button: true,
                 child: IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: onBack ?? () => Navigator.of(context).pop(),
                 ),
               )
             : null,

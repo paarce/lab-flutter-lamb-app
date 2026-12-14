@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
         private const val PHONE_STATUS_CHANNEL = "com.accessibilityapp/phone_status"
         private const val NETWORK_CHANNEL = "com.accessibilityapp/network"
         private const val APP_UPDATE_CHANNEL = "com.accessibilityapp/app_update"
+        private const val WHATSAPP_UNREAD_CHANNEL = "com.accessibilityapp/whatsapp_unread"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
     }
 
@@ -255,6 +256,53 @@ class MainActivity : FlutterActivity() {
                 "clearStartedFrom" -> {
                     AppUpdater.clearStartedFrom(this)
                     result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // MethodChannel para leer los chats de WhatsApp con mensajes sin leer
+        // (accesibilidad pulsa el filtro "No leídos" y lee nombre, hora y número)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WHATSAPP_UNREAD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "readUnreadChats" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.success(
+                            mapOf("code" to "service_off", "chats" to emptyList<Map<String, Any>>(), "restored" to true)
+                        )
+                    } else {
+                        service.whatsAppUnreadReader.run { code, rows, restored ->
+                            result.success(
+                                mapOf(
+                                    "code" to code,
+                                    "restored" to restored,
+                                    "chats" to rows.map {
+                                        mapOf("name" to it.name, "when" to it.whenText, "count" to it.count)
+                                    },
+                                )
+                            )
+                        }
+                    }
+                }
+                // "Abrir WhatsApp todos": deja el filtro "Todos" y se queda en WhatsApp
+                "showAllChats" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.success(mapOf("code" to "service_off", "restored" to true))
+                    } else {
+                        service.whatsAppUnreadReader.showAllChats { code, restored ->
+                            result.success(mapOf("code" to code, "restored" to restored))
+                        }
+                    }
+                }
+                // ¿Quedó WhatsApp con un filtro que no es "Todos" la última vez?
+                "filterDirty" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    result.success(service?.whatsAppUnreadReader?.isFilterDirty() ?: false)
                 }
                 else -> result.notImplemented()
             }

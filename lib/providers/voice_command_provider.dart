@@ -31,6 +31,8 @@ import '../services/menu_navigator.dart';
 import '../services/mobile_data_service.dart';
 import '../models/app_update.dart';
 import '../services/app_update_service.dart';
+import '../services/whatsapp_unread_service.dart';
+import '../models/whatsapp_unread.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
@@ -99,6 +101,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   final MenuNavigator menuNavigator = MenuNavigator();
 
   final MobileDataService _mobileData;
+  final WhatsAppUnreadService _unreadChats;
   final AppUpdateService _appUpdate;
   final Duration _speechWaitMax;
   final Duration _updatePollEvery;
@@ -230,6 +233,7 @@ class VoiceCommandProvider extends ChangeNotifier {
     ConnectivityService? connectivityService,
     OnDeviceSpeechService? onDeviceSpeechService,
     MobileDataService? mobileDataService,
+    WhatsAppUnreadService? whatsAppUnreadService,
     AppUpdateService? appUpdateService,
     Duration speechWaitMax = const Duration(seconds: 12),
     Duration updatePollEvery = const Duration(seconds: 2),
@@ -250,6 +254,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         _connectivity = connectivityService,
         _onDeviceService = onDeviceSpeechService,
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
+        _unreadChats = whatsAppUnreadService ?? PlatformWhatsAppUnreadService(),
         _appUpdate = appUpdateService ?? PlatformAppUpdateService(),
         _speechWaitMax = speechWaitMax,
         _updatePollEvery = updatePollEvery,
@@ -557,12 +562,6 @@ class VoiceCommandProvider extends ChangeNotifier {
     );
   }
 
-  /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
-  /// teléfono busque señal otra vez.
-  ///
-  /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
-  /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
-  /// sin internet: el comando lo entiende el parser local.
   /// "Abre la opción 4" / "opción 4, 1": pulsa esa opción del menú que se está viendo.
   ///
   /// Según dónde esté el usuario: en el menú principal, el primer número abre la
@@ -611,6 +610,7 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
+
   /// Espera a que la voz termine de hablar (máximo [_speechWaitMax]).
   ///
   /// `speak` no espera a que acabe la frase anterior y la siguiente la corta.
@@ -618,6 +618,113 @@ class VoiceCommandProvider extends ChangeNotifier {
     final until = DateTime.now().add(_speechWaitMax);
     while (_ttsService.isSpeaking && DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+  }
+
+  /// "Chats sin leer": abre WhatsApp, lee la lista filtrada por "No leídos" y
+  /// dice de qué chats son los mensajes de hoy (Funcionalidad 14).
+  ///
+  /// Dos avisos de voz, como se acordó: antes (qué va a pasar y que no se toque
+  /// el teléfono) y después (que ya ha terminado y el resultado). Funciona sin
+  /// internet: solo lee la pantalla de WhatsApp.
+  Future<void> _whatsAppUnread() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say(
+        'Voy a abrir WhatsApp para mirar los chats sin leer. '
+        'No toques el teléfono: tardo unos segundos.',
+        show: true,
+      );
+
+      final reading = await _unreadChats.readUnreadChats();
+      developer.log(
+        'WhatsApp unread: ${reading.result} (${reading.chats.length} chats)',
+        name: 'VoiceCommandProvider',
+      );
+      if (reading.result != WhatsAppUnreadResult.ok) _note(VoiceOutcome.failed, reading.result.name);
+
+      // El aviso de antes puede seguir sonando: esperar a que acabe antes de
+      // decir el resultado
+      await _waitForSpeechToEnd();
+
+      final String text;
+      switch (reading.result) {
+        case WhatsAppUnreadResult.ok:
+          final summary = UnreadSummary.of(reading.chats, _now());
+          text = 'Ya he terminado. ${summary.spoken(lookedAtAll: reading.chats.length < 12)}';
+        case WhatsAppUnreadResult.serviceOff:
+          text = 'Para hacer esto necesito el permiso de accesibilidad. '
+              'Pide a un familiar que lo active en Estado del teléfono.';
+        case WhatsAppUnreadResult.notInstalled:
+          text = 'No encuentro WhatsApp en este teléfono.';
+        case WhatsAppUnreadResult.notRegistered:
+          text = 'WhatsApp todavía no está configurado en este teléfono. Pide ayuda a un familiar.';
+        case WhatsAppUnreadResult.locked:
+          text = 'El teléfono está bloqueado. Desbloquéalo y vuelve a pedírmelo.';
+        case WhatsAppUnreadResult.busy:
+          text = 'Ya lo estoy haciendo. Espera un momento.';
+        case WhatsAppUnreadResult.unsupported:
+          text = 'Esto solo funciona en teléfonos Android.';
+        case WhatsAppUnreadResult.filterNotFound:
+        case WhatsAppUnreadResult.listNotFound:
+        case WhatsAppUnreadResult.timeout:
+          text = 'No he podido mirar los chats sin leer. Abre WhatsApp tú mismo, '
+              'o pide ayuda a un familiar.';
+      }
+      // Si WhatsApp no quedó con todos los chats, el usuario tiene que saberlo y poder arreglarlo
+      final warning = reading.filterRestored ? '' : ' $_filterNotRestoredWarning';
+      await _say('$text$warning', show: true);
+    } finally {
+      _setState(VoiceCommandState.idle);
+    }
+  }
+
+  static const _filterNotRestoredWarning =
+      'Atención: no he podido dejar WhatsApp mostrando todos los chats. '
+      'Di "abre WhatsApp todos" para arreglarlo.';
+
+  /// "Abre WhatsApp todos": abre WhatsApp y elige el filtro "Todos". Sirve para arreglar un filtro
+  /// que se haya quedado puesto (por ejemplo, si algo falló a mitad de "chats sin leer").
+  Future<void> _openWhatsAppAll() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say('Voy a abrir WhatsApp con todos los chats.', show: true);
+      final reading = await _unreadChats.showAllChats();
+      await _waitForSpeechToEnd();
+
+      final String text;
+      switch (reading.result) {
+        case WhatsAppUnreadResult.ok:
+          text = reading.filterRestored
+              ? 'Listo. WhatsApp está abierto con todos los chats.'
+              : 'He abierto WhatsApp, pero no he podido comprobar que muestre todos los chats. '
+                  'Toca arriba la palabra Todos.';
+        case WhatsAppUnreadResult.serviceOff:
+          text = 'Para hacer esto necesito el permiso de accesibilidad. '
+              'Pide a un familiar que lo active en Estado del teléfono.';
+        case WhatsAppUnreadResult.notInstalled:
+          text = 'No encuentro WhatsApp en este teléfono.';
+        case WhatsAppUnreadResult.notRegistered:
+          text = 'WhatsApp todavía no está configurado en este teléfono. Pide ayuda a un familiar.';
+        case WhatsAppUnreadResult.locked:
+          text = 'El teléfono está bloqueado. Desbloquéalo y vuelve a pedírmelo.';
+        case WhatsAppUnreadResult.busy:
+          text = 'Ya lo estoy haciendo. Espera un momento.';
+        case WhatsAppUnreadResult.unsupported:
+          text = 'Esto solo funciona en teléfonos Android.';
+        case WhatsAppUnreadResult.filterNotFound:
+        case WhatsAppUnreadResult.listNotFound:
+        case WhatsAppUnreadResult.timeout:
+          text = reading.filterRestored
+              ? 'He abierto WhatsApp.'
+              : 'He abierto WhatsApp, pero no he podido dejar todos los chats. Toca arriba la palabra Todos.';
+      }
+      if (reading.result != WhatsAppUnreadResult.ok || !reading.filterRestored) {
+        _note(VoiceOutcome.failed, reading.result.name);
+      }
+      await _say(text, show: true);
+    } finally {
+      _setState(VoiceCommandState.idle);
     }
   }
 
@@ -803,6 +910,12 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
+  /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
+  /// teléfono busque señal otra vez.
+  ///
+  /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
+  /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
+  /// sin internet: el comando lo entiende el parser local.
   Future<void> _resetMobileData() async {
     _setState(VoiceCommandState.processing);
     try {
@@ -1372,8 +1485,13 @@ class VoiceCommandProvider extends ChangeNotifier {
         final contactName = command.parameters?['contact'] as String?;
 
         if (contactName == null || contactName.isEmpty) {
-          await _ttsService.speak('Abriendo WhatsApp');
-          await _runWhatsApp(_whatsAppService.openWhatsApp);
+          // Si la última vez quedó un filtro puesto (un fallo a mitad), se arregla al abrirlo
+          if (await _unreadChats.filterNeedsReset()) {
+            await _openWhatsAppAll();
+          } else {
+            await _ttsService.speak('Abriendo WhatsApp');
+            await _runWhatsApp(_whatsAppService.openWhatsApp);
+          }
         } else {
           final contact = _contactsProvider?.findByName(contactName);
           if (contact != null) {
@@ -1618,6 +1736,16 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.openMenuOption:
         await _openMenuOption(command.parameters);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.whatsAppUnread:
+        await _whatsAppUnread();
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.openWhatsAppAll:
+        await _openWhatsAppAll();
         _resetUnknownCounter();
         break;
 

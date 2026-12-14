@@ -447,6 +447,63 @@ void main() {
     });
   });
 
+  group('NLPParser - chats de WhatsApp sin leer (14)', () {
+    for (final phrase in [
+      'chats sin leer',
+      'dime los mensajes sin leer',
+      'mensajes sin leer de whatsapp',
+      'qué chats tengo sin leer en whatsapp',
+      'whatsapp sin leer',
+      'quién me ha escrito',
+      'quién me ha escrito hoy',
+      'alguien me ha escrito',
+      'tengo mensajes',
+      'los grupos no leídos',
+      // lo que se dijo de verdad
+      'revisa mis whatsapps sin leer',
+      'revisa mis whatsapp sin leer',
+      'revisa mis whatsapps',
+      'mira mis mensajes',
+      'comprueba los chats',
+      'qué whatsapps tengo sin leer',
+      'dime los whatsapp no leídos',
+      'tengo algo sin leer en whatsapp',
+      'los guasaps sin leer',
+      'chequea mis whatsapps',
+    ]) {
+      test('"$phrase" → chats sin leer', () {
+        expect(NLPParser.parse(phrase).type, CommandType.whatsAppUnread);
+      });
+    }
+
+    for (final phrase in [
+      'abre whatsapp todos',
+      'abrir whatsapp en todos los chats',
+      'whatsapp todos',
+      'pon todos los chats',
+      'quita el filtro de whatsapp',
+      'arregla whatsapp',
+    ]) {
+      test('"$phrase" → WhatsApp con todos los chats', () {
+        expect(NLPParser.parse(phrase).type, CommandType.openWhatsAppAll);
+      });
+    }
+
+    test('"sin leer" sin nada de WhatsApp no es este comando', () {
+      expect(NLPParser.parse('tengo la factura sin leer').type, isNot(CommandType.whatsAppUnread));
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('abre whatsapp todos').type, CommandType.openWhatsAppAll);
+    });
+
+    test('no roba otros comandos de WhatsApp', () {
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('mis contactos').type, CommandType.openWhatsAppContacts);
+      expect(NLPParser.parse('abrir chat de María').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('chats sin leer').type, CommandType.whatsAppUnread);
+      expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
+    });
+  });
+
   group('NLPParser - actualizar la app', () {
     for (final phrase in [
       'busca actualizaciones',

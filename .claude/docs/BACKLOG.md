@@ -1630,7 +1630,10 @@ probadas con usuarios reales.
 
 ### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍
 
-**Estatus:** Análisis hecho, sin implementar (anotado el 12 dic 2026).
+**Estatus:** Implementada la opción B y **verificada con una cuenta real** (14 dic 2026, un chat sin leer). Falta probar
+varios chats, grupos, más de 5 y el desplazamiento. Ver [casos de prueba](./manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md). Hecho: menú 3 → 3
+y voz, avisos antes y después, **todos los chats sin leer sin filtrar por día** (decidido en el backlog y corregido el 15 dic 2026), máximo 5 nombres, errores, volcado de diagnóstico con textos tapados.
+Pendiente: ajustar la lectura de las filas al resultado real, y el paso de WhatsApp de "Ponme al día" (16 completa).
 
 ```
 Como adulto mayor con baja visión que está en muchos grupos y chats

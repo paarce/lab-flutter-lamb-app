@@ -93,6 +93,9 @@ class AssistantAccessibilityService : AccessibilityService() {
     /** Reinicia los datos móviles pulsando el icono del panel rápido (a petición del usuario) */
     val mobileDataResetter: MobileDataResetter by lazy { MobileDataResetter(this) }
 
+    /** Lee qué chats de WhatsApp tienen mensajes sin leer (a petición del usuario) */
+    val whatsAppUnreadReader: WhatsAppUnreadReader by lazy { WhatsAppUnreadReader(this) }
+
     /** Pulsa los cuadros del instalador al actualizar lamb (solo un rato tras pedirlo el usuario) */
     val appUpdateConfirmer: AppUpdateConfirmer by lazy { AppUpdateConfirmer(this) }
 

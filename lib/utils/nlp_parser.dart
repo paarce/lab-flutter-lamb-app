@@ -336,6 +336,35 @@ class NLPParser {
     return numbers;
   }
 
+  /// "abre WhatsApp todos", "whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp"
+  static final _whatsAppAllPattern = RegExp(
+    r'whatsapp\s+(?:en\s+)?(?:todos|todo)\b'
+    r'|(?:todos\s+los\s+chats|todas\s+las\s+conversaciones)'
+    r'|(?:quita|quitar|borra|borrar|elimina|desactiva)\w*\s+(?:el\s+)?filtro'
+    r'|(?:arregla|arreglar|repara|reparar|restablece|restablecer)\w*\s+(?:el\s+)?(?:whatsapp|filtro)',
+  );
+
+  /// "chats sin leer", "mensajes sin leer de WhatsApp", "quién me ha escrito" (Funcionalidad 14)
+  static final _whatsAppUnreadPattern = RegExp(
+    r'qui[eé]n(?:es)?\s+me\s+(?:ha|han)\s+escrito'
+    r'|alguien\s+me\s+(?:ha\s+)?escrito'
+    r'|tengo\s+(?:algún\s+)?mensaje'
+    r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)'
+    // "revisa mis whatsapps", "mira los chats", "comprueba mis mensajes"
+    r'|(?:revisa|revisar|mira|mirar|comprueba|comprobar|chequea|chequear)\w*\s+'
+    r'(?:mis\s+|los\s+|las\s+|el\s+)?(?:whats?apps?|wasaps?|guasaps?|g[uü]asaps?|mensajes|chats|conversaciones)',
+  );
+
+  /// "sin leer" / "no leídos" / "por leer": junto a cualquier palabra de WhatsApp, en el orden que sea
+  /// ("revisa mis WhatsApps sin leer", "qué chats tengo sin leer", "los no leídos de whatsapp")
+  static final _unreadWord = RegExp(r'sin\s+leer|no\s+le[ií]d[oa]s?|por\s+leer|pendientes?\s+de\s+leer');
+  static final _whatsAppContext =
+      RegExp(r'whats?app|wasap|g[uü]asap|watsap|mensajes?|chats?|conversaci|grupos?');
+
+  static bool _isWhatsAppUnread(String normalized) =>
+      (_unreadWord.hasMatch(normalized) && _whatsAppContext.hasMatch(normalized)) ||
+      _whatsAppUnreadPattern.hasMatch(normalized);
+
   /// "actualiza la app", "instala la actualización", "pon la versión nueva"
   static final _installAppUpdatePattern = RegExp(
     r'(?:actualiz\w*|instal\w*|pon\w*|descarg\w*)\s+(?:la\s+|esta\s+|mi\s+)?'
@@ -484,6 +513,23 @@ class NLPParser {
         type: CommandType.openMenuOption,
         originalText: recognizedText,
         parameters: {'path': menuPath},
+      );
+    }
+
+    // Prioridad 0a: WhatsApp con todos los chats (antes que "WhatsApp" a secas y que "chats sin leer").
+    if (_whatsAppAllPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.openWhatsAppAll,
+        originalText: recognizedText,
+      );
+    }
+
+    // Prioridad 0a: chats de WhatsApp sin leer. Antes que "WhatsApp" a secas (que
+    // abre la aplicación) y que cancelar.
+    if (_isWhatsAppUnread(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.whatsAppUnread,
+        originalText: recognizedText,
       );
     }
 
