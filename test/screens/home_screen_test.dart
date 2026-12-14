@@ -150,7 +150,9 @@ void main() {
         }
       }
     }
-    await tester.ensureVisible(find.text(text));
+    // En el centro de la pantalla: abajo hay un botón de voz fijo que tapa lo que
+    // queda en el borde (con listas más largas el toque caía encima de él)
+    await Scrollable.ensureVisible(find.text(text).evaluate().first, alignment: 0.4);
     await tester.pump();
     await tester.tap(find.text(text));
     await tester.pump();

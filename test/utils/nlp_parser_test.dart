@@ -472,4 +472,41 @@ void main() {
       expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
     });
   });
+
+  group('NLPParser - actualizar la app', () {
+    for (final phrase in [
+      'busca actualizaciones',
+      'busca una actualización',
+      'hay una versión nueva',
+      'hay actualizaciones',
+      'hay alguna actualización',
+      'tengo la última versión',
+      'comprueba si hay actualizaciones',
+    ]) {
+      test('"$phrase" → buscar actualización', () {
+        expect(NLPParser.parse(phrase).type, CommandType.checkAppUpdate);
+      });
+    }
+
+    for (final phrase in [
+      'actualiza la app',
+      'actualiza la aplicación',
+      'actualiza lamb',
+      'instala la actualización',
+      'instala la nueva versión',
+      'pon la versión nueva',
+      'descarga la actualización',
+    ]) {
+      test('"$phrase" → instalar actualización', () {
+        expect(NLPParser.parse(phrase).type, CommandType.installAppUpdate);
+      });
+    }
+
+    test('no roba otros comandos', () {
+      expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
+      expect(NLPParser.parse('busca en youtube recetas').type, CommandType.searchOnApp);
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('mis contactos').type, CommandType.openWhatsAppContacts);
+    });
+  });
 }

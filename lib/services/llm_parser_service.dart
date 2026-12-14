@@ -200,6 +200,10 @@ class LLMParserService {
         return CommandType.searchOnApp;
       case 'start_the_day':
         return CommandType.startTheDay;
+      case 'check_app_update':
+        return CommandType.checkAppUpdate;
+      case 'install_app_update':
+        return CommandType.installAppUpdate;
       case 'reset_mobile_data':
         return CommandType.resetMobileData;
 

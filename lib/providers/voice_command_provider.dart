@@ -28,6 +28,8 @@ import '../models/search_destination.dart';
 import '../models/voice_log_entry.dart';
 import '../services/app_search_service.dart';
 import '../services/mobile_data_service.dart';
+import '../models/app_update.dart';
+import '../services/app_update_service.dart';
 import '../services/whatsapp_unread_service.dart';
 import '../models/whatsapp_unread.dart';
 import '../services/voice_command_log.dart';
@@ -96,7 +98,10 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
   final MobileDataService _mobileData;
   final WhatsAppUnreadService _unreadChats;
+  final AppUpdateService _appUpdate;
   final Duration _speechWaitMax;
+  final Duration _updatePollEvery;
+  final Duration _updateMaxWait;
 
   /// Abre la búsqueda en otra app (YouTube...)
   final AppSearchService _appSearch;
@@ -225,7 +230,10 @@ class VoiceCommandProvider extends ChangeNotifier {
     OnDeviceSpeechService? onDeviceSpeechService,
     MobileDataService? mobileDataService,
     WhatsAppUnreadService? whatsAppUnreadService,
+    AppUpdateService? appUpdateService,
     Duration speechWaitMax = const Duration(seconds: 12),
+    Duration updatePollEvery = const Duration(seconds: 2),
+    Duration updateMaxWait = const Duration(minutes: 8),
     AppSearchService? appSearchService,
     VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
@@ -243,7 +251,10 @@ class VoiceCommandProvider extends ChangeNotifier {
         _onDeviceService = onDeviceSpeechService,
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
         _unreadChats = whatsAppUnreadService ?? PlatformWhatsAppUnreadService(),
+        _appUpdate = appUpdateService ?? PlatformAppUpdateService(),
         _speechWaitMax = speechWaitMax,
+        _updatePollEvery = updatePollEvery,
+        _updateMaxWait = updateMaxWait,
         _appSearch = appSearchService ?? UrlLauncherAppSearchService(),
         _log = voiceCommandLog,
         _ttsService = ttsService,
@@ -547,16 +558,9 @@ class VoiceCommandProvider extends ChangeNotifier {
     );
   }
 
-  /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
-  /// teléfono busque señal otra vez.
-  ///
-  /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
-  /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
-  /// sin internet: el comando lo entiende el parser local.
   /// Espera a que la voz termine de hablar (máximo [_speechWaitMax]).
   ///
-  /// `speak` no espera a que acabe la frase anterior y la siguiente la corta:
-  /// con un aviso largo antes de una tarea corta, hay que esperar a que termine.
+  /// `speak` no espera a que acabe la frase anterior y la siguiente la corta.
   Future<void> _waitForSpeechToEnd() async {
     final until = DateTime.now().add(_speechWaitMax);
     while (_ttsService.isSpeaking && DateTime.now().isBefore(until)) {
@@ -620,6 +624,194 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
+  // ========================================
+  // Actualizar la app (Firebase App Distribution)
+  // ========================================
+
+  /// Busca una versión nueva. Si el tester aún no inició sesión con Google, lo
+  /// explica y abre el inicio de sesión (una sola vez por teléfono).
+  Future<AppUpdateCheckResult> _lookForUpdate() async {
+    var result = await _appUpdate.check();
+    if (result.check == AppUpdateCheck.signInNeeded) {
+      await _say(
+        'Para buscar actualizaciones necesito que inicies sesión con tu cuenta de Google. '
+        'Solo hace falta una vez. Si no sabes cómo, pide ayuda a un familiar.',
+        show: true,
+      );
+      await _waitForSpeechToEnd();
+      if (await _appUpdate.signIn()) {
+        result = await _appUpdate.check();
+      }
+    }
+    if (result.check != AppUpdateCheck.upToDate && result.check != AppUpdateCheck.available) {
+      _note(VoiceOutcome.failed, result.check.name);
+    }
+    return result;
+  }
+
+  /// Lo que se dice cuando no se pudo saber si hay versión nueva
+  String? _updateCheckProblem(AppUpdateCheck check) => switch (check) {
+        AppUpdateCheck.signInNeeded => 'No se ha iniciado la sesión de Google, así que no puedo buscar '
+            'actualizaciones. Pide a un familiar que te ayude.',
+        AppUpdateCheck.apiDisabled => 'Falta activar un servicio de Firebase para buscar actualizaciones. '
+            'Avisa a quien se encarga de la aplicación.',
+        AppUpdateCheck.network => 'No he podido buscar actualizaciones. Comprueba que tienes internet.',
+        AppUpdateCheck.unsupported => 'Esto solo funciona en teléfonos Android.',
+        AppUpdateCheck.failed => 'No he podido buscar actualizaciones. Inténtalo más tarde.',
+        _ => null,
+      };
+
+  /// "Busca actualizaciones": dice si hay una versión nueva, sin instalar nada.
+  Future<void> _checkAppUpdate() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say('Voy a buscar si hay una versión nueva.', show: true);
+      final result = await _lookForUpdate();
+      await _waitForSpeechToEnd();
+
+      final problem = _updateCheckProblem(result.check);
+      if (problem != null) {
+        await _say(problem, show: true);
+      } else if (result.check == AppUpdateCheck.upToDate) {
+        await _say('Ya tienes la última versión, la ${result.currentBuild}.', show: true);
+      } else {
+        await _say(
+          'Hay una versión nueva, la ${result.newBuild}. Tú tienes la ${result.currentBuild}. '
+          'Para instalarla, di "actualiza la app", o ${HomeMenu.pathTo(CommandType.installAppUpdate)}.',
+          show: true,
+        );
+      }
+    } finally {
+      _setState(VoiceCommandState.idle);
+    }
+  }
+
+  /// "Actualiza la app": descarga la versión nueva e Android la instala. Con
+  /// accesibilidad, el cuadro de confirmación de Android lo pulsa la app.
+  ///
+  /// La app se cierra al instalarse: lo que pasa después se cuenta al abrirla
+  /// otra vez ([announceUpdateIfDone]).
+  Future<void> _installAppUpdate() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say('Voy a buscar si hay una versión nueva.', show: true);
+      final result = await _lookForUpdate();
+      await _waitForSpeechToEnd();
+
+      final problem = _updateCheckProblem(result.check);
+      if (problem != null) {
+        await _say(problem, show: true);
+        return;
+      }
+      if (result.check == AppUpdateCheck.upToDate) {
+        await _say('Ya tienes la última versión, la ${result.currentBuild}.', show: true);
+        return;
+      }
+
+      await _say(
+        'Hay una versión nueva, la ${result.newBuild}. Voy a instalarla. '
+        'No toques el teléfono: tarda un par de minutos y la aplicación se cerrará sola. '
+        'Cuando termine, ábrela otra vez.',
+        show: true,
+      );
+      await _waitForSpeechToEnd();
+
+      final start = await _appUpdate.install();
+      developer.log('App update start: $start', name: 'VoiceCommandProvider');
+      switch (start) {
+        case AppUpdateStart.started:
+          break;
+        case AppUpdateStart.startedManual:
+          await _say(
+            'No tengo el permiso de accesibilidad, así que aparecerá un aviso del teléfono. '
+            'Cuando salga, toca Actualizar.',
+            show: true,
+          );
+        case AppUpdateStart.signInNeeded:
+          _note(VoiceOutcome.failed, 'signInNeeded');
+          await _say(_updateCheckProblem(AppUpdateCheck.signInNeeded)!, show: true);
+          return;
+        case AppUpdateStart.unsupported:
+          await _say(_updateCheckProblem(AppUpdateCheck.unsupported)!, show: true);
+          return;
+        case AppUpdateStart.failed:
+          _note(VoiceOutcome.failed, 'installStart');
+          await _say('No he podido empezar la actualización. Pide ayuda a un familiar.', show: true);
+          return;
+      }
+
+      await _followUpdate();
+    } finally {
+      _setState(VoiceCommandState.idle);
+    }
+  }
+
+  /// Mira cada pocos segundos cómo va la descarga y avisa de lo importante.
+  /// Si la instalación sale bien, la app se cierra y esto deja de ejecutarse.
+  Future<void> _followUpdate() async {
+    final deadline = DateTime.now().add(_updateMaxWait);
+    var halfSaid = false;
+    var downloadedSaid = false;
+
+    while (DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(_updatePollEvery);
+      final progress = await _appUpdate.progress();
+
+      switch (progress.state) {
+        case AppUpdateState.failed:
+          _note(VoiceOutcome.failed, progress.failure ?? 'updateFailed');
+          await _say(_updateFailureText(progress.failure), show: true);
+          return;
+        case AppUpdateState.downloaded:
+          if (!downloadedSaid) {
+            downloadedSaid = true;
+            await _say('La descarga ya está. Ahora se instala.', show: true);
+          }
+        case AppUpdateState.downloading:
+          if (!halfSaid && progress.percent >= 50) {
+            halfSaid = true;
+            await _say('Voy por la mitad de la descarga.', show: true);
+          }
+        case AppUpdateState.idle:
+          break;
+      }
+    }
+    _note(VoiceOutcome.failed, 'updateTimeout');
+    await _say(
+      'La actualización está tardando demasiado. Si no ha terminado, vuelve a pedirla.',
+      show: true,
+    );
+  }
+
+  String _updateFailureText(String? failure) => switch (failure) {
+        'download_failed' || 'network' =>
+          'No he podido descargar la actualización. Comprueba que tienes internet e inténtalo otra vez.',
+        'install_canceled' || 'update_canceled' =>
+          'La instalación se canceló. Si quieres, vuelve a pedirla.',
+        'up_to_date' => 'Ya tienes la última versión.',
+        'signin_needed' => 'Hay que volver a iniciar sesión con Google. Pide ayuda a un familiar.',
+        _ => 'No se ha podido instalar la actualización. Pide ayuda a un familiar.',
+      };
+
+  /// Al abrir la app: si se estaba actualizando, dice cómo acabó. Solo avisa una vez.
+  Future<void> announceUpdateIfDone() async {
+    final from = await _appUpdate.startedFromBuild();
+    if (from == 0) return;
+    final now = await _appUpdate.currentBuild();
+    await _appUpdate.clearStartedFrom();
+    if (now > from) {
+      await _say('La aplicación se ha actualizado. Ahora tienes la versión $now.', show: true);
+    } else {
+      await _say('La actualización no se completó. Sigues con la versión $now.', show: true);
+    }
+  }
+
+  /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
+  /// teléfono busque señal otra vez.
+  ///
+  /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
+  /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
+  /// sin internet: el comando lo entiende el parser local.
   Future<void> _resetMobileData() async {
     _setState(VoiceCommandState.processing);
     try {
@@ -1435,6 +1627,16 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.whatsAppUnread:
         await _whatsAppUnread();
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.checkAppUpdate:
+        await _checkAppUpdate();
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.installAppUpdate:
+        await _installAppUpdate();
         _resetUnknownCounter();
         break;
 

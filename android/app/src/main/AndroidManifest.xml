@@ -48,6 +48,13 @@
         android:label="lamb"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+
+        <!-- Pantalla del SDK de Firebase App Distribution que lanza la instalación de una
+             actualización: necesita un tema AppCompat o cierra la app -->
+        <activity
+            android:name="com.google.firebase.appdistribution.impl.InstallActivity"
+            android:theme="@style/FirebaseAppDistributionTheme" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

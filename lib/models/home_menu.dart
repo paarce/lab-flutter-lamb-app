@@ -313,6 +313,30 @@ class HomeMenu {
             ),
           ],
         ),
+        // Al final, para no mover los números que ya se conocen
+        MenuEntry(
+          label: 'Actualizar la app',
+          icon: Icons.system_update,
+          actions: [
+            MenuAction(
+              label: 'Buscar',
+              semanticLabel: 'Buscar actualización',
+              icon: Icons.search,
+              command: CommandType.checkAppUpdate,
+              hint: 'Toca dos veces para saber si hay una versión nueva de la aplicación',
+              voicePhrase: 'busca actualizaciones',
+            ),
+            MenuAction(
+              label: 'Instalar',
+              semanticLabel: 'Instalar actualización',
+              icon: Icons.download,
+              command: CommandType.installAppUpdate,
+              hint: 'Toca dos veces para instalar la versión nueva. No toques el '
+                  'teléfono mientras lo hace; la aplicación se cerrará sola',
+              voicePhrase: 'actualiza la app',
+            ),
+          ],
+        ),
       ],
     ),
     // 5.ª a propósito: no mueve ningún número de los que el usuario ya conoce

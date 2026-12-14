@@ -34,8 +34,19 @@ class MainActivity : FlutterActivity() {
         private const val SYSTEM_INFO_CHANNEL = "com.accessibilityapp/system_info"
         private const val PHONE_STATUS_CHANNEL = "com.accessibilityapp/phone_status"
         private const val NETWORK_CHANNEL = "com.accessibilityapp/network"
+        private const val APP_UPDATE_CHANNEL = "com.accessibilityapp/app_update"
         private const val WHATSAPP_UNREAD_CHANNEL = "com.accessibilityapp/whatsapp_unread"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AppUpdater.markLeftApp()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppUpdater.resumeSignInIfNeeded(this)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -211,6 +222,40 @@ class MainActivity : FlutterActivity() {
                     } else {
                         service.mobileDataResetter.run { code -> result.success(code) }
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // MethodChannel para buscar e instalar versiones nuevas (Firebase App Distribution)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            APP_UPDATE_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "currentVersion" -> result.success(
+                    mapOf(
+                        "code" to AppUpdater.currentBuild(this),
+                        "name" to AppUpdater.currentName(this),
+                    )
+                )
+                "checkForUpdate" -> AppUpdater.check(this) { result.success(it) }
+                "signIn" -> AppUpdater.signIn { result.success(it) }
+                "installUpdate" -> AppUpdater.install(
+                    this,
+                    AssistantAccessibilityService.getInstance()
+                ) { result.success(it) }
+                "updateState" -> result.success(
+                    mapOf(
+                        "state" to AppUpdater.state,
+                        "percent" to AppUpdater.percent,
+                        "failure" to AppUpdater.failure,
+                    )
+                )
+                "startedFromBuild" -> result.success(AppUpdater.startedFromBuild(this))
+                "clearStartedFrom" -> {
+                    AppUpdater.clearStartedFrom(this)
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }
