@@ -179,15 +179,6 @@ class UnreadSummary {
     return cleaned.isEmpty ? 'un chat' : cleaned;
   }
 
-  static String _one(UnreadChat chat) {
-    final name = spokenName(chat.name);
-    return switch (chat.count) {
-      0 => name,
-      1 => '$name, un mensaje',
-      final n => '$name, $n mensajes',
-    };
-  }
-
   /// La frase para la voz. Una sola, para no cortarse a sí misma.
   ///
   /// [lookedAtAll]: la lectura vio todo lo que había (si fue cortada por el
@@ -203,26 +194,19 @@ class UnreadSummary {
           : 'No tienes mensajes sin leer en WhatsApp.';
     }
 
-    final named = today.take(maxChats).toList();
-    final extra = today.length - named.length;
-    final names = named.map(_one).toList();
+    // Cuántos chats y sus nombres, nada más: decir también el número de mensajes de cada
+    // uno alargaba mucho la frase (14 dic 2026, prueba real)
+    final named = today.take(maxChats).map((c) => spokenName(c.name)).toList();
+    final list = named.length == 1
+        ? named.first
+        : '${named.sublist(0, named.length - 1).join(', ')} y ${named.last}';
 
-    final list = names.length == 1
-        ? names.first
-        : '${names.sublist(0, names.length - 1).join('. ')}. Y ${names.last}';
+    // Si la lectura se cortó por el límite de filas, puede haber más de los que se contaron
+    final prefix = lookedAtAll ? '' : 'al menos ';
+    final chats = today.length == 1 ? '${prefix}un chat' : '$prefix${today.length} chats';
 
-    final String head;
-    if (today.length == 1) {
-      head = 'Hoy tienes mensajes sin leer de';
-    } else if (extra > 0) {
-      head = 'Hoy tienes mensajes sin leer de varios chats. Los más recientes son:';
-    } else {
-      head = 'Hoy tienes mensajes sin leer de ${today.length} chats:';
-    }
-
-    final tail = extra > 0
-        ? ' Y de $extra ${extra == 1 ? 'chat más' : 'chats más'}.'
-        : (!lookedAtAll ? ' Puede que haya algún chat más.' : '');
-    return '$head $list.$tail';
+    return today.length > maxChats
+        ? 'Hoy tienes mensajes sin leer de $chats. Los más recientes son: $list.'
+        : 'Hoy tienes mensajes sin leer de $chats: $list.';
   }
 }

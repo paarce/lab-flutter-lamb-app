@@ -69,7 +69,7 @@ void main() {
     expect(tts.spoken.first, contains('Voy a abrir WhatsApp'));
     expect(tts.spoken.first, contains('No toques el teléfono'));
     expect(tts.spoken.last,
-        'Ya he terminado. Hoy tienes mensajes sin leer de 2 chats: María, 2 mensajes. Y Grupo Familia, 5 mensajes.');
+        'Ya he terminado. Hoy tienes mensajes sin leer de 2 chats: María y Grupo Familia.');
     expect(provider.lastResponse, tts.spoken.last);
     expect(provider.state, VoiceCommandState.idle);
   });

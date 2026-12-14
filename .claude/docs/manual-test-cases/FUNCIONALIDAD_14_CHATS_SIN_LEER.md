@@ -15,12 +15,12 @@ Preparación: que 2 o 3 chats (uno de ellos un grupo) tengan mensajes sin leer d
 
 | # | P | Caso | Pasos | Resultado esperado |
 |---|---|------|-------|--------------------|
-| A1 | P0 | Funciona | Menú 3 → 3 **Chats sin leer** | *"Voy a abrir WhatsApp para mirar los chats sin leer. No toques el teléfono: tardo unos segundos."*; se ve WhatsApp con el filtro **No leídos**; vuelve a lamb y dice *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: ..."* con los nombres y el número de mensajes de cada uno |
+| A1 | P0 | Funciona | Menú 3 → 3 **Chats sin leer** | *"Voy a abrir WhatsApp para mirar los chats sin leer. No toques el teléfono: tardo unos segundos."*; se ve WhatsApp con el filtro **No leídos**; vuelve a lamb y dice *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."* (cuántos chats y sus nombres; **no** dice cuántos mensajes tiene cada uno) |
 | A2 | P0 | Solo los de hoy | Con un chat sin leer de ayer | No se nombra; si solo hay de otros días: *"No tienes mensajes sin leer de hoy en WhatsApp. Tienes algunos de días anteriores."* |
 | A3 | P0 | No lee mensajes | Escucha la frase | Dice nombres y números, **nunca** el contenido de ningún mensaje |
 | A4 | P0 | Por voz | "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes" | Lo mismo que A1 |
 | A5 | P1 | Ninguno | Sin mensajes sin leer | *"Ya he terminado. No tienes mensajes sin leer en WhatsApp."* (y vuelve a lamb) |
-| A6 | P1 | Más de 5 | Con 7 chats sin leer de hoy | Nombra 5 y dice *"Y de 2 chats más."* |
+| A6 | P1 | Más de 5 | Con 7 chats sin leer de hoy | *"Hoy tienes mensajes sin leer de 7 chats. Los más recientes son: ..."* y nombra solo 5 |
 | A7 | P1 | Grupos con emojis | Un grupo "Familia 👨‍👩‍👧 ❤️" | Dice "Familia", sin deletrear los emojis |
 | A8 | P0 | Deja WhatsApp como estaba | Después de la lectura, abre WhatsApp | El filtro **Todos** vuelve a estar seleccionado (verificado). Son botones de opción: se vuelve a "Todos", no se "desmarca" No leídos |
 | A9 | P0 | Sin internet | Modo avión → A1 | Funciona igual (lee lo que WhatsApp tenga en pantalla) |

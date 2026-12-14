@@ -54,33 +54,37 @@ void main() {
       );
     });
 
-    test('uno solo, con su número de mensajes', () {
+    test('uno solo: cuántos chats y el nombre, sin decir el número de mensajes', () {
       expect(UnreadSummary.of([chat('María', '10:23', 2)], now).spoken(),
-          'Hoy tienes mensajes sin leer de María, 2 mensajes.');
-      expect(UnreadSummary.of([chat('María', '10:23', 1)], now).spoken(),
-          'Hoy tienes mensajes sin leer de María, un mensaje.');
+          'Hoy tienes mensajes sin leer de un chat: María.');
       expect(UnreadSummary.of([chat('María', '10:23')], now).spoken(),
-          'Hoy tienes mensajes sin leer de María.');
+          'Hoy tienes mensajes sin leer de un chat: María.');
     });
 
-    test('varios: lista con "y" al final', () {
+    test('varios: cuántos chats y sus nombres, con "y" al final y sin cifras de mensajes', () {
       final s = UnreadSummary.of([
         chat('María', '18:10', 2),
         chat('Grupo Familia', '16:00', 5),
-        chat('Pedro', '09:00'),
+        chat('Pedro', '09:00', 1),
       ], now);
-      expect(s.spoken(),
-          'Hoy tienes mensajes sin leer de 3 chats: María, 2 mensajes. Grupo Familia, 5 mensajes. Y Pedro.');
+      final text = s.spoken();
+      expect(text, 'Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro.');
+      expect(text, isNot(contains('mensaje,')));
+      expect(text, isNot(contains('5 mensajes')));
     });
 
-    test('solo se nombran los 5 primeros y se dice cuántos más', () {
+    test('dos chats', () {
+      expect(UnreadSummary.of([chat('María', '18:10'), chat('Pedro', '09:00')], now).spoken(),
+          'Hoy tienes mensajes sin leer de 2 chats: María y Pedro.');
+    });
+
+    test('más de 5: dice cuántos hay y nombra los 5 más recientes', () {
       final s = UnreadSummary.of([for (var i = 1; i <= 8; i++) chat('Chat $i', '10:0$i')], now);
       expect(s.today, hasLength(8));
       final text = s.spoken();
-      expect(text, startsWith('Hoy tienes mensajes sin leer de varios chats. Los más recientes son: Chat 1.'));
-      expect(text, contains('Y Chat 5.'));
+      expect(text, 'Hoy tienes mensajes sin leer de 8 chats. '
+          'Los más recientes son: Chat 1, Chat 2, Chat 3, Chat 4 y Chat 5.');
       expect(text, isNot(contains('Chat 6')));
-      expect(text, endsWith('Y de 3 chats más.'));
     });
 
     test('para en los de días anteriores: no se cuentan como de hoy', () {
@@ -97,7 +101,10 @@ void main() {
 
     test('si la lectura se cortó por el límite, avisa de que puede haber más', () {
       final s = UnreadSummary.of([chat('María', '10:00', 1), chat('Pedro', '09:00', 1)], now);
-      expect(s.spoken(lookedAtAll: false), endsWith('Puede que haya algún chat más.'));
+      expect(s.spoken(lookedAtAll: false),
+          'Hoy tienes mensajes sin leer de al menos 2 chats: María y Pedro.');
+      expect(UnreadSummary.of([chat('María', '10:00')], now).spoken(lookedAtAll: false),
+          'Hoy tienes mensajes sin leer de al menos un chat: María.');
     });
 
     test('los nombres se dicen sin emojis ni símbolos', () {

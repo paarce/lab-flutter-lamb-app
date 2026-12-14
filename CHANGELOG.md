@@ -11,7 +11,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ### 💬 Chats de WhatsApp sin leer (Funcionalidad 14)
 - Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
-- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy** (máximo 5 y cuántos más): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, 2 mensajes. Grupo Familia, 5 mensajes. Y Pedro."*
+- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy**, **cuántos chats y sus nombres, sin contar los mensajes de cada uno** (era demasiado largo; máximo 5 nombres): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."*
 - **Avisos de voz antes** (*"Voy a abrir WhatsApp... No toques el teléfono"*) **y después**. El de antes se espera a que acabe para que el resultado no lo corte
 - **Solo toma el nombre, la hora y el número de mensajes** de cada fila: nunca el texto de los mensajes. Los nombres se dicen sin emojis. El registro de la app no guarda nombres
 - "De hoy": WhatsApp pone la hora en los chats de hoy y "Ayer", el día de la semana o la fecha en los demás. Si no reconoce el formato (otro idioma), no afirma "hoy"
