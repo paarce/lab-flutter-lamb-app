@@ -9,6 +9,15 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🔄 Buscar e instalar actualizaciones desde lamb (Funcionalidad 17)
+- Nueva opción **4 → 7 "Actualizar la app"** con dos botones, **Buscar** e **Instalar**, y por voz: "busca actualizaciones", "hay una versión nueva", "tengo la última versión", "actualiza la app", "instala la actualización"
+- **Buscar** dice *"Hay una versión nueva, la 6. Tú tienes la 5."* (o *"Ya tienes la última versión"*) sin instalar nada. **Instalar** avisa de que no se toque el teléfono, descarga y la **app se actualiza sola** (~1 minuto): el servicio de accesibilidad pulsa los cuadros de Android (permiso de instalar, "¿Actualizar esta aplicación?", "Abrir"). Nunca actualiza por su cuenta
+- Al abrir lamb después, dice *"La aplicación se ha actualizado. Ahora tienes la versión 6."* (o *"La actualización no se completó"*)
+- Usa el **SDK oficial de Firebase App Distribution** (beta) directamente en Kotlin. El tester inicia sesión con Google **una vez** por teléfono. Hay que activar *Firebase App Testers API* en Google Cloud
+- El servicio de accesibilidad se declara `isAccessibilityTool` (Android 14+ oculta a los demás las pantallas de permisos) y ve también las vistas "no importantes"
+- Verificado en el Samsung (1.0.0+4 → +5, un toque): la **accesibilidad sigue activada** tras actualizar. Detalle y lo aprendido en `DISTRIBUCION.md`
+- Sin verificar: el inicio de sesión de Google en navegadores que no devuelven a la app (Samsung Internet) y que se pulse "Abrir" al terminar
+
 ### 🐛 "Ponme al día" no decía la hora ni la fecha
 - Solo se oía *"¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*; el saludo, la hora y la fecha solo aparecían en pantalla. Causa: eran **dos frases seguidas** y el motor de voz no espera a que acabe la primera, así que la segunda la cortaba (el mismo fallo que *"Fo-Foto hecha"* en la cámara de Salud)
 - Ahora es **una sola frase**: *"Buenos días. Son las 8:30 de la mañana. Hoy es sábado 13 de diciembre. ¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*

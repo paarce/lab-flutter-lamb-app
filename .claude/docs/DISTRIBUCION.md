@@ -60,7 +60,52 @@ y la instalación la hará quien ayuda (familiar), no el usuario mayor.
   desconocidos y ajustes restringidos) y actualizaría solo. Requiere subir `targetSdk` (hoy 33).
   Es el siguiente salto si la instalación asusta a los testers.
 
-## Actualizar (PENDIENTE DE PROBAR)
+## Actualizar desde la propia app (lamb)
+
+**Por qué:** en la prueba con 1.0.0+5, el correo llegó pero **App Tester no avisó** (aunque sí listaba la versión al abrirla).
+Se añadió a lamb el comando **"busca actualizaciones" / "actualiza la app"** (menú 4 → 7). Casos:
+[FUNCIONALIDAD_17](./manual-test-cases/FUNCIONALIDAD_17_ACTUALIZAR_LA_APP.md).
+
+### Resultado verificado (Samsung, Android 16, 14 dic 2026: 1.0.0+4 → 1.0.0+5, todo desde lamb)
+
+| Pregunta | Resultado |
+|---|---|
+| ¿Se puede saber desde la app si hay versión nueva? | **Sí**, con el SDK de Firebase (`checkForNewRelease`): devuelve número, nombre y notas |
+| ¿Se instala encima sin desinstalar? | **Sí** (misma firma) |
+| ¿La **accesibilidad sigue activada** tras actualizar? | **Sí**, sin volver a pedir "ajustes restringidos" |
+| ¿Cuánto tarda? | ~45 s de descarga (128 MB, wifi) + ~15 s de cuadros: ~1 minuto, sin tocar nada |
+| ¿Cuántos toques? | **1** (el botón Instalar). Antes: correo → página → App Tester → descargar → instalar |
+| ¿Cuadros del sistema que hay que pulsar? | 4: (1) cuadro del SDK "Instalación desde fuentes desconocidas" → AJUSTES; (2) Ajustes → "Conceder permiso" → atrás; (3) "¿Actualizar esta aplicación?" → Actualizar; (4) al terminar "Aplicación actualizada" → Abrir. **Accesibilidad los pulsa** (el 4.º se retoma tras el reinicio de la app: añadido, sin verificar) |
+| ¿Se conservan los datos? | Pendiente de comprobar (caso B4) |
+
+### Lo que costó descubrir (para no repetirlo)
+
+1. **Hay que activar "Firebase App Testers API" en Google Cloud.** Sin ella: `403 PERMISSION_DENIED` en
+   `firebaseapptesters.googleapis.com`. Un proyecto de Firebase **es** un proyecto de Google Cloud (mismo ID); esta API se
+   activa desde la consola de Google Cloud: `https://console.cloud.google.com/apis/library/firebaseapptesters.googleapis.com?project=lamb-dev-36c91`.
+2. **La pantalla de instalación del SDK cerraba la app** (`You need to use a Theme.AppCompat theme`). Arreglo: estilo
+   `FirebaseAppDistributionTheme` (AppCompat) y `android:theme` en `InstallActivity` en el manifiesto.
+3. **Android 14+ oculta a los servicios de accesibilidad las pantallas que conceden permisos** (como el interruptor de
+   "Instalar apps desconocidas"). Para verlas el servicio debe declarar `android:isAccessibilityTool="true"` (lamb lo es: ayuda
+   a personas con baja visión). Sin eso, accesibilidad no veía ni la fila ni el interruptor aunque `uiautomator` sí.
+4. **El instalador cierra la app al reemplazarla**, y con ella el servicio de accesibilidad: lo que viene después ("Abrir")
+   lo retoma el servicio al reconectarse (el "rato de actuación" se guarda en disco), y el aviso de "ya está actualizada"
+   lo dice lamb al abrirse (compara la versión guardada con la actual).
+5. **Se usa el SDK directamente**, no el plugin de Flutter `firebase_app_distribution` (comunidad): el plugin es una
+   capa de tres llamadas sin progreso ni versión, y arrastra dos apaños de compilación (sabores `production/staging` y `compileSdk`).
+   Con las dependencias `firebase-appdistribution-api` + `firebase-appdistribution` (16.0.0-beta14) compila sin más.
+
+### Pendiente / sin verificar
+
+- **Iniciar sesión con Google** desde un navegador que no devuelve a la app (**Samsung Internet**, el de este Samsung): la
+  página de Firebase dice "Success" pero no salta a lamb, así que el SDK no se entera. En las pruebas se hizo el salto a
+  mano (`adb`). lamb ahora lo hace sola al volver, pero **no está verificado**; se verá en la próxima versión. Con
+  Chrome sin probar.
+- Esta función **no está en la 1.0.0+5**: el primer salto a una versión que la lleve hay que hacerlo con App Tester.
+- Datos conservados tras actualizar, y la prueba en el teléfono del usuario real.
+- El SDK es **beta**; no debe ir en una app de Google Play.
+
+## Actualizar (hipótesis de partida, antes de la prueba)
 
 Hipótesis a verificar con una segunda versión:
 - ¿App Tester avisa con una notificación? ¿Y el correo? (el usuario denegó las notificaciones

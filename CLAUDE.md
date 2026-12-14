@@ -106,6 +106,7 @@ lib/
 │   ├── voice_command_log.dart            ✅ Registro de peticiones de voz (local + Firestore opcional)
 │   ├── app_search_service.dart           ✅ Abre la búsqueda en otra app (YouTube) con un enlace
 │   ├── mobile_data_service.dart          ✅ Reiniciar datos móviles (accesibilidad pulsa el icono del panel rápido)
+│   ├── app_update_service.dart           ✅ Buscar e instalar versiones nuevas (Firebase App Distribution + accesibilidad)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
 │   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
 │   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)
@@ -596,6 +597,10 @@ Permisos:
 - Fotos: Leer en voz alta las fotos que el usuario elige
 - Cámara: Hacer fotos a informes, recetas y medicinas para leerlas en voz alta
 - Contactos: Abrir el chat de WhatsApp de la persona que el usuario elige
+- Actualizar la app: cuando el usuario lo pide, la app busca una versión
+  nueva en Firebase App Distribution (con la cuenta de Google del tester) y,
+  si la hay, la descarga e instala; el servicio de accesibilidad pulsa los
+  cuadros de confirmación de Android durante unos minutos después de pedirlo.
 - Buscar en YouTube: la app abre YouTube con la búsqueda que el usuario dicta.
   Lo que se busca se envía a YouTube/Google al abrirse; lamb no lo guarda.
 - Registro de uso: la app anota en el propio teléfono lo que se pide por voz

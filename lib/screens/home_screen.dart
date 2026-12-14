@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
@@ -49,6 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
       });
       _requestPermissionsAtStartup();
+      // Si la app se acaba de actualizar, lo dice (una sola vez)
+      unawaited(context.read<VoiceCommandProvider>().announceUpdateIfDone());
     });
   }
 
