@@ -137,7 +137,9 @@ teléfono** (Google ML Kit, alfabeto latino; el modelo va dentro de la app, no n
    *"(dudosa: Paracetrnol)"*. Nunca se corrige ni se completa.
 3. Cierre: *"Esta lectura puede tener errores. Cuando haya internet, toca Leer con internet."*
 4. Sin preguntas ni explicaciones (el botón "Preguntar" no aparece).
-5. Si no se reconoce texto: *"No tengo internet y no reconozco ningún texto en la foto. Prueba con más luz..."*
+5. Si no se reconoce texto: *"No tengo internet y no he podido leer el texto de esta foto. Cuando vuelva la conexión, toca
+   Leer con internet y te la leo."* No se pide repetir la foto: sin internet el reconocimiento es limitado y repetir
+   solo frustraría.
 6. Cuando vuelve la conexión: *"Ya hay internet. Toca Leer con internet para una lectura más fiable."* y aparece
    el botón **Leer con internet** (la misma foto, con la IA).
 
@@ -152,7 +154,8 @@ blísteres con brillo; **mal con letra a mano**. No interpreta nada (no sabe qu�
 | Aviso, texto con dudosas, unidades, cierre | `lib/models/offline_reading.dart` |
 
 **Compilación:** ML Kit añade ~30 MB a la APK universal (librerías nativas por arquitectura) y necesita reglas
-de R8 (`android/app/proguard-rules.pro`) porque el plugin menciona los modelos de chino, japonés, coreano y
+de R8 (`android/app/proguard-rules.pro`): conservar las clases de ML Kit (las busca por reflexión; sin la regla, en
+release falla al arrancar y nunca reconoce nada) e ignorar que el plugin menciona los modelos de chino, japonés, coreano y
 devanagari, que no se instalan.
 
 ## Privacidad

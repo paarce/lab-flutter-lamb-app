@@ -78,7 +78,8 @@ si hay, una receta escrita a mano.
 | F2 | P0 | Cada vez | Repite F1 con otra foto, y toca **Repetir** | El aviso se dice **cada vez**, también al repetir |
 | F3 | P0 | Tal cual | Compara lo leído con la caja | Lee lo impreso, sin completar ni corregir. "500 mg" se dice "500 miligramos" |
 | F4 | P1 | Palabra dudosa | Caja con brillo o letra pequeña | Las palabras dudosas aparecen como *"(dudosa: ...)"* y se dicen así |
-| F5 | P0 | Sin texto | Foto de una superficie sin letras | *"No tengo internet y no reconozco ningún texto en la foto..."* |
+| F5 | P0 | Sin texto | Foto de una superficie sin letras | *"No tengo internet y no he podido leer el texto de esta foto. Cuando vuelva la conexión, toca Leer con internet y te la leo."* Sin pedir repetir la foto |
+| F5b | P0 | El reconocimiento funciona | Foto clara de una caja, sin internet | Lee el texto de la caja (si dice F5 con una caja clara, mira `adb logcat \| grep mlkit`: el reconocimiento está fallando) |
 | F6 | P0 | Sin preguntas | Tras F1 | No aparece **Preguntar** |
 | F7 | P0 | Vuelve internet | Tras F1, quita el modo avión | En unos segundos: *"Ya hay internet. Toca Leer con internet para una lectura más fiable."* y aparece el botón **Leer con internet**; al tocarlo, lectura completa con la IA y ya se puede preguntar |
 | F8 | P1 | Receta a mano | Modo avión → 5 → 1 → receta manuscrita | Aviso, y lo poco que reconozca (o "no reconozco ningún texto"); nunca inventa |

@@ -13,8 +13,10 @@ class OfflineReading {
       'Puede que no sea fiable y que falten o sobren palabras. '
       'Confírmalo con tu médico o farmacéutico.';
 
-  static const noText = 'No tengo internet y no reconozco ningún texto en la foto. '
-      'Prueba con más luz, el móvil quieto y la parte escrita hacia la cámara. Toca Otra foto.';
+  /// Sin texto reconocido. No se pide repetir la foto: sin internet el
+  /// reconocimiento es limitado y repetir solo frustraría (14 dic 2026)
+  static const noText = 'No tengo internet y no he podido leer el texto de esta foto. '
+      'Cuando vuelva la conexión, toca Leer con internet y te la leo.';
 
   static const closing = 'Esta lectura puede tener errores. Cuando haya internet, toca Leer con internet.';
 
