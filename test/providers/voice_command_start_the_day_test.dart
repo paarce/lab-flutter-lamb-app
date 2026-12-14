@@ -60,9 +60,11 @@ void main() {
     final provider = build(DateTime(2026, 12, 13, 8, 30));
     await provider.runCommand(CommandType.startTheDay);
 
+    // UNA sola frase: el TTS real no espera a que acabe la anterior y la
+    // siguiente la cortaba (solo se oía la pregunta, no la hora ni la fecha)
     expect(tts.spoken, [
-      'Buenos días. Son las 8:30 de la mañana. Hoy es sábado 13 de diciembre.',
-      '¿Qué quieres hacer? Mantén pulsado el botón para decírmelo.',
+      'Buenos días. Son las 8:30 de la mañana. Hoy es sábado 13 de diciembre. '
+          '¿Qué quieres hacer? Mantén pulsado el botón para decírmelo.',
     ]);
     expect(provider.lastResponse, contains('Son las 8:30 de la mañana'));
     expect(provider.lastResponse, contains('Hoy es sábado 13 de diciembre'));
@@ -90,9 +92,9 @@ void main() {
     final provider = build(DateTime(2026, 12, 13, 9));
     await provider.runCommand(CommandType.startTheDay);
 
-    expect(tts.spoken.first,
-        'Buenos días. No pude obtener la hora. Hoy es sábado 13 de diciembre.');
-    expect(tts.spoken.last, contains('¿Qué quieres hacer?'));
+    expect(tts.spoken.single,
+        startsWith('Buenos días. No pude obtener la hora. Hoy es sábado 13 de diciembre.'));
+    expect(tts.spoken.single, contains('¿Qué quieres hacer?'));
   });
 
   test('si fallan los dos, no se queda a medias en silencio', () async {
@@ -100,9 +102,9 @@ void main() {
     failDate = true;
     await build(DateTime(2026, 12, 13, 9)).runCommand(CommandType.startTheDay);
 
-    expect(tts.spoken, hasLength(2));
-    expect(tts.spoken.first, contains('No pude obtener la hora'));
-    expect(tts.spoken.first, contains('No pude obtener la fecha'));
+    expect(tts.spoken, hasLength(1));
+    expect(tts.spoken.single, contains('No pude obtener la hora'));
+    expect(tts.spoken.single, contains('No pude obtener la fecha'));
   });
 
   test('"hola" enseña la frase "ponme al día"', () async {

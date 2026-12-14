@@ -9,6 +9,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🐛 "Ponme al día" no decía la hora ni la fecha
+- Solo se oía *"¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*; el saludo, la hora y la fecha solo aparecían en pantalla. Causa: eran **dos frases seguidas** y el motor de voz no espera a que acabe la primera, así que la segunda la cortaba (el mismo fallo que *"Fo-Foto hecha"* en la cámara de Salud)
+- Ahora es **una sola frase**: *"Buenos días. Son las 8:30 de la mañana. Hoy es sábado 13 de diciembre. ¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*
+
 ### 💾 Salud: guardar fotos y "Mis fotos de salud" (Funcionalidad 13.3)
 - Botones de la lectura: **Otra foto · [Detener / Repetir] · Guardar**, con el principal en medio como en el lector de fotos
 - Botón **Guardar** en la lectura de Salud (con o sin internet): la foto va a la galería en un álbum según lo leído: **Lamb Informes**, **Lamb Recetas** o **Lamb Medicinas** (Android `Pictures/...`, sin permiso extra desde Android 10; iOS, álbum con ese nombre). No se guarda nada solo
