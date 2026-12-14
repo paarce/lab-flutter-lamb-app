@@ -169,7 +169,8 @@ class HealthReaderProvider extends ChangeNotifier {
   Future<void> readPhoto(Uint8List photo) async {
     final token = ++_photoToken;
     if (_questionState != HealthQuestionState.idle) await cancelQuestion();
-    if (!identical(photo, _photo)) _saved = false;
+    final isNewPhoto = !identical(photo, _photo);
+    if (isNewPhoto) _saved = false;
     _photo = photo;
     _reading = null;
     _offlineReading = null;
@@ -184,7 +185,8 @@ class HealthReaderProvider extends ChangeNotifier {
 
     _status = HealthReaderStatus.reading;
     _notify();
-    unawaited(_speak('Leyendo, un momento.'));
+    // "Foto hecha" se dice aquí y no en la cámara: dos frases seguidas se cortan
+    unawaited(_speak(isNewPhoto ? 'Foto hecha. Leyendo, un momento.' : 'Leyendo, un momento.'));
 
     try {
       final reading = await _reader.read(photo, subject);

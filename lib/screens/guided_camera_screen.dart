@@ -36,7 +36,8 @@ typedef PhotoCapturer = Future<Uint8List?> Function(BuildContext context, Captur
 ///   y avisa por voz: "hay poca luz", "mantén el móvil quieto", "ya se ve bien"
 ///   (con vibración). Todo local: funciona sin internet.
 /// - Botón enorme "Hacer foto" y botón "Linterna".
-/// - Después de la foto: "Usar foto" o "Repetir".
+/// - La foto se entrega en cuanto se hace, sin pedir confirmación: quien
+///   casi no ve no puede juzgarla; si no se lee bien, lo dice la lectura.
 class GuidedCameraScreen extends StatefulWidget {
   final CaptureSubject subject;
 
@@ -73,9 +74,6 @@ enum _Phase {
 
   /// Haciendo y preparando la foto
   capturing,
-
-  /// Foto hecha: usar o repetir
-  review,
 }
 
 class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBindingObserver {
@@ -89,7 +87,6 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
   bool _starting = false;
   bool _disposed = false;
 
-  Uint8List? _photo;
   CaptureHint? _shownHint;
 
   DateTime _lastAnalysis = DateTime.fromMillisecondsSinceEpoch(0);
@@ -133,7 +130,7 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // La cámara se libera al salir de la app (otra app puede necesitarla) y se
-    // vuelve a abrir al volver, salvo si ya hay una foto hecha
+    // vuelve a abrir al volver
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       final controller = _controller;
       if (controller == null) return;
@@ -359,7 +356,6 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
       final file = await controller.takePicture();
       final raw = await file.readAsBytes();
       unawaited(_deleteQuietly(file.path));
-      unawaited(_tts.speak('Foto hecha. Un momento.'));
 
       final prepared = await compute(
         preparePhotoForReading,
@@ -369,9 +365,10 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
       if (prepared == null) throw StateError('Photo could not be decoded');
 
       developer.log('Photo ready (${prepared.length} bytes)', name: 'GuidedCamera');
-      _photo = prepared;
-      _setPhase(_Phase.review);
-      await _tts.speak('Foto hecha. Toca Usar foto para que te la lea, o Repetir para hacer otra.');
+      // Sin paso de revisión: quien casi no ve no puede juzgar si la foto está
+      // bien; eso lo dice la lectura. Tampoco se habla aquí: la pantalla que
+      // recibe la foto dice "Foto hecha" (dos frases seguidas se cortan)
+      if (mounted) Navigator.of(context).pop(prepared);
     } catch (e, stackTrace) {
       developer.log('Failed to take photo', name: 'GuidedCamera', error: e, stackTrace: stackTrace);
       if (_disposed) return;
@@ -387,26 +384,6 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
     } catch (_) {
       // Archivo temporal: no pasa nada si queda
     }
-  }
-
-  void _usePhoto() {
-    final photo = _photo;
-    if (photo == null) return;
-    AppHaptics.strong();
-    unawaited(_tts.stop());
-    Navigator.of(context).pop(photo);
-  }
-
-  Future<void> _retake() async {
-    AppHaptics.tap();
-    _photo = null;
-    if (_controller == null) {
-      await _start();
-      return;
-    }
-    _setPhase(_Phase.aiming);
-    await _startAnalysis();
-    await _tts.speak('Vuelve a apuntar. Te iré diciendo cómo se ve.');
   }
 
   void _setPhase(_Phase phase) {
@@ -475,8 +452,6 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
       case _Phase.aiming:
       case _Phase.capturing:
         return _buildAiming();
-      case _Phase.review:
-        return _buildReview();
     }
   }
 
@@ -537,49 +512,6 @@ class _GuidedCameraScreenState extends State<GuidedCameraScreen> with WidgetsBin
                   label: capturing ? 'Un momento' : 'Hacer foto',
                   hint: 'Toca dos veces para hacer la foto',
                   onPressed: capturing ? null : _takePhoto,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildReview() {
-    final photo = _photo!;
-    return Column(
-      children: [
-        Expanded(
-          child: Semantics(
-            image: true,
-            label: 'Foto hecha',
-            excludeSemantics: true,
-            child: Image.memory(photo, fit: BoxFit.contain, width: double.infinity),
-          ),
-        ),
-        Container(
-          color: Theme.of(context).colorScheme.surface,
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              Expanded(
-                child: _BigButton(
-                  icon: Icons.replay,
-                  label: 'Repetir',
-                  hint: 'Toca dos veces para hacer otra foto',
-                  onPressed: _retake,
-                  secondary: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: _BigButton(
-                  icon: Icons.check,
-                  label: 'Usar foto',
-                  hint: 'Toca dos veces para que te lea esta foto',
-                  onPressed: _usePhoto,
                 ),
               ),
             ],

@@ -113,7 +113,7 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _capture(first: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _capture(leaveIfCancelled: true));
   }
 
   @override
@@ -122,8 +122,13 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
     super.dispose();
   }
 
-  /// Abre la cámara guiada y lee la foto. Sin foto la primera vez: vuelve al menú.
-  Future<void> _capture({bool first = false}) async {
+  /// Abre la cámara guiada y lee la foto.
+  ///
+  /// [leaveIfCancelled]: si se sale de la cámara sin foto, se vuelve al menú
+  /// (la primera vez, y al repetir con el gesto de atrás: atrás desde la
+  /// lectura lleva a la cámara, y atrás otra vez, al menú). Con "Otra foto",
+  /// salir de la cámara deja la lectura anterior.
+  Future<void> _capture({bool leaveIfCancelled = false}) async {
     if (_capturing) return;
     final provider = context.read<HealthReaderProvider>();
     _capturing = true;
@@ -133,7 +138,8 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
     _capturing = false;
     if (!mounted) return;
     if (photo == null) {
-      if (first) Navigator.of(context).maybePop();
+      // pop y no maybePop: el PopScope de esta pantalla bloquea maybePop
+      if (leaveIfCancelled) Navigator.of(context).pop();
       return;
     }
     await provider.readPhoto(photo);
@@ -144,32 +150,40 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
     final provider = context.watch<HealthReaderProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingError());
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Semantics(header: true, child: Text(provider.subject.title)),
-        leading: Semantics(
-          label: 'Volver',
-          hint: 'Toca dos veces para volver al menú',
-          button: true,
-          excludeSemantics: true,
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.of(context).pop(),
+    // El gesto o botón de atrás del sistema repite la foto (abre la cámara). El
+    // botón Volver de arriba sigue llevando al menú.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_capture(leaveIfCancelled: true));
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Semantics(header: true, child: Text(provider.subject.title)),
+          leading: Semantics(
+            label: 'Volver',
+            hint: 'Toca dos veces para volver al menú',
+            button: true,
+            excludeSemantics: true,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
           ),
         ),
-      ),
-      body: SafeArea(
-        child: provider.photo == null
-            ? _waitingForPhoto()
-            : Column(
-                children: [
-                  const _NoAdviceNotice(),
-                  _PhotoStrip(photo: provider.photo!),
-                  Expanded(child: _buildPanel(provider)),
-                  if (_showAskButton(provider)) _buildAskBar(provider),
-                  _buildControls(provider),
-                ],
-              ),
+        body: SafeArea(
+          child: provider.photo == null
+              ? _waitingForPhoto()
+              : Column(
+                  children: [
+                    const _NoAdviceNotice(),
+                    _PhotoStrip(photo: provider.photo!),
+                    Expanded(child: _buildPanel(provider)),
+                    if (_showAskButton(provider)) _buildAskBar(provider),
+                    _buildControls(provider),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -402,6 +416,9 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
             ),
           ),
           const SizedBox(width: 8),
+          // En medio, como en el lector de fotos: Detener / Repetir / Reintentar
+          Expanded(child: _mainAction(provider)),
+          const SizedBox(width: 8),
           Expanded(
             child: _ControlButton(
               icon: provider.saved ? Icons.check : Icons.save_alt,
@@ -412,8 +429,6 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
               onPressed: provider.canSave ? _save : null,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: _mainAction(provider)),
         ],
       ),
     );
@@ -518,9 +533,8 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
       error: error,
       service: 'HealthReaderScreen',
       canRetry: error.canRetry,
-      onRetry: provider.lastErrorSource == HealthErrorSource.reading
-          ? provider.retryReading
-          : provider.retryLastQuestion,
+      onRetry:
+          provider.lastErrorSource == HealthErrorSource.reading ? provider.retryReading : provider.retryLastQuestion,
     );
     _showingError = false;
   }

@@ -166,4 +166,39 @@ void main() {
     expect(store.albums, isEmpty);
     expect(tts.spoken.last, 'De acuerdo, no la guardo.');
   });
+
+  testWidgets('el gesto de atrás repite la foto; atrás otra vez en la cámara vuelve al menú', (tester) async {
+    photos.add(Uint8List.fromList([4, 4]));
+    await pumpScreen(tester);
+    expect(cameraOpenedFor, hasLength(1));
+
+    // Atrás desde la lectura: cámara de nuevo, con la foto nueva se lee
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(cameraOpenedFor, hasLength(2));
+    expect(reader.readPhotos.last, Uint8List.fromList([4, 4]));
+    expect(find.text('abrir'), findsNothing);
+
+    // Atrás otra vez, y en la cámara también atrás (sin foto): al menú
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(cameraOpenedFor, hasLength(3));
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
+  testWidgets('el botón Volver de arriba va directo al menú', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.bySemanticsLabel('Volver'));
+    await tester.pumpAndSettle();
+    expect(find.text('abrir'), findsOneWidget);
+    expect(cameraOpenedFor, hasLength(1));
+  });
+
+  testWidgets('el botón principal (Detener / Repetir) está en medio, como en el lector de fotos', (tester) async {
+    await pumpScreen(tester);
+    final left = tester.getCenter(find.bySemanticsLabel('Otra foto')).dx;
+    final middle = tester.getCenter(find.bySemanticsLabel(RegExp(r'^(Detener|Repetir)$'))).dx;
+    final right = tester.getCenter(find.bySemanticsLabel('Guardar')).dx;
+    expect(left < middle && middle < right, isTrue);
+  });
 }
