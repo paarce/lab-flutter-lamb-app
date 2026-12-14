@@ -1630,8 +1630,8 @@ probadas con usuarios reales.
 
 ### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍
 
-**Estatus:** Implementada la opción B **sin verificar la lectura de la pantalla de WhatsApp** (14 dic 2026): falta
-probarla con una cuenta real. Ver [casos de prueba](./manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md). Hecho: menú 3 → 3
+**Estatus:** Implementada la opción B y **verificada con una cuenta real** (14 dic 2026, un chat sin leer). Falta probar
+varios chats, grupos, más de 5 y el desplazamiento. Ver [casos de prueba](./manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md). Hecho: menú 3 → 3
 y voz, avisos antes y después, lógica de "de hoy", máximo 5 chats, errores, volcado de diagnóstico con textos tapados.
 Pendiente: ajustar la lectura de las filas al resultado real, y el paso de WhatsApp de "Ponme al día" (16 completa).
 

@@ -53,6 +53,9 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
             "non lus", "non lette", "ungelesen",
         )
 
+        /** Texto del filtro "Todos" en distintos idiomas */
+        val ALL_LABELS = listOf("filtro todos", "todos", "filter all", " all,", "tudo", "tous", "tutti", "alle")
+
         /** Pestañas de abajo: sirven para saber que estamos en la pantalla principal */
         val TAB_LABELS = listOf(
             "chats", "novedades", "updates", "llamadas", "calls", "comunidades",
@@ -79,12 +82,13 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
 
         const val LAUNCH_POLL_MS = 500L
         const val POLL_MS = 500L
-        const val FILTER_SETTLE_MS = 1_000L
+        const val FILTER_SETTLE_MS = 1_800L
+        const val EMPTY_RETRIES = 4
         const val SCROLL_SETTLE_MS = 700L
         const val CLEANUP_SETTLE_MS = 600L
         const val RETURN_SETTLE_MS = 800L
         const val MAX_LAUNCH_ATTEMPTS = 24
-        const val MAX_FILTER_ATTEMPTS = 16
+        const val MAX_FILTER_ATTEMPTS = 24
         const val MAX_SCROLLS = 3
         const val MAX_ROWS = 12
         const val TOTAL_TIMEOUT_MS = 45_000L
@@ -197,8 +201,11 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
 
         attempts++
         val listPresent = root != null && looksLikeChatList(root)
-        // WhatsApp sin filtro (versión antigua u otro idioma): no insistir
-        if (listPresent && attempts >= 6) {
+        // Los filtros aparecen cuando la lista de chats ya cargó (puede tardar unos segundos
+        // tras abrir WhatsApp). Con chats a la vista y sin filtro, no insistir: versión
+        // antigua u otro idioma. Sin chats aún, esperar más.
+        val rowsVisible = root != null && hasChatRows(root)
+        if (listPresent && ((rowsVisible && attempts >= 6) || attempts >= 20)) {
             root?.let { logTree(it) }
             finish("filter_not_found")
             return
@@ -224,17 +231,14 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         }
         if (scrolls == 0) logTree(root)
 
-        val list = findListNode(root)
+        // Las filas se leen por su identificador: la lista no siempre se puede desplazar (con
+        // pocos chats cabe entera) y no sirve buscarla como "lo desplazable más grande"
         val before = rows.size
-        if (list != null) {
-            for (i in 0 until list.childCount) {
-                val child = list.getChild(i) ?: continue
-                describeRow(child)?.let { rows.putIfAbsent("${it.name}|${it.whenText}", it) }
-            }
-        }
+        collectRows(root)
         Log.d(TAG, "Read pass ${scrolls + 1}: ${rows.size} rows (+${rows.size - before})")
 
-        val canScroll = list != null && list.isScrollable && scrolls < MAX_SCROLLS && rows.size < MAX_ROWS
+        val list = findScrollableList(root)
+        val canScroll = list != null && scrolls < MAX_SCROLLS && rows.size < MAX_ROWS
         if (canScroll && (rows.size > before || scrolls == 0) &&
             list!!.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         ) {
@@ -243,6 +247,13 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
             return
         }
 
+        // Sin filas: la lista puede estar repintándose tras pulsar el filtro. Se reintenta
+        // unas veces antes de dar por hecho que no hay mensajes sin leer
+        if (rows.isEmpty() && scrolls == 0 && attempts < EMPTY_RETRIES) {
+            attempts++
+            handler.postDelayed(tick, SCROLL_SETTLE_MS)
+            return
+        }
         // Sin filas y sin lista: o no hay mensajes sin leer (la pantalla principal
         // sigue ahí) o no se llegó a la lista
         if (rows.isEmpty() && !looksLikeChatList(root) && findChip(root) == null) {
@@ -253,10 +264,15 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         handler.postDelayed(tick, 100)
     }
 
-    /** Deja WhatsApp como estaba: quita el filtro si lo puso esta lectura */
+    /**
+     * Deja WhatsApp como estaba. Los filtros son botones de opción (como un selector): pulsar
+     * otra vez "No leídos" no lo quita; hay que elegir "Todos".
+     */
     private fun cleanup() {
         if (clickedFilter) {
-            whatsAppRoot()?.let { root -> findChip(root)?.let { click(it) } }
+            val all = whatsAppRoot()?.let { findAllChip(it) }
+            Log.d(TAG, "Cleanup: choosing \"Todos\" (found=${all != null})")
+            all?.let { click(it) }
             clickedFilter = false
             handler.postDelayed(tick, CLEANUP_SETTLE_MS)
             return
@@ -288,6 +304,14 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         return found
     }
 
+    private fun hasChatRows(root: AccessibilityNodeInfo): Boolean {
+        var found = false
+        walk(root) { node ->
+            if (node.viewIdResourceName?.endsWith("conversations_row_contact_name") == true) found = true
+        }
+        return found
+    }
+
     private fun looksLikeChatList(root: AccessibilityNodeInfo): Boolean {
         var tabs = 0
         var rowIds = false
@@ -299,10 +323,34 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         return rowIds || tabs >= 2
     }
 
+    /** El filtro "Todos" (el de por defecto), para dejar la lista como estaba */
+    private fun findAllChip(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var found: AccessibilityNodeInfo? = null
+        walk(root) { node ->
+            if (found != null) return@walk
+            val text = label(node).lowercase()
+            val cls = node.className?.toString() ?: ""
+            val byId = node.viewIdResourceName?.endsWith("_all") == true
+            val byText = cls.contains("RadioButton") && ALL_LABELS.any { text.contains(it) }
+            if (byId || byText) found = node
+        }
+        return found
+    }
+
+    /**
+     * El filtro "No leídos": en WhatsApp es un botón de opción (RadioButton) cuya descripción es
+     * larga ("Filtro No leídos, , No marcado"), así que se busca que la **contenga**. Solo se
+     * miran botones de opción, para no confundirlo con un chat que se llame igual.
+     */
     private fun findChip(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var found: AccessibilityNodeInfo? = null
         walk(root) { node ->
-            if (found == null && FILTER_LABELS.contains(label(node).lowercase())) found = node
+            if (found != null) return@walk
+            val text = label(node).lowercase()
+            val cls = node.className?.toString() ?: ""
+            val isOption = cls.contains("RadioButton") || cls.contains("Chip") ||
+                node.viewIdResourceName?.contains("filter") == true
+            if (FILTER_LABELS.contains(text) || (isOption && FILTER_LABELS.any { text.contains(it) })) found = node
         }
         val chip = found ?: return null
         var current: AccessibilityNodeInfo? = chip
@@ -315,20 +363,27 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         return chip
     }
 
-    /** La lista: el nodo desplazable más grande de la pantalla */
-    private fun findListNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        var best: AccessibilityNodeInfo? = null
-        var bestArea = 0L
+    /**
+     * Las filas de chat visibles: cada una es un botón `contact_row_container`. Se descartan las
+     * de la pestaña de al lado (Novedades), que existen pero están fuera de la pantalla (ancho 0).
+     */
+    private fun collectRows(root: AccessibilityNodeInfo) {
         walk(root) { node ->
-            if (node.isScrollable && node.childCount > 0) {
+            if (node.viewIdResourceName?.endsWith("contact_row_container") == true) {
                 val r = Rect()
                 node.getBoundsInScreen(r)
-                val area = r.width().toLong() * r.height().toLong()
-                if (area > bestArea) {
-                    best = node
-                    bestArea = area
+                if (r.width() > 0 && r.height() > 0) {
+                    describeRow(node)?.let { rows.putIfAbsent("${it.name}|${it.whenText}", it) }
                 }
             }
+        }
+    }
+
+    /** La lista de chats, solo para desplazarla: es la que tiene el id `list` y se puede desplazar */
+    private fun findScrollableList(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        walk(root) { node ->
+            if (best == null && node.isScrollable && node.viewIdResourceName?.endsWith(":id/list") == true) best = node
         }
         return best
     }
@@ -355,7 +410,9 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
 
         val countText = byId("conversations_row_message_count", "message_count", "unread_count")
             ?: entries.map { it.text }.firstOrNull { it != whenText && DIGITS.matches(it) }
-        val count = countText?.toIntOrNull()
+            ?: entries.map { it.text }.firstOrNull { COUNT_IN_DESCRIPTION.containsMatchIn(it) }
+        // El texto de la insignia es "1 mensaje no leído", con un carácter invisible delante
+        val count = countText?.let { Regex("""\d+""").find(it)?.value?.toIntOrNull() }
             ?: row.contentDescription?.toString()?.let { COUNT_IN_DESCRIPTION.find(it)?.groupValues?.get(1)?.toIntOrNull() }
             ?: 0
 
@@ -363,6 +420,8 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
             ?: entries.map { it.text }.firstOrNull { it != whenText && it != countText && !DIGITS.matches(it) && !isTimeLike(it) }
             ?: return null
         if (name.isBlank()) return null
+        // Sin fecha no es un chat (cabeceras como "Archivados")
+        if (whenText.isBlank()) return null
         return Row(name = name, whenText = whenText, count = count)
     }
 
@@ -442,11 +501,18 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         try {
             val sb = StringBuilder("WhatsApp screen (texts masked):\n")
             fun dump(node: AccessibilityNodeInfo, depth: Int) {
-                if (depth > 14) return
+                if (depth > 40) return
                 val r = Rect()
                 node.getBoundsInScreen(r)
                 val text = label(node)
-                sb.append("  ".repeat(depth))
+                val id = node.viewIdResourceName?.substringAfter(":id/") ?: ""
+                val interesting = text.isNotEmpty() || node.isClickable || node.isScrollable ||
+                    id.contains("conversations") || id == "list" || id == "pager"
+                if (!interesting) {
+                    for (i in 0 until node.childCount) node.getChild(i)?.let { dump(it, depth + 1) }
+                    return
+                }
+                sb.append("d$depth ")
                     .append(node.className?.toString()?.substringAfterLast('.'))
                     .append(" id=").append(node.viewIdResourceName?.substringAfter(":id/") ?: "-")
                     .append(" text=").append(mask(text))

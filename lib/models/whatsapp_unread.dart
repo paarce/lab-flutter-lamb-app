@@ -45,6 +45,13 @@ class ChatDayParser {
   static final _time = RegExp(r'^\d{1,2}[:.]\d{2}(\s?[ap]\.?\s?m\.?)?$');
   static final _date = RegExp(r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$');
 
+  static final _longDate = RegExp(r'^(\d{1,2})\s+de\s+([a-záéíóúñ]+)(?:\s+de\s+(\d{4}))?$');
+
+  static const _months = {
+    'enero': 1, 'febrero': 2, 'marzo': 3, 'abril': 4, 'mayo': 5, 'junio': 6, 'julio': 7,
+    'agosto': 8, 'septiembre': 9, 'setiembre': 9, 'octubre': 10, 'noviembre': 11, 'diciembre': 12,
+  };
+
   static const _today = {'hoy', 'today', 'hoje', "aujourd'hui", 'heute', 'oggi'};
 
   static const _earlier = {
@@ -64,6 +71,17 @@ class ChatDayParser {
     if (text.isEmpty) return ChatDay.unknown;
     if (_time.hasMatch(text) || _today.contains(text)) return ChatDay.today;
     if (_earlier.contains(text)) return ChatDay.earlier;
+
+    // "5 de diciembre de 2026" (así se ve la fecha de un chat antiguo)
+    final long = _longDate.firstMatch(text);
+    if (long != null) {
+      final month = _months[long.group(2)!];
+      if (month != null) {
+        final year = long.group(3) == null ? now.year : int.parse(long.group(3)!);
+        final day = int.parse(long.group(1)!);
+        return (year == now.year && month == now.month && day == now.day) ? ChatDay.today : ChatDay.earlier;
+      }
+    }
 
     final date = _date.firstMatch(text);
     if (date != null) {

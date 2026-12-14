@@ -9,7 +9,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-### 💬 Chats de WhatsApp sin leer (Funcionalidad 14, lectura sin verificar)
+### 💬 Chats de WhatsApp sin leer (Funcionalidad 14)
 - Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
 - Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy** (máximo 5 y cuántos más): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, 2 mensajes. Grupo Familia, 5 mensajes. Y Pedro."*
 - **Avisos de voz antes** (*"Voy a abrir WhatsApp... No toques el teléfono"*) **y después**. El de antes se espera a que acabe para que el resultado no lo corte
@@ -18,7 +18,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - Errores con mensaje propio: WhatsApp sin configurar, teléfono bloqueado, sin accesibilidad, sin WhatsApp, filtro no encontrado
 - Funciona sin internet (solo lee la pantalla de WhatsApp)
 - **Diagnóstico:** la estructura de la pantalla de WhatsApp se deja en `adb logcat -s WhatsAppUnread` con los textos tapados
-- **A verificar con una cuenta real:** cómo expone WhatsApp las filas y el filtro (ids, idioma). Ver `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md`
+- **Verificado con una cuenta real** (WhatsApp 2.26.48.78, español): cada chat es un `contact_row_container` con `conversations_row_contact_name`, `conversations_row_date` y `conversations_row_message_count` ("1 mensaje no leído", con un carácter invisible delante); los filtros son `RadioButton` con descripciones largas ("Filtro No leídos, 1, ..."). Al terminar elige **"Todos"** (son botones de opción: pulsar otra vez "No leídos" no lo quita). Las fechas antiguas salen como "5 de diciembre de 2026", que también se entienden. Los filtros aparecen cuando la lista ya cargó: se espera hasta ~10 s
+- Pendiente de probar: varios chats, grupos con emojis, más de 5, desplazamiento y otros idiomas. Ver `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md`
 
 ### 🐛 Compartir pantalla: salir con "atrás" dejaba la sesión abierta
 - Con el código de sesión ya generado, la flecha de volver (o el gesto de atrás) cerraba la pantalla pero **la pantalla seguía compartiéndose**: solo "Terminar Sesión" cerraba la sesión

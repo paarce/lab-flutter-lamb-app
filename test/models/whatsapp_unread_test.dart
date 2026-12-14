@@ -27,6 +27,15 @@ void main() {
       expect(ChatDayParser.classify('13/12/2025', now), ChatDay.earlier, reason: 'otro año');
     });
 
+    test('fechas largas: "5 de diciembre de 2026" (así salen los chats antiguos)', () {
+      expect(ChatDayParser.classify('5 de diciembre de 2026', now), ChatDay.earlier);
+      expect(ChatDayParser.classify('12 de noviembre de 2026', now), ChatDay.earlier);
+      expect(ChatDayParser.classify('13 de diciembre de 2026', now), ChatDay.today);
+      expect(ChatDayParser.classify('13 de diciembre', now), ChatDay.today);
+      expect(ChatDayParser.classify('1 de enero de 2026', now), ChatDay.earlier);
+      expect(ChatDayParser.classify('3 de marzo de 2025', now), ChatDay.earlier);
+    });
+
     test('lo que no se reconoce es "unknown": nunca se da por de hoy', () {
       expect(ChatDayParser.classify('', now), ChatDay.unknown);
       expect(ChatDayParser.classify('xyz', now), ChatDay.unknown);
