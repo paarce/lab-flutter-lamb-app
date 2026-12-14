@@ -81,7 +81,7 @@ void main() {
     expect(tts.spoken.first, contains('Voy a abrir WhatsApp'));
     expect(tts.spoken.first, contains('No toques el teléfono'));
     expect(tts.spoken.last,
-        'Ya he terminado. Tienes mensajes sin leer de 3 chats: María, Grupo Familia y Luis.');
+        'Ya he terminado. Tienes mensajes sin leer de 3 chats. De hoy: María y Grupo Familia. De ayer: Luis.');
     expect(provider.lastResponse, tts.spoken.last);
     expect(provider.state, VoiceCommandState.idle);
   });
@@ -122,7 +122,7 @@ void main() {
         false,
       );
       await provider.runCommand(CommandType.whatsAppUnread);
-      expect(tts.spoken.last, contains('Tienes mensajes sin leer de un chat: María.'));
+      expect(tts.spoken.last, contains('Tienes mensajes sin leer de un chat. De hoy: María.'));
       expect(tts.spoken.last, contains('no he podido dejar WhatsApp mostrando todos los chats'));
       expect(tts.spoken.last, contains('abre WhatsApp todos'));
     });

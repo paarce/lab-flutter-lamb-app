@@ -32,7 +32,10 @@ enum ChatDay {
   /// Hoy (WhatsApp muestra la hora)
   today,
 
-  /// Ayer, un día de la semana o una fecha
+  /// Ayer (WhatsApp muestra "Ayer")
+  yesterday,
+
+  /// Antes de ayer: un día de la semana o una fecha
   earlier,
 
   /// No se reconoce el formato (otro idioma de WhatsApp)
@@ -54,8 +57,9 @@ class ChatDayParser {
 
   static const _today = {'hoy', 'today', 'hoje', "aujourd'hui", 'heute', 'oggi'};
 
+  static const _yesterday = {'ayer', 'yesterday', 'ontem', 'hier', 'gestern', 'ieri'};
+
   static const _earlier = {
-    'ayer', 'yesterday', 'ontem', 'hier', 'gestern', 'ieri',
     'lunes', 'martes', 'miércoles', 'miercoles', 'jueves', 'viernes', 'sábado', 'sabado', 'domingo',
     'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
     'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira',
@@ -70,7 +74,10 @@ class ChatDayParser {
         .trim();
     if (text.isEmpty) return ChatDay.unknown;
     if (_time.hasMatch(text) || _today.contains(text)) return ChatDay.today;
+    if (_yesterday.contains(text)) return ChatDay.yesterday;
     if (_earlier.contains(text)) return ChatDay.earlier;
+
+    final yesterday = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 1));
 
     // "5 de diciembre de 2026" (así se ve la fecha de un chat antiguo)
     final long = _longDate.firstMatch(text);
@@ -79,7 +86,9 @@ class ChatDayParser {
       if (month != null) {
         final year = long.group(3) == null ? now.year : int.parse(long.group(3)!);
         final day = int.parse(long.group(1)!);
-        return (year == now.year && month == now.month && day == now.day) ? ChatDay.today : ChatDay.earlier;
+        if (year == now.year && month == now.month && day == now.day) return ChatDay.today;
+        if (year == yesterday.year && month == yesterday.month && day == yesterday.day) return ChatDay.yesterday;
+        return ChatDay.earlier;
       }
     }
 
@@ -91,9 +100,11 @@ class ChatDayParser {
       if (year < 100) year += 2000;
       // Día/mes o mes/día según el teléfono: si de cualquiera de las dos formas
       // sale hoy, es hoy
-      final isToday = year == now.year &&
-          ((a == now.day && b == now.month) || (a == now.month && b == now.day));
-      return isToday ? ChatDay.today : ChatDay.earlier;
+      bool isDay(DateTime d) =>
+          year == d.year && ((a == d.day && b == d.month) || (a == d.month && b == d.day));
+      if (isDay(now)) return ChatDay.today;
+      if (isDay(yesterday)) return ChatDay.yesterday;
+      return ChatDay.earlier;
     }
     return ChatDay.unknown;
   }
@@ -143,9 +154,9 @@ class WhatsAppUnreadReading {
 
 /// Qué se dice de los chats leídos
 ///
-/// Se nombran **todos los chats con mensajes sin leer, sean de hoy, de ayer o de antes**: lo que le
-/// importa a quien no ve la pantalla es no dejar a nadie sin contestar (15 dic 2026, prueba real:
-/// con mensajes de ayer sin leer decía "no tienes mensajes de hoy" y no nombraba a nadie).
+/// Se nombran **todos los chats con mensajes sin leer, sean de hoy, de ayer o de antes**, separados
+/// por día: a quien no ve la pantalla le importa no dejar a nadie sin contestar, y saber cuáles son
+/// de hoy ayuda a decidir a quién atender primero (15 dic 2026, pruebas reales).
 class UnreadSummary {
   /// Máximo de chats que se nombran (decidido con el usuario)
   static const int maxChats = 5;
@@ -153,9 +164,36 @@ class UnreadSummary {
   /// Chats con mensajes sin leer, del más reciente al más antiguo (como los ordena WhatsApp)
   final List<UnreadChat> chats;
 
-  const UnreadSummary(this.chats);
+  /// Los mismos chats por día. Lo que no se reconoce (otro idioma de WhatsApp) cuenta como
+  /// "días anteriores": nunca se afirma que es de hoy ni de ayer.
+  final List<UnreadChat> today;
+  final List<UnreadChat> yesterday;
+  final List<UnreadChat> earlier;
 
-  factory UnreadSummary.of(List<UnreadChat> chats) => UnreadSummary(chats);
+  const UnreadSummary({
+    required this.chats,
+    required this.today,
+    required this.yesterday,
+    required this.earlier,
+  });
+
+  factory UnreadSummary.of(List<UnreadChat> chats, DateTime now) {
+    final today = <UnreadChat>[];
+    final yesterday = <UnreadChat>[];
+    final earlier = <UnreadChat>[];
+    for (final chat in chats) {
+      switch (ChatDayParser.classify(chat.whenText, now)) {
+        case ChatDay.today:
+          today.add(chat);
+        case ChatDay.yesterday:
+          yesterday.add(chat);
+        case ChatDay.earlier:
+        case ChatDay.unknown:
+          earlier.add(chat);
+      }
+    }
+    return UnreadSummary(chats: chats, today: today, yesterday: yesterday, earlier: earlier);
+  }
 
   /// Nombre apto para la voz: sin emojis ni símbolos (el sintetizador los deletrea)
   static String spokenName(String name) {
@@ -166,26 +204,39 @@ class UnreadSummary {
     return cleaned.isEmpty ? 'un chat' : cleaned;
   }
 
+  static String _join(List<String> names) =>
+      names.length == 1 ? names.first : '${names.sublist(0, names.length - 1).join(', ')} y ${names.last}';
+
   /// La frase para la voz. Una sola, para no cortarse a sí misma.
   ///
-  /// Cuántos chats y sus nombres, nada más: decir también el número de mensajes de cada uno
-  /// alargaba mucho la frase.
+  /// "Tienes mensajes sin leer de 4 chats. De hoy: Ana y Beto. De ayer: Carla. De días anteriores: Dani."
+  /// Cuántos chats y sus nombres, nada más (decir también el número de mensajes de cada uno
+  /// alargaba mucho). Los días sin chats no se nombran. Se nombran como mucho [maxChats], en el
+  /// orden hoy, ayer, antes.
   ///
   /// [lookedAtAll]: la lectura vio todo lo que había (si fue cortada por el límite de filas, se
   /// dice "al menos").
   String spoken({bool lookedAtAll = true}) {
     if (chats.isEmpty) return 'No tienes mensajes sin leer en WhatsApp.';
 
-    final named = chats.take(maxChats).map((c) => spokenName(c.name)).toList();
-    final list = named.length == 1
-        ? named.first
-        : '${named.sublist(0, named.length - 1).join(', ')} y ${named.last}';
-
     final prefix = lookedAtAll ? '' : 'al menos ';
     final count = chats.length == 1 ? '${prefix}un chat' : '$prefix${chats.length} chats';
 
-    return chats.length > maxChats
-        ? 'Tienes mensajes sin leer de $count. Los más recientes son: $list.'
-        : 'Tienes mensajes sin leer de $count: $list.';
+    var left = maxChats;
+    final parts = <String>[];
+    void add(String label, List<UnreadChat> group) {
+      if (group.isEmpty || left == 0) return;
+      final shown = group.take(left).map((c) => spokenName(c.name)).toList();
+      left -= shown.length;
+      parts.add('$label: ${_join(shown)}.');
+    }
+
+    add('De hoy', today);
+    add('De ayer', yesterday);
+    add('De días anteriores', earlier);
+
+    final extra = chats.length - (maxChats - left);
+    final tail = extra > 0 ? ' Y de $extra ${extra == 1 ? 'chat más' : 'chats más'}.' : '';
+    return 'Tienes mensajes sin leer de $count. ${parts.join(' ')}$tail';
   }
 }

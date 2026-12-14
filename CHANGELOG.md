@@ -9,10 +9,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-### 💬 Chats sin leer: de cualquier día, y más formas de pedirlo (Funcionalidad 14)
+### 💬 Chats sin leer: de cualquier día, separados por día, y más formas de pedirlo (Funcionalidad 14)
+- **Separa los chats por día:** *"Tienes mensajes sin leer de 4 chats. De hoy: Ana y Beto. De ayer: Carla. De días anteriores: Dani."* Los días sin chats no se nombran; nombra como mucho 5 (hoy, ayer, antes) y dice cuántos faltan. Lo que no se reconoce (otro idioma de WhatsApp) cuenta como "días anteriores", nunca como hoy ni ayer. "Ayer" se reconoce aparte (también como fecha: el 12 de diciembre si hoy es 13)
 - **Nombra todos los chats sin leer, sean de hoy, de ayer o de antes.** Antes solo contaba los de hoy y, con mensajes de ayer sin leer, decía *"No tienes mensajes sin leer de hoy"* sin nombrar a nadie. Era un error: el BACKLOG ya decía *"los 5 más recientes, sin filtro por día"*. Ahora: *"Tienes mensajes sin leer de 3 chats: Ana, Beto y Carla."*
 - **Más formas de pedirlo:** "revisa mis WhatsApps sin leer" no se reconocía ("WhatsApps" en plural, y "revisa"). Ahora vale "sin leer" / "no leídos" / "por leer" junto a cualquier palabra de WhatsApp (whatsapp, wasap, güasap, mensajes, chats, grupos...) en cualquier orden, y "revisa / mira / comprueba / chequea mis whatsapps, mensajes o chats"
-- La lógica de "es de hoy" (`ChatDayParser`) se conserva, sin usar en el resumen, por si "Ponme al día" la necesita
 
 ### 🔒 WhatsApp siempre queda en el filtro "Todos" (Funcionalidad 14)
 - **Auditoría** del lector: había 7 caminos (tiempo agotado, error, WhatsApp que se va de delante, lista desplazada que esconde los filtros, restauración sin comprobar, "ya estaba puesto", muerte del proceso) en los que WhatsApp podía quedar con "No leídos" puesto. Ahora **toda salida pasa por una fase de restauración** que elige "Todos" y **comprueba** que quedó (reintenta hasta 30 veces, sube la lista, vuelve a abrir WhatsApp, va a la pestaña Chats)
