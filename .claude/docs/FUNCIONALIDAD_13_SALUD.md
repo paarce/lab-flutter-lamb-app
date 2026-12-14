@@ -31,8 +31,10 @@ Menú **5 · Salud** (o por voz):
 
 1. La app dice *"Vamos a hacer una foto a la medicina."* y abre la **cámara guiada**.
 2. La cámara explica cómo colocar el objeto y avisa por voz mientras se apunta.
-3. Botón enorme **Hacer foto** → *"Foto hecha. Toca Usar foto para que te la lea, o Repetir para hacer otra."*
-4. **Usar foto** → *"Leyendo, un momento."* → se lee lo que pone + frase final.
+3. Botón enorme **Hacer foto** → sin pedir confirmación (quien casi no ve no puede juzgar la foto; si no se lee,
+   lo dice la lectura): *"Foto hecha. Leyendo, un momento."* → se lee lo que pone + frase final.
+4. **Atrás** (gesto o botón del sistema) en la lectura **repite la foto**; atrás otra vez en la cámara vuelve al
+   menú. El botón **Volver** de arriba va directo al menú.
 5. Si no se lee bien: *"No se lee bien. Está borroso. Mantén el móvil quieto... Toca Otra foto para intentarlo de nuevo."*
 6. Con la lectura hecha: **Preguntar sobre lo que pone** (mantener pulsado), **Repetir**, **Otra foto**.
 
@@ -48,7 +50,7 @@ y devuelve la foto. Para otra funcionalidad (cartas, facturas, etiquetas...) bas
 
 | Pieza | Archivo |
 |---|---|
-| Pantalla (vista previa, avisos, linterna, Hacer foto / Usar / Repetir) | `lib/screens/guided_camera_screen.dart` |
+| Pantalla (vista previa, avisos, linterna, Hacer foto) | `lib/screens/guided_camera_screen.dart` |
 | Medidas de cada fotograma (luz, nitidez, movimiento) | `lib/services/camera/frame_quality.dart` |
 | Cuándo hablar (estable 1,2 s, mínimo 3 s entre avisos, repetir cada 8 s, "ya se ve bien" una vez) | `lib/services/camera/capture_hint_advisor.dart` |
 | Enderezar (EXIF), reducir y comprimir la foto (en otro isolate) | `lib/services/camera/photo_processing.dart` |
