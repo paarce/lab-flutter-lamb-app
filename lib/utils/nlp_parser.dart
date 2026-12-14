@@ -276,6 +276,66 @@ class NLPParser {
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
 
+  // ---- "abre la opción 4", "opción 4, 1", "la segunda opción" ----
+
+  static const _numberWords = {
+    'uno': 1, 'una': 1, 'un': 1, 'primero': 1, 'primera': 1,
+    'dos': 2, 'segundo': 2, 'segunda': 2,
+    'tres': 3, 'tercero': 3, 'tercera': 3,
+    'cuatro': 4, 'cuarto': 4, 'cuarta': 4,
+    'cinco': 5, 'quinto': 5, 'quinta': 5,
+    'seis': 6, 'sexto': 6, 'sexta': 6,
+    'siete': 7, 'séptimo': 7, 'séptima': 7, 'septimo': 7, 'septima': 7,
+    'ocho': 8, 'octavo': 8, 'octava': 8,
+    'nueve': 9, 'noveno': 9, 'novena': 9,
+  };
+
+  static const _numberToken = r'\b(?:\d{1,3}|uno|una|un|dos|tres|cuatro|cinco|seis|siete|ocho|nueve'
+      r'|primer[oa]|segund[oa]|tercer[oa]|cuart[oa]|quint[oa]|sext[oa]|s[eé]ptim[oa]|octav[oa]|noven[oa])\b';
+
+  /// Entre dos números: "y", "luego", "después", "punto", una coma, un guion...
+  static const _connector = r'(?:[\s,.\-]|y|luego|despu[eé]s|entonces|punto|coma|la|el|en|opci[oó]n|n[uú]mero|bot[oó]n)*';
+
+  /// Con la palabra "opción": "opción 4", "opción 4 y luego 1", "la opción cuatro uno"
+  static final _menuKeywordPattern = RegExp(
+    r'(?:opci[oó]n(?:es)?|n[uú]mero|bot[oó]n)\s+(' + _numberToken + r'(?:' + _connector + _numberToken + r')*)',
+  );
+
+  /// Ordinal delante: "la segunda opción", "la primera"
+  static final _menuOrdinalPattern = RegExp(r'\b(?:la|el)\s+(primer[oa]|segund[oa]|tercer[oa]|cuart[oa]|quint[oa]|sext[oa]|s[eé]ptim[oa]|octav[oa]|noven[oa])\s+opci[oó]n');
+
+  /// Sin la palabra "opción", con un verbo: "abre el 4 y luego el 1", "pulsa la 2"
+  static final _menuVerbPattern = RegExp(
+    r'\b(?:abre|abrir|[aá]brela|pulsa|pulsar|toca|tocar|elige|elegir|selecciona|seleccionar|entra\s+(?:en|a)|ve\s+a|ir\s+a|vete\s+a)'
+    r'\s+(?:en\s+|a\s+)?(?:la\s+|el\s+)?(' + _numberToken + r'(?:' + _connector + _numberToken + r')*)\s*$',
+  );
+
+  /// Números de una frase de menú: [4, 1]. Vacío si no es una orden de menú.
+  /// Máximo 3 niveles (categoría, opción, botón).
+  static List<int> parseMenuPath(String normalized) {
+    final ordinal = _menuOrdinalPattern.firstMatch(normalized);
+    if (ordinal != null) return [_numberWords[ordinal.group(1)!]!];
+
+    final match = _menuKeywordPattern.firstMatch(normalized) ?? _menuVerbPattern.firstMatch(normalized);
+    if (match == null) return const [];
+
+    final numbers = <int>[];
+    for (final token in RegExp(_numberToken).allMatches(match.group(1)!)) {
+      final text = token.group(0)!;
+      final word = _numberWords[text];
+      if (word != null) {
+        numbers.add(word);
+      } else if (text.length > 1 && !text.contains('0')) {
+        // El reconocedor a veces junta los números: "41" por "cuatro, uno"
+        numbers.addAll(text.split('').map(int.parse));
+      } else {
+        numbers.add(int.parse(text));
+      }
+    }
+    if (numbers.isEmpty || numbers.length > 3 || numbers.any((n) => n < 1)) return const [];
+    return numbers;
+  }
+
   /// "abre WhatsApp todos", "whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp"
   static final _whatsAppAllPattern = RegExp(
     r'whatsapp\s+(?:en\s+)?(?:todos|todo)\b'
@@ -444,6 +504,17 @@ class NLPParser {
     // "hora", "batería"...) y no debe confundirse con otro comando.
     final search = _parseSearchOnApp(normalized, recognizedText);
     if (search != null) return search;
+
+    // Prioridad 0: "abre la opción 4 1": navega el menú según dónde esté el usuario.
+    // Antes que todo lo demás: los números no deben confundirse con volumen, etc.
+    final menuPath = parseMenuPath(normalized);
+    if (menuPath.isNotEmpty) {
+      return VoiceCommand.now(
+        type: CommandType.openMenuOption,
+        originalText: recognizedText,
+        parameters: {'path': menuPath},
+      );
+    }
 
     // Prioridad 0a: WhatsApp con todos los chats (antes que "WhatsApp" a secas y que "chats sin leer").
     if (_whatsAppAllPattern.hasMatch(normalized)) {

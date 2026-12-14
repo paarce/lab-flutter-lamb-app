@@ -8,6 +8,7 @@ import '../config/app_colors.dart';
 import '../config/menu_layout.dart';
 import '../models/home_menu.dart';
 import '../providers/voice_command_provider.dart';
+import '../services/menu_navigator.dart';
 import '../services/tts/tts_service.dart';
 import '../utils/app_haptics.dart';
 import '../widgets/menu_scaffold.dart';
@@ -39,15 +40,30 @@ class MenuCategoryScreen extends StatefulWidget {
   State<MenuCategoryScreen> createState() => _MenuCategoryScreenState();
 }
 
-class _MenuCategoryScreenState extends State<MenuCategoryScreen> {
+class _MenuCategoryScreenState extends State<MenuCategoryScreen> implements MenuHost {
   late final TTSService _tts;
   late final VoiceCommandProvider _provider;
+
+  // --- MenuHost: "abre la opción 2" por voz pulsa esa opción de la categoría ---
+  @override
+  int? get category => widget.number;
+
+  @override
+  String get where => widget.category.label;
+
+  @override
+  bool get isCurrent => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
+  @override
+  MenuPressResult press(int number, {int? action}) =>
+      pressInCategory(widget.category, number, action: action);
 
   @override
   void initState() {
     super.initState();
     _tts = context.read<TTSService>();
     _provider = context.read<VoiceCommandProvider>();
+    _provider.menuNavigator.register(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
   }
 
@@ -68,6 +84,7 @@ class _MenuCategoryScreenState extends State<MenuCategoryScreen> {
 
   @override
   void dispose() {
+    _provider.menuNavigator.unregister(this);
     // Al volver: dejar de leer el submenú y ocultar su última respuesta.
     // Fuera del frame actual (el árbol está bloqueado durante dispose).
     final provider = _provider;

@@ -9,6 +9,7 @@ import '../models/home_menu.dart';
 import '../models/phone_check.dart';
 import '../providers/phone_status_provider.dart';
 import '../providers/voice_command_provider.dart';
+import '../services/menu_navigator.dart';
 import '../services/tts/tts_service.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/menu_scaffold.dart';
@@ -39,10 +40,39 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> implements MenuHost {
+  late final MenuNavigator _navigator;
+
+  // --- MenuHost: "abre la opción 4" por voz abre esa categoría ---
+  @override
+  int? get category => null;
+
+  @override
+  String get where => 'el menú';
+
+  @override
+  bool get isCurrent => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
+  @override
+  MenuPressResult press(int number, {int? action}) {
+    final categories = HomeMenu.categories;
+    if (number < 1 || number > categories.length) {
+      return MenuPressResult(MenuPressKind.noSuchOption, count: categories.length);
+    }
+    _openCategory(number, categories[number - 1]);
+    return MenuPressResult.opened;
+  }
+
+  @override
+  void dispose() {
+    _navigator.unregister(this);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _navigator = context.read<VoiceCommandProvider>().menuNavigator..register(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Los comandos de voz que abren pantallas usan este Navigator

@@ -540,4 +540,63 @@ void main() {
       expect(NLPParser.parse('mis contactos').type, CommandType.openWhatsAppContacts);
     });
   });
+
+  group('NLPParser - abrir una opción del menú por su número', () {
+    List<int>? pathOf(String phrase) {
+      final c = NLPParser.parse(phrase);
+      return c.type == CommandType.openMenuOption ? (c.parameters!['path'] as List).cast<int>() : null;
+    }
+
+    test('una opción, con la palabra "opción"', () {
+      expect(pathOf('abre opción 1'), [1]);
+      expect(pathOf('abre la opción 4'), [4]);
+      expect(pathOf('abrir opción cuatro'), [4]);
+      expect(pathOf('opción 3'), [3]);
+      expect(pathOf('pulsa la opción dos'), [2]);
+      expect(pathOf('Abre la opción 2.'), [2]);
+    });
+
+    test('cadenas: categoría, opción y botón', () {
+      expect(pathOf('abre opción 4 1'), [4, 1]);
+      expect(pathOf('abre opción 4, 1'), [4, 1]);
+      expect(pathOf('abre la opción 4 y luego la 1'), [4, 1]);
+      expect(pathOf('opción cuatro uno'), [4, 1]);
+      expect(pathOf('opción 4 punto 7'), [4, 7]);
+      expect(pathOf('abre la opción 4, después la 2, después la 1'), [4, 2, 1]);
+      expect(pathOf('opción cuatro y luego siete'), [4, 7]);
+    });
+
+    test('el reconocedor a veces junta los números: "opción 41"', () {
+      expect(pathOf('abre opción 41'), [4, 1]);
+      expect(pathOf('abre opción 17'), [1, 7]);
+      expect(pathOf('opción 421'), [4, 2, 1]);
+    });
+
+    test('ordinales', () {
+      expect(pathOf('abre la segunda opción'), [2]);
+      expect(pathOf('la primera opción'), [1]);
+      expect(pathOf('abre la opción tercera'), [3]);
+    });
+
+    test('con un verbo y sin la palabra "opción"', () {
+      expect(pathOf('abre el 4'), [4]);
+      expect(pathOf('abre el 4 y luego el 1'), [4, 1]);
+      expect(pathOf('pulsa la 2'), [2]);
+      expect(pathOf('entra en el tres'), [3]);
+    });
+
+    test('"opción 0", demasiados niveles o sin número: no son órdenes de menú', () {
+      expect(pathOf('abre opción 0'), isNull);
+      expect(pathOf('abre opción 1 2 3 4'), isNull);
+      expect(pathOf('no tengo opción'), isNull);
+      expect(pathOf('abre whatsapp'), isNull);
+    });
+
+    test('no roba otros comandos con números', () {
+      expect(NLPParser.parse('volumen al 50 por ciento').type, CommandType.setVolumePercentage);
+      expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
+      expect(NLPParser.parse('busca en youtube 10 minutos de gimnasia').type, CommandType.searchOnApp);
+      expect(NLPParser.parse('abrir chat de María').type, CommandType.openWhatsApp);
+    });
+  });
 }
