@@ -27,6 +27,7 @@ import '../services/llm_parser_service.dart';
 import '../models/search_destination.dart';
 import '../models/voice_log_entry.dart';
 import '../services/app_search_service.dart';
+import '../services/menu_navigator.dart';
 import '../services/mobile_data_service.dart';
 import '../models/app_update.dart';
 import '../services/app_update_service.dart';
@@ -94,6 +95,9 @@ class VoiceCommandProvider extends ChangeNotifier {
   final OnDeviceSpeechService? _onDeviceService;
 
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
+  /// Las pantallas de menú se registran aquí para que "abre la opción 4" sepa dónde está el usuario
+  final MenuNavigator menuNavigator = MenuNavigator();
+
   final MobileDataService _mobileData;
   final AppUpdateService _appUpdate;
   final Duration _speechWaitMax;
@@ -559,6 +563,54 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
   /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
   /// sin internet: el comando lo entiende el parser local.
+  /// "Abre la opción 4" / "opción 4, 1": pulsa esa opción del menú que se está viendo.
+  ///
+  /// Según dónde esté el usuario: en el menú principal, el primer número abre la
+  /// categoría (y los siguientes, lo de dentro); dentro de una categoría, el primer
+  /// número es una opción de esa categoría. No hay frase de confirmación: la
+  /// categoría se lee a sí misma y la acción habla por su cuenta (dos frases seguidas
+  /// se cortan).
+  Future<void> _openMenuOption(Map<String, dynamic>? parameters) async {
+    final path = [
+      for (final n in (parameters?['path'] as List<dynamic>? ?? const [])) (n as num).toInt(),
+    ];
+    final result = await menuNavigator.go(path);
+    developer.log('Menu option $path: ${result.kind.name}', name: 'VoiceCommandProvider');
+    if (result.kind != MenuNavKind.opened && result.kind != MenuNavKind.action) {
+      _note(VoiceOutcome.failed, result.kind.name);
+    }
+
+    switch (result.kind) {
+      case MenuNavKind.opened:
+        break;
+      case MenuNavKind.action:
+        // Igual que pulsar el botón: corta lo que se esté leyendo y ejecuta
+        try {
+          await _ttsService.stop();
+        } catch (e) {
+          developer.log('Failed to stop TTS', name: 'VoiceCommandProvider', error: e);
+        }
+        await _executeCommand(VoiceCommand.now(type: result.action!.command, originalText: 'opción'));
+      case MenuNavKind.notInMenu:
+        await _say('Ahora no estás en un menú. Toca Volver para ir al menú principal.', show: true);
+      case MenuNavKind.noSuchOption:
+        final many = result.count == 1 ? 'una opción' : '${result.count} opciones';
+        await _say(
+          result.where == 'el menú' ? 'El menú solo tiene $many.' : 'En ${result.where} solo hay $many.',
+          show: true,
+        );
+      case MenuNavKind.needsAction:
+        await _say(
+          'Esa opción tiene ${result.count} botones. Di ${result.phrases.map((p) => '"$p"').join(' o ')}.',
+          show: true,
+        );
+      case MenuNavKind.noSuchAction:
+        await _say('Esa opción solo tiene ${result.count} botones.', show: true);
+      case MenuNavKind.failed:
+        await _say('No he podido abrir esa opción. Tócala en la pantalla.', show: true);
+    }
+  }
+
   /// Espera a que la voz termine de hablar (máximo [_speechWaitMax]).
   ///
   /// `speak` no espera a que acabe la frase anterior y la siguiente la corta.
@@ -1564,6 +1616,11 @@ class VoiceCommandProvider extends ChangeNotifier {
         _resetUnknownCounter();
         break;
 
+      case CommandType.openMenuOption:
+        await _openMenuOption(command.parameters);
+        _resetUnknownCounter();
+        break;
+
       case CommandType.checkAppUpdate:
         await _checkAppUpdate();
         _resetUnknownCounter();
@@ -1665,6 +1722,8 @@ class VoiceCommandProvider extends ChangeNotifier {
         'Para volver, toca el botón Volver, arriba de la pantalla. '
         'También puedes hablarme: mantén presionado el botón de abajo, '
         'di lo que necesitas y suelta. Por ejemplo: qué hora es. '
+        'Y para moverte por el menú sin mirar la pantalla, di abre la opción y los números: '
+        'por ejemplo, abre la opción 4, 1. '
         'Para saber qué puedes decirme, '
         '${HomeMenu.pathTo(CommandType.listCommands)}.';
 
@@ -1688,6 +1747,8 @@ class VoiceCommandProvider extends ChangeNotifier {
       'Lista completa de comandos.',
       for (final category in HomeMenu.categories)
         HomeMenu.spokenVoiceCommands(category),
+      'Para moverte por el menú sin verlo, di "abre la opción" y los números, '
+          'por ejemplo "abre la opción 4, 1".',
       'Además, puedes decir: "cancelar", "gracias" o "adiós".',
     ].join(' ');
 

@@ -97,6 +97,10 @@ enum CommandType {
   /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
   startTheDay,
 
+  /// "abre la opción 4" / "opción 4, 1" → pulsa esa opción del menú que se está viendo.
+  /// Parámetro `path`: lista de números (categoría, opción, botón), relativa al nivel actual
+  openMenuOption,
+
   /// "busca actualizaciones" / "hay una versión nueva" → dice si hay una versión nueva de lamb
   checkAppUpdate,
 

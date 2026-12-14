@@ -198,6 +198,8 @@ class LLMParserService {
         return CommandType.searchOnApp;
       case 'start_the_day':
         return CommandType.startTheDay;
+      case 'open_menu_option':
+        return CommandType.openMenuOption;
       case 'check_app_update':
         return CommandType.checkAppUpdate;
       case 'install_app_update':

@@ -9,6 +9,13 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🎙️ Abrir opciones del menú por su número, con la voz
+- **"Abre la opción 4", "opción 4, 1"** y variantes: "opción cuatro uno", "la segunda opción", "abre el 4 y luego el 1", "pulsa la 2". Hasta tres niveles (categoría, opción, botón). También entiende cuando el reconocedor junta los números ("opción 41")
+- **Depende de dónde estés:** en el **menú principal**, el primer número abre esa categoría y los siguientes pulsan lo de dentro; **dentro de una categoría**, el primer número es una opción de esa categoría y el segundo, un botón (en las filas de dos botones, como Bajar / Subir). Antes no existía el comando
+- Con una cadena no se lee antes la lista de la categoría: va directo a la acción (dos frases seguidas se cortan). Hace exactamente lo mismo que pulsar el botón
+- Si el número no existe (*"El menú solo tiene 5 opciones."*), si la fila tiene dos botones (*"Esa opción tiene 2 botones. Di "bajar volumen" o "subir volumen"."*) o si hay otra pantalla delante (*"Ahora no estás en un menú. Toca Volver..."*), lo dice
+- Cada pantalla de menú se registra en un `MenuNavigator` y dice si es la visible. Está en el tutorial y en la lista de comandos
+
 ### 🔄 Buscar e instalar actualizaciones desde lamb (Funcionalidad 17)
 - Nueva opción **4 → 7 "Actualizar la app"** con dos botones, **Buscar** e **Instalar**, y por voz: "busca actualizaciones", "hay una versión nueva", "tengo la última versión", "actualiza la app", "instala la actualización"
 - **Buscar** dice *"Hay una versión nueva, la 6. Tú tienes la 5."* (o *"Ya tienes la última versión"*) sin instalar nada. **Instalar** avisa de que no se toque el teléfono, descarga y la **app se actualiza sola** (~1 minuto): el servicio de accesibilidad pulsa los cuadros de Android (permiso de instalar, "¿Actualizar esta aplicación?", "Abrir"). Nunca actualiza por su cuenta

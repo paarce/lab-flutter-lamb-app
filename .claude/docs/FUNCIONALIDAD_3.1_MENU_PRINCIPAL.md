@@ -192,6 +192,27 @@ HomeScreen ──► MenuScaffold (lista + respuesta visible + VoiceCommandButto
 | D2 | P1 | Decir "comandos de configuración" | *"Opción 4 del menú, Configuración. Puedes tocar el número o decirme: bajar volumen, subir volumen..."* |
 | D3 | P1 | Decir "volumen al 5 por ciento" | Lo deja al 10 % y explica por qué |
 
+### E. Abrir opciones por su número, con la voz (para quien no ve la pantalla)
+
+Manteniendo pulsado el botón de voz. **Los números dependen de dónde estés:** en el menú principal, el primero es la
+categoría; dentro de una categoría, el primero es una opción de esa categoría. Cada número siguiente baja un nivel
+(categoría → opción → botón). Son los mismos números de la tabla de la sección 2.
+
+| # | P | Caso | Pasos | Resultado esperado |
+|---|---|------|-------|--------------------|
+| E1 | P0 | Categoría desde el menú principal | En la pantalla principal: "abre la opción 2" | Abre Información y lee *"Información. Hay 4 opciones..."* |
+| E2 | P0 | Cadena desde el menú principal | En la principal: "abre la opción 2, 1" (también "opción dos uno", "opción 21") | Abre Información y **sin parar** dice la hora, sin leer antes la lista de opciones |
+| E3 | P0 | Opción dentro de una categoría | Dentro de Información: "abre la opción 2" | Dice la fecha. **No** abre la categoría 2 |
+| E4 | P0 | Botón de una fila con dos botones | Dentro de Configuración: "abre la opción 2" | *"Esa opción tiene 2 botones. Di "bajar volumen" o "subir volumen"."* Luego "opción 2, 1" baja el volumen y "opción 2, 2" lo sube |
+| E5 | P0 | Cadena de tres niveles | En la principal: "abre la opción 4, 2, 1" | Abre Configuración y baja el volumen |
+| E6 | P0 | Dentro de una categoría, sin decir la categoría | En Asistencia: "abre la opción 4, 1" | Lo toma como opción 4, botón 1 (no como categoría 4 + opción 1) |
+| E7 | P1 | Número que no existe | En la principal: "abre la opción 9"; dentro de Información: "abre la opción 9" | *"El menú solo tiene 5 opciones."* / *"En Información solo hay 4 opciones."* |
+| E8 | P1 | Con otra pantalla delante | En "Mis contactos", "Leer informe" o con un aviso abierto: "abre la opción 1" | *"Ahora no estás en un menú. Toca Volver para ir al menú principal."* No pulsa nada |
+| E9 | P1 | Otras formas de decirlo | "abre la segunda opción", "pulsa la 2", "abre el 4 y luego el 1", "opción número tres" | Las entienden igual |
+| E10 | P1 | Lo mismo que el botón | Comparar "abre la opción 4, 1" con pulsar 4 → 1 | Hace exactamente lo mismo (reiniciar datos móviles, con sus avisos) |
+| E11 | P2 | Sin internet | Modo avión → "abre la opción 2, 1" | Funciona (la voz va con el reconocimiento del teléfono) |
+| E12 | P2 | TalkBack | Con TalkBack activado | Abre la categoría sin que se solape con lo que lee TalkBack |
+
 ## 8. Siguiente paso previsto
 
 Navegar por voz diciendo **"opción 1"**, **"opción 2"** (como en las centralitas). Encaja con esta estructura: `HomeMenu.categories[n - 1]`. Está registrado en el BACKLOG.

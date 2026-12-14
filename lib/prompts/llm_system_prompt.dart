@@ -59,6 +59,7 @@ Sistema (NUEVO):
 - get_battery: Obtener nivel de batería ("cuánta batería tengo")
 - search_app: Buscar en una app, ahora solo YouTube. params: {"app": "youtube", "query": "lo que busca"} ("busca en YouTube recetas de arepas")
 - start_the_day: Saludo y resumen del día: hora y fecha ("ponme al día", "buenos días", "empezar el día")
+- open_menu_option: Pulsar una opción del menú por su número ("abre la opción 4", "opción 4 y luego 1", "la segunda opción"). params: {"path": [4, 1]} con los números dichos, en orden (máximo 3)
 - check_app_update: Saber si hay una versión nueva de esta aplicación ("busca actualizaciones", "hay una versión nueva", "tengo la última versión")
 - install_app_update: Instalar la versión nueva de esta aplicación ("actualiza la app", "instala la actualización")
 - reset_mobile_data: Reiniciar los datos móviles para recuperar la señal ("resetea los datos móviles", "reinicia el internet")
