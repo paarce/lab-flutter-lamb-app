@@ -32,6 +32,7 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | 3 → 1 | Abrir WhatsApp | "abrir WhatsApp" |
 | 3 → 2 | Mis contactos (chats recientes y búsqueda en la agenda del teléfono) | "mis contactos". Además, sin botón: "chat de María", "hablar con Juan", "mensaje a Pedro" abren el chat de ese contacto (ver [FUNCIONALIDAD_5.1](./FUNCIONALIDAD_5.1_CONTACTOS_DEL_DISPOSITIVO.md)) |
 | 3 → 3 | **Chats sin leer** (abre WhatsApp unos segundos y dice de qué chats hay mensajes sin leer hoy; ver [FUNCIONALIDAD_14](./manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md)) | "chats sin leer", "quién me ha escrito" |
+| 3 → 4 | **WhatsApp con todos los chats** (abre WhatsApp y deja el filtro "Todos"; arregla un filtro olvidado) | "abre WhatsApp todos" |
 | **4** | **Configuración** | |
 | 4 → 1 | **Reiniciar datos móviles** (apaga y vuelve a encender los datos para recuperar la señal; ver [FUNCIONALIDAD_9](./manual-test-cases/FUNCIONALIDAD_9_REINICIAR_DATOS_MOVILES.md)) | "resetea los datos móviles" |
 | 4 → 2 | Volumen de la voz: **Bajar** / **Subir** | "bajar volumen" / "subir volumen" |

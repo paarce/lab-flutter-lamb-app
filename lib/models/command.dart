@@ -94,6 +94,9 @@ enum CommandType {
   /// "busca en YouTube recetas de arepas" → abre esa app con la búsqueda hecha.
   /// Parámetros: `app` (id del destino) y `query` (puede faltar: se pregunta)
   searchOnApp,
+  /// "abre WhatsApp todos" → abre WhatsApp con el filtro "Todos" (arregla un filtro olvidado)
+  openWhatsAppAll,
+
   /// "chats sin leer" / "quién me ha escrito" → qué chats de WhatsApp tienen mensajes sin leer hoy
   whatsAppUnread,
 

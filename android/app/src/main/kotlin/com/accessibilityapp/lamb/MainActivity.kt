@@ -271,12 +271,15 @@ class MainActivity : FlutterActivity() {
                 "readUnreadChats" -> {
                     val service = AssistantAccessibilityService.getInstance()
                     if (service == null) {
-                        result.success(mapOf("code" to "service_off", "chats" to emptyList<Map<String, Any>>()))
+                        result.success(
+                            mapOf("code" to "service_off", "chats" to emptyList<Map<String, Any>>(), "restored" to true)
+                        )
                     } else {
-                        service.whatsAppUnreadReader.run { code, rows ->
+                        service.whatsAppUnreadReader.run { code, rows, restored ->
                             result.success(
                                 mapOf(
                                     "code" to code,
+                                    "restored" to restored,
                                     "chats" to rows.map {
                                         mapOf("name" to it.name, "when" to it.whenText, "count" to it.count)
                                     },
@@ -284,6 +287,22 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                     }
+                }
+                // "Abrir WhatsApp todos": deja el filtro "Todos" y se queda en WhatsApp
+                "showAllChats" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.success(mapOf("code" to "service_off", "restored" to true))
+                    } else {
+                        service.whatsAppUnreadReader.showAllChats { code, restored ->
+                            result.success(mapOf("code" to code, "restored" to restored))
+                        }
+                    }
+                }
+                // ¿Quedó WhatsApp con un filtro que no es "Todos" la última vez?
+                "filterDirty" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    result.success(service?.whatsAppUnreadReader?.isFilterDirty() ?: false)
                 }
                 else -> result.notImplemented()
             }

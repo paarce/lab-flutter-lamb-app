@@ -84,6 +84,14 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         const val POLL_MS = 500L
         const val FILTER_SETTLE_MS = 1_800L
         const val EMPTY_RETRIES = 4
+
+        /** Restaurar el filtro "Todos": intentos (cada POLL_MS) y cuándo volver a abrir WhatsApp */
+        const val RESTORE_MAX_ATTEMPTS = 30
+        const val RESTORE_RELAUNCH_EVERY = 5
+        const val RESTORE_MAX_BACKS = 4
+
+        const val PREFS = "lamb_whatsapp"
+        const val KEY_FILTER_DIRTY = "filter_dirty"
         const val SCROLL_SETTLE_MS = 700L
         const val CLEANUP_SETTLE_MS = 600L
         const val RETURN_SETTLE_MS = 800L
@@ -94,45 +102,80 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         const val TOTAL_TIMEOUT_MS = 45_000L
     }
 
-    private enum class Phase { WAIT_APP, FIND_FILTER, READ, CLEANUP }
+    private enum class Phase { WAIT_APP, FIND_FILTER, READ, RESTORE }
+
+    /** Qué hace esta ejecución: leer los no leídos, o solo dejar WhatsApp en "Todos" */
+    private enum class Mode { READ_UNREAD, SHOW_ALL }
 
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
-    private var callback: ((String, List<Row>) -> Unit)? = null
+    private var callback: ((String, List<Row>, Boolean) -> Unit)? = null
+    private var mode = Mode.READ_UNREAD
+
+    /** Resultado a devolver cuando termine la restauración del filtro */
+    private var pendingCode = "ok"
+    private var restoreAttempts = 0
+    private var restoreBacks = 0
+
+    /** Esta ejecución llegó a tocar los filtros de WhatsApp */
+    private var touchedFilter = false
 
     private var phase = Phase.WAIT_APP
     private var attempts = 0
     private var scrolls = 0
-    private var clickedFilter = false
 
     /** Las filas se juntan entre desplazamientos, sin repetir */
     private val rows = LinkedHashMap<String, Row>()
 
     private val tick = Runnable { onTick() }
-    private val timeout = Runnable { finish("timeout") }
+    private val timeout = Runnable { endRun("timeout") }
 
-    fun run(onDone: (String, List<Row>) -> Unit) {
+    private val prefs get() = service.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * ¿Quedó WhatsApp con un filtro que no es "Todos" la última vez? Se anota **antes** de tocar
+     * un filtro y se borra solo cuando se comprueba que "Todos" quedó elegido, así que si la app o
+     * el servicio mueren a mitad, la marca sigue ahí y se puede arreglar después.
+     */
+    fun isFilterDirty(): Boolean = prefs.getBoolean(KEY_FILTER_DIRTY, false)
+
+    private fun setDirty(value: Boolean) {
+        prefs.edit().putBoolean(KEY_FILTER_DIRTY, value).apply()
+    }
+
+    /** Lee los chats con mensajes sin leer y vuelve a lamb */
+    fun run(onDone: (String, List<Row>, Boolean) -> Unit) = start(Mode.READ_UNREAD, onDone)
+
+    /** Abre WhatsApp con todos los chats (filtro "Todos") y **se queda en WhatsApp** */
+    fun showAllChats(onDone: (String, Boolean) -> Unit) =
+        start(Mode.SHOW_ALL) { code, _, restored -> onDone(code, restored) }
+
+    private fun start(newMode: Mode, onDone: (String, List<Row>, Boolean) -> Unit) {
         if (running) {
-            onDone("busy", emptyList())
+            onDone("busy", emptyList(), true)
             return
         }
         val keyguard = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (keyguard.isKeyguardLocked) {
-            onDone("locked", emptyList())
+            onDone("locked", emptyList(), true)
             return
         }
         val intent = service.packageManager.getLaunchIntentForPackage(WHATSAPP)
         if (intent == null) {
-            onDone("not_installed", emptyList())
+            onDone("not_installed", emptyList(), true)
             return
         }
 
         running = true
+        mode = newMode
         callback = onDone
         phase = Phase.WAIT_APP
         attempts = 0
         scrolls = 0
-        clickedFilter = false
+        touchedFilter = false
+        pendingCode = "ok"
+        restoreAttempts = 0
+        restoreBacks = 0
         rows.clear()
 
         // CLEAR_TOP: si WhatsApp estaba dentro de un chat, vuelve a la lista
@@ -141,7 +184,7 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
             service.startActivity(intent)
         } catch (e: Exception) {
             Log.w(TAG, "Could not launch WhatsApp", e)
-            finish("timeout")
+            finish("timeout", restored = true)
             return
         }
         handler.postDelayed(timeout, TOTAL_TIMEOUT_MS)
@@ -155,11 +198,11 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
                 Phase.WAIT_APP -> waitForApp()
                 Phase.FIND_FILTER -> findFilter()
                 Phase.READ -> readList()
-                Phase.CLEANUP -> cleanup()
+                Phase.RESTORE -> restoreAll()
             }
         } catch (e: Exception) {
             Log.w(TAG, "Reading failed", e)
-            finish("list_not_found")
+            endRun("list_not_found")
         }
     }
 
@@ -167,13 +210,17 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         val root = whatsAppRoot()
         if (root == null) {
             attempts++
-            if (attempts > MAX_LAUNCH_ATTEMPTS) finish("timeout") else handler.postDelayed(tick, LAUNCH_POLL_MS)
+            if (attempts > MAX_LAUNCH_ATTEMPTS) finish("timeout", restored = true) else handler.postDelayed(tick, LAUNCH_POLL_MS)
             return
         }
         if (isRegistration(root)) {
             Log.d(TAG, "WhatsApp shows the registration screen")
             logTree(root)
-            finish("not_registered")
+            finish("not_registered", restored = true)
+            return
+        }
+        if (mode == Mode.SHOW_ALL) {
+            endRun("ok")
             return
         }
         phase = Phase.FIND_FILTER
@@ -185,10 +232,12 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         val root = whatsAppRoot()
         val chip = root?.let { findChip(it) }
         if (chip != null) {
-            if (chip.isSelected || chip.isChecked) {
+            // Se anota ANTES de tocar nada: pase lo que pase después, hay que dejar "Todos"
+            touchedFilter = true
+            setDirty(true)
+            if (isChipSelected(chip)) {
                 Log.d(TAG, "Filter was already selected")
             } else if (click(chip)) {
-                clickedFilter = true
                 Log.d(TAG, "Filter clicked")
             } else {
                 Log.d(TAG, "Filter found but could not be clicked")
@@ -207,7 +256,7 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         val rowsVisible = root != null && hasChatRows(root)
         if (listPresent && ((rowsVisible && attempts >= 6) || attempts >= 20)) {
             root?.let { logTree(it) }
-            finish("filter_not_found")
+            endRun("filter_not_found")
             return
         }
         // Dentro de un chat o de otra pantalla: atrás (máximo 3 veces)
@@ -217,7 +266,7 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         }
         if (attempts > MAX_FILTER_ATTEMPTS) {
             root?.let { logTree(it) }
-            finish(if (listPresent) "filter_not_found" else "list_not_found")
+            endRun(if (listPresent) "filter_not_found" else "list_not_found")
             return
         }
         handler.postDelayed(tick, POLL_MS)
@@ -226,7 +275,8 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
     private fun readList() {
         val root = whatsAppRoot()
         if (root == null) {
-            finish("list_not_found")
+            // WhatsApp dejó de estar delante (otra app, una llamada...): restaurar igualmente
+            endRun("list_not_found")
             return
         }
         if (scrolls == 0) logTree(root)
@@ -256,28 +306,146 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         }
         // Sin filas y sin lista: o no hay mensajes sin leer (la pantalla principal
         // sigue ahí) o no se llegó a la lista
-        if (rows.isEmpty() && !looksLikeChatList(root) && findChip(root) == null) {
-            finish("list_not_found")
-            return
-        }
-        phase = Phase.CLEANUP
+        endRun(if (rows.isEmpty() && !looksLikeChatList(root) && findChip(root) == null) "list_not_found" else "ok")
+    }
+
+    /**
+     * **Toda salida pasa por aquí** (éxito, error, tiempo agotado, WhatsApp que se va): antes de
+     * devolver nada se deja WhatsApp en "Todos" y se comprueba. Es una regla de producto: el
+     * usuario no ve la pantalla y no puede arreglar un filtro olvidado.
+     */
+    private fun endRun(code: String) {
+        if (!running || phase == Phase.RESTORE) return
+        handler.removeCallbacks(timeout)
+        pendingCode = code
+        phase = Phase.RESTORE
+        restoreAttempts = 0
+        restoreBacks = 0
+        Log.d(TAG, "Ending ($code): restoring the \"Todos\" filter")
         handler.postDelayed(tick, 100)
     }
 
     /**
-     * Deja WhatsApp como estaba. Los filtros son botones de opción (como un selector): pulsar
-     * otra vez "No leídos" no lo quita; hay que elegir "Todos".
+     * Deja el filtro "Todos" elegido y lo comprueba. Los filtros son botones de opción: pulsar otra
+     * vez "No leídos" no lo quita, hay que elegir "Todos". Si no se ve la fila de filtros (la lista
+     * se desplazó, se abrió un chat, WhatsApp no está delante) se vuelve a ella.
      */
-    private fun cleanup() {
-        if (clickedFilter) {
-            val all = whatsAppRoot()?.let { findAllChip(it) }
-            Log.d(TAG, "Cleanup: choosing \"Todos\" (found=${all != null})")
-            all?.let { click(it) }
-            clickedFilter = false
+    private fun restoreAll() {
+        restoreAttempts++
+        if (restoreAttempts > RESTORE_MAX_ATTEMPTS) {
+            // Solo es un fallo si se tocó un filtro (o ya había quedado uno mal de antes)
+            val failed = touchedFilter || isFilterDirty()
+            Log.w(TAG, "Could not restore the filter after $RESTORE_MAX_ATTEMPTS attempts (needed=$failed)")
+            finish(pendingCode, restored = !failed)
+            return
+        }
+
+        val root = whatsAppRoot()
+        if (root == null) {
+            // WhatsApp no está delante: volver a abrirlo (de vez en cuando, sin atosigar)
+            if (restoreAttempts % RESTORE_RELAUNCH_EVERY == 1) relaunchWhatsApp()
+            handler.postDelayed(tick, POLL_MS)
+            return
+        }
+        if (isRegistration(root)) {
+            finish(pendingCode, restored = true)  // sin configurar: no hay filtros
+            return
+        }
+
+        // Los filtros están en la pestaña Chats: si WhatsApp está en otra (Novedades, Llamadas...), ir a ella
+        val chatsTab = findChatsTab(root)
+        if (chatsTab != null && !chatsTab.isSelected) {
+            Log.d(TAG, "Restore attempt $restoreAttempts: going to the Chats tab")
+            click(chatsTab)
             handler.postDelayed(tick, CLEANUP_SETTLE_MS)
             return
         }
-        finish("ok")
+
+        val all = findAllChip(root)
+        if (all != null) {
+            if (isChipSelected(all)) {
+                Log.d(TAG, "Filter \"Todos\" verified after $restoreAttempts attempt(s)")
+                setDirty(false)
+                finish(pendingCode, restored = true)
+                return
+            }
+            Log.d(TAG, "Restore attempt $restoreAttempts: choosing \"Todos\"")
+            click(all)
+            handler.postDelayed(tick, CLEANUP_SETTLE_MS)
+            return
+        }
+
+        // No se ven los filtros
+        if (looksLikeChatList(root)) {
+            // En la lista pero sin la fila de filtros: está más abajo del principio. Subir.
+            val list = findScrollableList(root)
+            if (list != null && list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+                handler.postDelayed(tick, SCROLL_SETTLE_MS)
+                return
+            }
+            // Arriba del todo y sin filtros: WhatsApp aún no los pinta, o no los tiene (sin chats).
+            // Si no se tocó ningún filtro no hay nada que restaurar.
+            if (!touchedFilter && !isFilterDirty() && restoreAttempts >= 4) {
+                finish(pendingCode, restored = true)
+                return
+            }
+        } else if (restoreBacks < RESTORE_MAX_BACKS) {
+            // Dentro de un chat u otra pantalla de WhatsApp: atrás
+            restoreBacks++
+            Log.d(TAG, "Not on the chat list, going back ($restoreBacks/$RESTORE_MAX_BACKS)")
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            handler.postDelayed(tick, SCROLL_SETTLE_MS)
+            return
+        }
+        handler.postDelayed(tick, POLL_MS)
+    }
+
+    /** La pestaña "Chats" de la barra de abajo (su texto empieza por "Chats", a veces con el número de no leídos) */
+    private fun findChatsTab(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val bottom = service.resources.displayMetrics.heightPixels * 0.75
+        var found: AccessibilityNodeInfo? = null
+        walk(root) { node ->
+            if (found != null) return@walk
+            val text = label(node).lowercase()
+            if (text.startsWith("chats") || text == "chats") {
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                if (r.top > bottom && r.width() > 0) found = node
+            }
+        }
+        return found
+    }
+
+    private fun relaunchWhatsApp() {
+        val intent = service.packageManager.getLaunchIntentForPackage(WHATSAPP) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        try {
+            Log.d(TAG, "WhatsApp is not in front: opening it again to restore the filter")
+            service.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not reopen WhatsApp", e)
+        }
+    }
+
+    /**
+     * ¿Está elegido este filtro? La descripción dice "Filtro Todos, , Seleccionado" o "..., No
+     * seleccionado". `isChecked` no es fiable en estos botones, así que primero se mira el texto.
+     */
+    private fun isChipSelected(node: AccessibilityNodeInfo): Boolean {
+        val state = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            node.stateDescription?.toString() ?: ""
+        } else ""
+        val text = (label(node) + " " + state).lowercase()
+        val negative = listOf(
+            "no seleccionad", "not selected", "não selecionad", "nao selecionad",
+            "non sélectionn", "non selezionat", "nicht ausgewählt",
+        )
+        val positive = listOf("seleccionad", "selected", "selecionad", "sélectionn", "selezionat", "ausgewählt")
+        return when {
+            negative.any { text.contains(it) } -> false
+            positive.any { text.contains(it) } -> true
+            else -> node.isChecked || node.isSelected
+        }
     }
 
     // ========================================
@@ -473,18 +641,19 @@ class WhatsAppUnreadReader(private val service: AccessibilityService) {
         }
     }
 
-    private fun finish(code: String) {
+    private fun finish(code: String, restored: Boolean) {
         if (!running) return
         running = false
         handler.removeCallbacks(tick)
         handler.removeCallbacks(timeout)
-        Log.d(TAG, "Finished: $code (${rows.size} rows)")
+        Log.d(TAG, "Finished: $code (${rows.size} rows, filter restored=$restored)")
         val result = rows.values.toList()
         val done = callback
         callback = null
-        returnToApp()
+        // "Abrir WhatsApp todos" se queda en WhatsApp; la lectura vuelve a lamb
+        if (mode == Mode.READ_UNREAD) returnToApp()
         // Dar un momento a que lamb vuelva a estar delante antes de avisar
-        handler.postDelayed({ done?.invoke(code, result) }, RETURN_SETTLE_MS)
+        handler.postDelayed({ done?.invoke(code, result, restored) }, RETURN_SETTLE_MS)
     }
 
     // ========================================

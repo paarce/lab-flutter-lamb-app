@@ -15,13 +15,25 @@ class FakeUnreadService implements WhatsAppUnreadService {
   FakeUnreadService(this.reading);
 
   WhatsAppUnreadReading reading;
+  WhatsAppUnreadReading showAllReading = const WhatsAppUnreadReading(WhatsAppUnreadResult.ok);
+  bool dirty = false;
   int calls = 0;
+  int showAllCalls = 0;
 
   @override
   Future<WhatsAppUnreadReading> readUnreadChats() async {
     calls++;
     return reading;
   }
+
+  @override
+  Future<WhatsAppUnreadReading> showAllChats() async {
+    showAllCalls++;
+    return showAllReading;
+  }
+
+  @override
+  Future<bool> filterNeedsReset() async => dirty;
 }
 
 void main() {
@@ -100,5 +112,70 @@ void main() {
   test('por voz: "dime los chats sin leer" lo lanza', () async {
     await provider.runCommand(CommandType.whatsAppUnread);
     expect(unread.calls, 1);
+  });
+
+  group('el filtro "Todos" de WhatsApp (siempre tiene que quedar así)', () {
+    test('si la lectura no pudo dejar "Todos", lo dice y explica cómo arreglarlo', () async {
+      unread.reading = const WhatsAppUnreadReading(
+        WhatsAppUnreadResult.ok,
+        [UnreadChat(name: 'María', whenText: '18:10')],
+        false,
+      );
+      await provider.runCommand(CommandType.whatsAppUnread);
+      expect(tts.spoken.last, contains('Hoy tienes mensajes sin leer de un chat: María.'));
+      expect(tts.spoken.last, contains('no he podido dejar WhatsApp mostrando todos los chats'));
+      expect(tts.spoken.last, contains('abre WhatsApp todos'));
+    });
+
+    test('también lo avisa cuando la lectura falló', () async {
+      unread.reading = const WhatsAppUnreadReading(WhatsAppUnreadResult.timeout, [], false);
+      await provider.runCommand(CommandType.whatsAppUnread);
+      expect(tts.spoken.last, contains('No he podido mirar los chats sin leer'));
+      expect(tts.spoken.last, contains('abre WhatsApp todos'));
+    });
+
+    test('con el filtro restaurado no dice nada de más', () async {
+      await provider.runCommand(CommandType.whatsAppUnread);
+      expect(tts.spoken.last, isNot(contains('abre WhatsApp todos')));
+    });
+
+    test('"abre WhatsApp todos" abre WhatsApp con todos los chats', () async {
+      await provider.runCommand(CommandType.openWhatsAppAll);
+      expect(unread.showAllCalls, 1);
+      expect(tts.spoken.first, 'Voy a abrir WhatsApp con todos los chats.');
+      expect(tts.spoken.last, 'Listo. WhatsApp está abierto con todos los chats.');
+    });
+
+    test('si no se puede comprobar, lo dice y manda a tocar "Todos"', () async {
+      unread.showAllReading = const WhatsAppUnreadReading(WhatsAppUnreadResult.ok, [], false);
+      await provider.runCommand(CommandType.openWhatsAppAll);
+      expect(tts.spoken.last, contains('no he podido comprobar'));
+      expect(tts.spoken.last, contains('Toca arriba la palabra Todos'));
+    });
+
+    test('errores de "abre WhatsApp todos"', () async {
+      final cases = {
+        WhatsAppUnreadResult.serviceOff: 'permiso de accesibilidad',
+        WhatsAppUnreadResult.notInstalled: 'No encuentro WhatsApp',
+        WhatsAppUnreadResult.locked: 'está bloqueado',
+      };
+      for (final entry in cases.entries) {
+        unread.showAllReading = WhatsAppUnreadReading(entry.key);
+        await provider.runCommand(CommandType.openWhatsAppAll);
+        expect(tts.spoken.last, contains(entry.value), reason: entry.key.name);
+      }
+    });
+
+    test('"abrir WhatsApp" a secas arregla un filtro que quedó mal de otra vez', () async {
+      unread.dirty = true;
+      await provider.runCommand(CommandType.openWhatsApp);
+      expect(unread.showAllCalls, 1, reason: 'se restaura al abrirlo');
+    });
+
+    test('"abrir WhatsApp" a secas no toca nada si todo está bien', () async {
+      unread.dirty = false;
+      await provider.runCommand(CommandType.openWhatsApp);
+      expect(unread.showAllCalls, 0);
+    });
   });
 }

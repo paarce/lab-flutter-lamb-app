@@ -62,11 +62,16 @@ void main() {
       );
     });
 
-    test('3 · WhatsApp: abrir WhatsApp, mis contactos, chats sin leer', () {
+    test('3 · WhatsApp: abrir WhatsApp, mis contactos, chats sin leer, todos los chats', () {
       expect(
         HomeMenu.categories[2].entries
             .map((e) => e.allActions.single.command),
-        [CommandType.openWhatsApp, CommandType.openWhatsAppContacts, CommandType.whatsAppUnread],
+        [
+          CommandType.openWhatsApp,
+          CommandType.openWhatsAppContacts,
+          CommandType.whatsAppUnread,
+          CommandType.openWhatsAppAll,
+        ],
       );
       expect(HomeMenu.pathTo(CommandType.whatsAppUnread), 'toca 3 y luego 3');
     });

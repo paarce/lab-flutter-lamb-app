@@ -465,10 +465,24 @@ void main() {
       });
     }
 
+    for (final phrase in [
+      'abre whatsapp todos',
+      'abrir whatsapp en todos los chats',
+      'whatsapp todos',
+      'pon todos los chats',
+      'quita el filtro de whatsapp',
+      'arregla whatsapp',
+    ]) {
+      test('"$phrase" → WhatsApp con todos los chats', () {
+        expect(NLPParser.parse(phrase).type, CommandType.openWhatsAppAll);
+      });
+    }
+
     test('no roba otros comandos de WhatsApp', () {
       expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
       expect(NLPParser.parse('mis contactos').type, CommandType.openWhatsAppContacts);
       expect(NLPParser.parse('abrir chat de María').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('chats sin leer').type, CommandType.whatsAppUnread);
       expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
     });
   });

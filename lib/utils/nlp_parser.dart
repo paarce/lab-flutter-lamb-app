@@ -276,6 +276,14 @@ class NLPParser {
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
 
+  /// "abre WhatsApp todos", "whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp"
+  static final _whatsAppAllPattern = RegExp(
+    r'whatsapp\s+(?:en\s+)?(?:todos|todo)\b'
+    r'|(?:todos\s+los\s+chats|todas\s+las\s+conversaciones)'
+    r'|(?:quita|quitar|borra|borrar|elimina|desactiva)\w*\s+(?:el\s+)?filtro'
+    r'|(?:arregla|arreglar|repara|reparar|restablece|restablecer)\w*\s+(?:el\s+)?(?:whatsapp|filtro)',
+  );
+
   /// "chats sin leer", "mensajes sin leer de WhatsApp", "quién me ha escrito" (Funcionalidad 14)
   static final _whatsAppUnreadPattern = RegExp(
     r'(?:mensajes?|chats?|conversaciones|grupos?|whatsapp)\s+(?:sin\s+leer|no\s+le[ií]dos?|pendientes)'
@@ -425,6 +433,14 @@ class NLPParser {
     // "hora", "batería"...) y no debe confundirse con otro comando.
     final search = _parseSearchOnApp(normalized, recognizedText);
     if (search != null) return search;
+
+    // Prioridad 0a: WhatsApp con todos los chats (antes que "WhatsApp" a secas y que "chats sin leer").
+    if (_whatsAppAllPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.openWhatsAppAll,
+        originalText: recognizedText,
+      );
+    }
 
     // Prioridad 0a: chats de WhatsApp sin leer. Antes que "WhatsApp" a secas (que
     // abre la aplicación) y que cancelar.

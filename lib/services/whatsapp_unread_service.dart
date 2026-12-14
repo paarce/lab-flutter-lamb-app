@@ -13,6 +13,13 @@ import '../models/whatsapp_unread.dart';
 /// número de cada fila, nunca el texto de los mensajes.
 abstract class WhatsAppUnreadService {
   Future<WhatsAppUnreadReading> readUnreadChats();
+
+  /// Abre WhatsApp con todos los chats (filtro "Todos") y se queda en WhatsApp. `filterRestored`
+  /// dice si se pudo comprobar que quedó en "Todos".
+  Future<WhatsAppUnreadReading> showAllChats();
+
+  /// ¿Quedó WhatsApp con un filtro que no es "Todos" la última vez (por un fallo a mitad)?
+  Future<bool> filterNeedsReset();
 }
 
 class PlatformWhatsAppUnreadService implements WhatsAppUnreadService {
@@ -30,10 +37,33 @@ class PlatformWhatsAppUnreadService implements WhatsAppUnreadService {
       ].where((c) => c.name.isNotEmpty).toList();
       // Solo cuántos, nunca los nombres, en el registro
       developer.log('Read result: $code (${chats.length} chats)', name: 'WhatsAppUnreadService');
-      return WhatsAppUnreadReading(_result(code), chats);
+      return WhatsAppUnreadReading(_result(code), chats, map?['restored'] as bool? ?? true);
     } on PlatformException catch (e, stackTrace) {
       developer.log('Read failed', name: 'WhatsAppUnreadService', error: e, stackTrace: stackTrace);
       return const WhatsAppUnreadReading(WhatsAppUnreadResult.listNotFound);
+    }
+  }
+
+  @override
+  Future<WhatsAppUnreadReading> showAllChats() async {
+    if (!Platform.isAndroid) return const WhatsAppUnreadReading(WhatsAppUnreadResult.unsupported);
+    try {
+      final map = await _channel.invokeMapMethod<Object?, Object?>('showAllChats');
+      developer.log('Show all chats: ${map?['code']} restored=${map?['restored']}', name: 'WhatsAppUnreadService');
+      return WhatsAppUnreadReading(_result(map?['code'] as String?), const [], map?['restored'] as bool? ?? true);
+    } on PlatformException catch (e, stackTrace) {
+      developer.log('Show all chats failed', name: 'WhatsAppUnreadService', error: e, stackTrace: stackTrace);
+      return const WhatsAppUnreadReading(WhatsAppUnreadResult.listNotFound, [], false);
+    }
+  }
+
+  @override
+  Future<bool> filterNeedsReset() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('filterDirty') ?? false;
+    } on PlatformException {
+      return false;
     }
   }
 

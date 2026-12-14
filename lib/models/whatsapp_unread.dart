@@ -134,7 +134,11 @@ class WhatsAppUnreadReading {
   final WhatsAppUnreadResult result;
   final List<UnreadChat> chats;
 
-  const WhatsAppUnreadReading(this.result, [this.chats = const []]);
+  /// WhatsApp quedó con el filtro "Todos" elegido (comprobado). Debe ser siempre `true`: si es
+  /// `false`, el usuario tiene que saberlo y poder arreglarlo ("abre WhatsApp todos").
+  final bool filterRestored;
+
+  const WhatsAppUnreadReading(this.result, [this.chats = const [], this.filterRestored = true]);
 }
 
 /// Qué se dice de los chats leídos

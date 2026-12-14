@@ -388,8 +388,9 @@ void main() {
       expect(find.bySemanticsLabel('Opción 2, Mis contactos'), findsOneWidget);
       expect(find.bySemanticsLabel('Opción 3, Chats sin leer'), findsOneWidget);
       expect(tts.spoken.last,
-          'WhatsApp. Hay 3 opciones. Opción 1, abrir whatsapp. '
-              'Opción 2, mis contactos. Opción 3, chats sin leer.');
+          'WhatsApp. Hay 4 opciones. Opción 1, abrir whatsapp. '
+              'Opción 2, mis contactos. Opción 3, chats sin leer. '
+              'Opción 4, whatsapp con todos los chats.');
     });
 
     testWidgets('"Mis contactos" opens the contacts screen', (tester) async {

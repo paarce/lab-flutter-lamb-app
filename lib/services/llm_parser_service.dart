@@ -166,6 +166,8 @@ class LLMParserService {
       // WhatsApp
       case 'open_chat':
         return CommandType.openWhatsApp;
+      case 'open_whatsapp_all':
+        return CommandType.openWhatsAppAll;
       case 'whatsapp_unread':
         return CommandType.whatsAppUnread;
 

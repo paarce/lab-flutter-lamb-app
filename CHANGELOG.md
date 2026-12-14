@@ -9,6 +9,13 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🔒 WhatsApp siempre queda en el filtro "Todos" (Funcionalidad 14)
+- **Auditoría** del lector: había 7 caminos (tiempo agotado, error, WhatsApp que se va de delante, lista desplazada que esconde los filtros, restauración sin comprobar, "ya estaba puesto", muerte del proceso) en los que WhatsApp podía quedar con "No leídos" puesto. Ahora **toda salida pasa por una fase de restauración** que elige "Todos" y **comprueba** que quedó (reintenta hasta 30 veces, sube la lista, vuelve a abrir WhatsApp, va a la pestaña Chats)
+- **Marca persistente** `filter_dirty`: se anota antes de tocar un filtro y se borra solo al verificar "Todos"; si lamb muere a mitad, se arregla la próxima vez
+- Si aun así no se puede comprobar, lamb lo dice: *"Atención: no he podido dejar WhatsApp mostrando todos los chats. Di 'abre WhatsApp todos' para arreglarlo."*
+- **Nuevo comando "abre WhatsApp todos"** ("whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp") y botón **3 → 4**: abre WhatsApp con todos los chats y se queda en WhatsApp. "Abrir WhatsApp" lo arregla solo si quedó un filtro marcado
+- Verificado en el Samsung: uso normal, **interrumpido a mitad** (pulsar Inicio) y **peor estado a mano** (filtro puesto + otra pestaña). Sin verificar: lista desplazada y marca persistente. Casos en `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md` (A2)
+
 ### 💬 Chats de WhatsApp sin leer (Funcionalidad 14)
 - Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
 - Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy**, **cuántos chats y sus nombres, sin contar los mensajes de cada uno** (era demasiado largo; máximo 5 nombres): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."*

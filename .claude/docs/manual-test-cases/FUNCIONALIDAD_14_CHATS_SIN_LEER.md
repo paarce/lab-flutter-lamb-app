@@ -28,6 +28,41 @@ Preparación: que 2 o 3 chats (uno de ellos un grupo) tengan mensajes sin leer d
 | A11 | P1 | Dos veces seguidas | Repite A1 al terminar | Mismo resultado; no se queda con el filtro puesto |
 | A12 | P1 | Registro | Estado del teléfono → registro | `whatsAppUnread` con éxito; los fallos, con el motivo (`locked`, `filterNotFound`...) |
 
+## A2. Garantía: WhatsApp SIEMPRE queda en el filtro "Todos"
+
+**Regla de producto (15 dic 2026):** pase lo que pase (éxito, error, tiempo agotado, el usuario se va a otra app), WhatsApp debe
+quedar mostrando **todos los chats**. Quien no ve la pantalla no puede arreglar un filtro olvidado.
+
+**Auditoría del código (15 dic 2026): caminos que podían dejar otro filtro** y cómo se cierran:
+
+| # | Camino | Antes | Ahora |
+|---|---|---|---|
+| 1 | Tiempo máximo (45 s) | Cerraba sin restaurar | Pasa por la fase de restauración |
+| 2 | Error interno inesperado | Cerraba sin restaurar | Ídem |
+| 3 | WhatsApp deja de estar delante (otra app, llamada) | Cerraba sin restaurar | **Vuelve a abrir WhatsApp** y restaura |
+| 4 | El desplazamiento de la lista esconde la fila de filtros | No encontraba "Todos" | **Sube la lista** hasta verlos |
+| 5 | Restaurar sin comprobar | Un intento, sin verificar | **Verifica** que "Todos" quedó seleccionado y reintenta (hasta 30 intentos) |
+| 6 | "El filtro ya estaba puesto" | Se saltaba la restauración | Se restaura siempre |
+| 7 | La app o el servicio mueren a mitad | Sin constancia | **Marca persistente** (`filter_dirty`), anotada *antes* de tocar el filtro y borrada solo al verificar "Todos" |
+| 8 | WhatsApp en otra pestaña o dentro de un chat | No encontraba los filtros | Va a la pestaña **Chats** (y atrás si está en un chat) |
+
+Si aun así no se pudiera comprobar, lamb **lo dice**: *"Atención: no he podido dejar WhatsApp mostrando todos los chats. Di 'abre WhatsApp todos' para arreglarlo."*
+
+**Arreglo manual:** **"abre WhatsApp todos"** (también "whatsapp todos los chats", "quita el filtro de whatsapp", "arregla whatsapp") o el botón
+**3 → 4 "WhatsApp con todos los chats"**. Abre WhatsApp, deja "Todos" comprobado y **se queda en WhatsApp**. Además, **"Abrir WhatsApp"** (3 → 1) lo arregla solo si
+quedó marcado un filtro de una vez anterior.
+
+| # | P | Caso | Pasos | Resultado esperado |
+|---|---|------|-------|--------------------|
+| G1 | P0 | Uso normal | "chats sin leer"; luego abre WhatsApp | Filtro **Todos** seleccionado (verificado) |
+| G2 | P0 | Interrumpido | Tras elegir "No leídos", pulsa Inicio | lamb vuelve a abrir WhatsApp y deja "Todos" (verificado) |
+| G3 | P0 | Peor estado a mano | En WhatsApp elige "No leídos" y ve a la pestaña Novedades; en lamb 3 → 4 | Va a Chats, elige Todos, lo comprueba y se queda en WhatsApp (verificado) |
+| G4 | P0 | Por voz | Con un filtro puesto: "abre WhatsApp todos" | *"Voy a abrir WhatsApp con todos los chats."* … *"Listo. WhatsApp está abierto con todos los chats."* |
+| G5 | P1 | Lista desplazada | Con muchos chats sin leer (más de ~7) | Sube la lista y deja Todos **(sin verificar: faltan chats para provocarlo)** |
+| G6 | P1 | Dentro de un chat | Deja WhatsApp dentro de un chat y pide "chats sin leer" | Sale del chat y deja Todos. **Ojo:** al abrir un chat sin leer se marca como leído |
+| G7 | P1 | Marca persistente | Interrumpe lamb a mitad (cerrarla desde recientes) y pide "abrir WhatsApp" | Lo arregla al abrir **(sin verificar)** |
+| G8 | P1 | Sin poder restaurar | Si pasa | Lo dice y manda a "abre WhatsApp todos" |
+
 ## B. Errores (se pueden probar sin cuenta)
 
 | # | P | Caso | Pasos | Resultado esperado |
