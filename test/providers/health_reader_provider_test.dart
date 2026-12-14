@@ -49,7 +49,8 @@ void main() {
 
     expect(reader.subjects.single, HealthSubject.medicine);
     expect(provider.status, HealthReaderStatus.done);
-    expect(tts.spoken.first, 'Leyendo, un momento.');
+    expect(tts.spoken.first, 'Foto hecha. Leyendo, un momento.',
+        reason: 'la cámara ya no habla tras la foto: aquí se dice una sola vez');
     expect(tts.spoken.last, 'En la caja pone: Paracetamol, 500 miligramos. Confírmalo con tu médico o farmacéutico.');
   });
 
@@ -80,6 +81,7 @@ void main() {
     reader.error = null;
     await provider.retryReading();
     expect(provider.status, HealthReaderStatus.done);
+    expect(tts.spoken, contains('Leyendo, un momento.'), reason: 'la misma foto no es "foto hecha"');
   });
 
   test('una lectura de la foto anterior que llega tarde se descarta', () async {

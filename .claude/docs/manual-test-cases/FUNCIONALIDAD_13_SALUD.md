@@ -24,9 +24,10 @@ si hay, una receta escrita a mano.
 | A8b | P0 | Sin letras | Apunta a una pared o mesa lisa con buena luz | *"No se ve nítido..."* o *"No veo letras. Apunta a la parte escrita."*; nunca *"ya se ve bien"* |
 | A8c | P0 | Se corta | Apunta a una caja dejando el nombre cortado por la derecha | *"Se corta por la derecha. Mueve el móvil un poco a la derecha."* (prueba también izquierda, arriba y abajo, con el móvil en vertical) |
 | A8d | P1 | Muy cerca / lejos | Acerca mucho el papel (se corta por los dos lados) y luego aléjalo a un metro | *"Está muy cerca y se corta..."* / *"Las letras se ven pequeñas. Acerca un poco el móvil."* |
-| A9 | P0 | Hacer foto | Toca **Hacer foto** | Vibración, *"Foto hecha. Un momento."*, se ve la foto y *"Toca Usar foto para que te la lea, o Repetir para hacer otra."* |
-| A10 | P1 | Repetir | En la revisión, toca **Repetir** | Vuelve la vista previa y los avisos: *"Vuelve a apuntar..."* |
-| A11 | P1 | Foto en vertical | Haz la foto con el móvil en vertical a un papel en vertical | La foto de la revisión y la miniatura salen derechas (no giradas) |
+| A9 | P0 | Hacer foto | Toca **Hacer foto** | Vibración y, **sin pedir confirmación**, pasa a la lectura: *"Foto hecha. Leyendo, un momento."* dicho una sola vez y sin cortarse (antes se oía "Fo-Foto hecha") |
+| A10 | P0 | Atrás repite la foto | En la lectura, haz el gesto de atrás (deslizar desde el borde) | Se abre la cámara para repetir la foto; con la foto nueva se lee otra vez. En la cámara, atrás otra vez → vuelve al menú de Salud |
+| A10b | P1 | Volver | En la lectura, toca **Volver** (arriba) | Vuelve directamente al menú de Salud |
+| A11 | P1 | Foto en vertical | Haz la foto con el móvil en vertical a un papel en vertical | La miniatura de la lectura sale derecha (no girada) |
 | A12 | P1 | Volver | En la cámara, toca **Volver** | Se vuelve al menú de Salud sin leer nada |
 | A13 | P1 | Salir de la app | Con la cámara abierta, ve al inicio y vuelve a lamb | La cámara vuelve a funcionar (sin pantalla negra) |
 | A14 | P2 | Lentitud | Apunta 1 minuto | La vista previa va fluida y el móvil no se calienta en exceso |
@@ -64,7 +65,7 @@ si hay, una receta escrita a mano.
 |---|---|------|-------|--------------------|
 | D1 | P0 | Por voz | "qué medicina es esta", "qué pastilla es", "lee la receta", "léeme el informe", "para qué sirve esta pastilla" | Abren la lectura correspondiente. "Para qué sirve..." **no** cancela |
 | D2 | P0 | Sin internet abre la cámara | Modo avión → menú 5 → 2 | *"Vamos a hacer una foto a la medicina."* y la cámara funciona con sus avisos |
-| D3 | P1 | Se va la red al leer | Haz la foto y activa el modo avión antes de "Usar foto" | Sin diálogo de error: pasa a la lectura sin internet (sección F) |
+| D3 | P1 | Se va la red al leer | Activa el modo avión justo después de tocar "Hacer foto" | Sin diálogo de error: pasa a la lectura sin internet (sección F) |
 | D4 | P1 | Preguntar sin internet | Lectura con IA hecha → modo avión → Preguntar | Aviso de que no hay internet; no se queda escuchando |
 | D5 | P1 | "Comandos de salud" | Di "comandos de salud" | *"Opción 5 del menú, Salud. Puedes tocar el número o decirme: "lee el informe", "qué medicina es esta" y "lee la receta"."* |
 | D6 | P2 | Registro | Estado del teléfono → registro | Aparecen `readMedicine` / `readHealthDocument`; sin internet, fallo con motivo `offline` |

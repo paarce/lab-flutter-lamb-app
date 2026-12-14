@@ -1521,7 +1521,7 @@ Para no tener que ver la pantalla ni acertar a la primera
 - [ ] Pantalla de cámara con **un botón enorme** para disparar y la vista previa a pantalla completa
 - [ ] **Avisos de voz en vivo**: "más luz", "mantén el móvil quieto", "acércalo", "aléjalo un poco", "se corta por la derecha", "ya se ve bien" (y un tono o vibración cuando está lista)
 - [ ] Disparo manual y, opcionalmente, **automático** cuando la imagen es nítida y el texto cabe entero
-- [ ] Revisar la foto antes de usarla: "¿se ve bien?" (repetir / usar)
+- [x] ~~Revisar la foto antes de usarla~~ **Descartado (14 dic 2026, prueba en Android):** quien casi no ve no puede juzgar la foto; se lee directamente y, si no se lee bien, la lectura lo dice. Atrás en la lectura repite la foto
 - [ ] Funciona sin internet (los avisos son locales; ver 13.5)
 - [ ] Diseñada como **módulo independiente** (recibe "qué se está fotografiando" y devuelve la imagen): reutilizable por otras funcionalidades. Candidatas: leer cartas, facturas, etiquetas de comida o productos de limpieza, el papel de la farmacia, un mando o aparato con botones pequeños.
 
