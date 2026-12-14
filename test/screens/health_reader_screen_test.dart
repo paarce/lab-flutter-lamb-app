@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamb/models/capture_subject.dart';
 import 'package:lamb/models/health_reading.dart';
+import 'package:lamb/models/offline_reading.dart';
 import 'package:lamb/screens/health_reader_screen.dart';
+import 'package:lamb/services/connectivity_service.dart';
 import 'package:lamb/services/tts/tts_service.dart';
 import 'package:provider/provider.dart';
 
@@ -16,8 +18,12 @@ void main() {
   late FakeHealthReaderService reader;
   late List<CaptureSubject> cameraOpenedFor;
   late List<Uint8List?> photos;
+  late FakeHealthPhotoStore store;
+  late FakeHealthSaveConsent consent;
 
   setUp(() {
+    store = FakeHealthPhotoStore();
+    consent = FakeHealthSaveConsent();
     tts = FakeTTSService();
     reader = FakeHealthReaderService();
     cameraOpenedFor = [];
@@ -25,10 +31,18 @@ void main() {
   });
 
   /// Pantalla de inicio con un botón que abre la lectura de Salud
-  Future<void> pumpScreen(WidgetTester tester, {HealthSubject subject = HealthSubject.medicine}) async {
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    HealthSubject subject = HealthSubject.medicine,
+    ConnectivityService? connectivity,
+    FakeTextRecognizer? ocr,
+  }) async {
     await tester.pumpWidget(
-      Provider<TTSService>.value(
-        value: tts,
+      MultiProvider(
+        providers: [
+          Provider<TTSService>.value(value: tts),
+          if (connectivity != null) ChangeNotifierProvider<ConnectivityService>.value(value: connectivity),
+        ],
         child: MaterialApp(
           home: Builder(
             builder: (context) => Scaffold(
@@ -37,6 +51,9 @@ void main() {
                   builder: (_) => HealthReaderScreen(
                     subject: subject,
                     readerService: reader,
+                    textRecognizer: ocr ?? FakeTextRecognizer(),
+                    photoStore: store,
+                    saveConsent: consent,
                     capturePhoto: (context, captureSubject) async {
                       cameraOpenedFor.add(captureSubject);
                       return photos.isEmpty ? null : photos.removeAt(0);
@@ -99,6 +116,57 @@ void main() {
     expect(reader.readPhotos, hasLength(1));
   });
 
+  testWidgets('sin internet: aviso de poca fiabilidad, texto del teléfono y sin "Preguntar"', (tester) async {
+    var online = false;
+    final connectivity = ConnectivityService(probe: () async => online);
+    await tester.runAsync(connectivity.check);
+    final ocr = FakeTextRecognizer(FakeTextRecognizer.lines(['Ibuprofeno 600 mg']));
+
+    await pumpScreen(tester, connectivity: connectivity, ocr: ocr);
+
+    expect(find.text('Lectura sin internet'), findsOneWidget);
+    expect(find.text(OfflineReading.warning), findsOneWidget);
+    expect(find.text('Ibuprofeno 600 mg'), findsOneWidget);
+    expect(reader.readPhotos, isEmpty);
+    expect(find.bySemanticsLabel('Leer con internet'), findsNothing);
+
+    online = true;
+    await tester.runAsync(connectivity.check);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Leer con internet'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Leer con internet'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('En la caja pone: Paracetamol'), findsOneWidget);
+  });
+
+  testWidgets('Guardar: la primera vez pregunta; con "Guardar" se guarda y queda "Guardada"', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar la foto'), findsOneWidget);
+    expect(tts.spoken.last, contains('¿La guardo?'));
+
+    await tester.tap(find.text('Guardar').last);
+    await tester.pumpAndSettle();
+
+    expect(store.albums.single.albumName, 'Lamb Medicinas');
+    expect(consent.granted, isTrue);
+    expect(find.bySemanticsLabel('Guardada'), findsOneWidget);
+  });
+
+  testWidgets('"No guardar" no guarda nada', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.bySemanticsLabel('Guardar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No guardar'));
+    await tester.pumpAndSettle();
+
+    expect(store.albums, isEmpty);
+    expect(tts.spoken.last, 'De acuerdo, no la guardo.');
+  });
+
   testWidgets('el gesto de atrás repite la foto; atrás otra vez en la cámara vuelve al menú', (tester) async {
     photos.add(Uint8List.fromList([4, 4]));
     await pumpScreen(tester);
@@ -124,5 +192,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('abrir'), findsOneWidget);
     expect(cameraOpenedFor, hasLength(1));
+  });
+
+  testWidgets('el botón principal (Detener / Repetir) está en medio, como en el lector de fotos', (tester) async {
+    await pumpScreen(tester);
+    final left = tester.getCenter(find.bySemanticsLabel('Otra foto')).dx;
+    final middle = tester.getCenter(find.bySemanticsLabel(RegExp(r'^(Detener|Repetir)$'))).dx;
+    final right = tester.getCenter(find.bySemanticsLabel('Guardar')).dx;
+    expect(left < middle && middle < right, isTrue);
   });
 }

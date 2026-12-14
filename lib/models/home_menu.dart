@@ -328,9 +328,18 @@ class HomeMenu {
               'blíster y escuchar lo que pone',
           voicePhrase: 'qué medicina es esta',
         )),
+        MenuEntry.single(MenuAction(
+          label: 'Mis fotos de salud',
+          icon: Icons.photo_album,
+          command: CommandType.openHealthPhotos,
+          hint: 'Toca dos veces para volver a leer los informes, recetas y '
+              'medicinas que guardaste',
+          voicePhrase: 'mis fotos de salud',
+        )),
       ],
       extraVoicePhrases: [
         'lee la receta',
+        'mis medicinas',
       ],
     ),
   ];

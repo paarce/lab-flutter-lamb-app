@@ -42,6 +42,7 @@ El motivo es poder **guiar al usuario** de forma sencilla, también por teléfon
 | **5** | **Salud** (nueva el 13 dic 2026; ver [FUNCIONALIDAD_13](./FUNCIONALIDAD_13_SALUD.md)) | |
 | 5 → 1 | **Leer informe o receta** (cámara guiada + lectura con IA) | "lee el informe", "lee la receta" |
 | 5 → 2 | **Leer medicina** (caja, frasco, blíster, jarabe, gotas) | "qué medicina es esta", "qué pastilla es" |
+| 5 → 3 | **Mis fotos de salud** (las guardadas con "Guardar", en el lector de fotos) | "mis fotos de salud", "mis medicinas", "mis recetas" |
 
 > **Cambio del 13 dic 2026:** nueva opción **5 · Salud**, al final del menú principal: no cambia ningún número de los que ya se conocían.
 

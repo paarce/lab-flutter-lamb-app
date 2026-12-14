@@ -1614,7 +1614,7 @@ probadas con usuarios reales.
 #### Preguntas abiertas
 - ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª), en rosa oscuro `#AD1457` (7:1 con blanco).
 - ~~¿Cámara del sistema o propia?~~ **Decidido:** propia, con guía por voz.
-- ¿Se guardan siempre las fotos, o solo si el usuario lo pide?
+- ~~¿Se guardan siempre las fotos, o solo si el usuario lo pide?~~ **Decidido (Claude, 13 dic 2026, a validar):** solo si toca **Guardar**; la primera vez se pide confirmación
 - ~~¿Se permite leer medicinas sin internet con OCR?~~ **Decidido:** sí, siempre con el aviso previo de poca fiabilidad (ver 13.5).
 - ¿Qué más entra en "Salud y citas": agenda de citas, recordatorio de medicinas, llamar al médico...? (el usuario irá describiéndolas)
 
@@ -1624,8 +1624,8 @@ probadas con usuarios reales.
 - [x] 13.1 Informes y recetas con IA y preguntas (13 dic 2026). Pendiente: varias páginas
 - [x] 13.2 Medicinas con IA y preguntas (13 dic 2026)
 - Ver [FUNCIONALIDAD_13_SALUD.md](./FUNCIONALIDAD_13_SALUD.md)
-- [ ] 13.3 Guardar y ordenar
-- [ ] 13.5 Sin internet (OCR en el teléfono)
+- [x] 13.3 Guardar y ordenar: botón Guardar con aviso la primera vez, álbumes Lamb Informes / Recetas / Medicinas, 5 → 3 Mis fotos de salud (13 dic 2026)
+- [x] 13.5 Sin internet: OCR en el teléfono con aviso previo cada vez, "Leer con internet" al volver la conexión, y avisos de encuadre en vivo (13 dic 2026)
 - [ ] 13.4 Conectar los puntos (más adelante)
 
 ### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍

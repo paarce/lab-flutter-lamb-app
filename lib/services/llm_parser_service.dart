@@ -160,6 +160,8 @@ class LLMParserService {
         return CommandType.readHealthDocument;
       case 'read_medicine':
         return CommandType.readMedicine;
+      case 'open_health_photos':
+        return CommandType.openHealthPhotos;
 
       // WhatsApp
       case 'open_chat':

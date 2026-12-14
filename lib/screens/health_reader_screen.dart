@@ -2,17 +2,21 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_colors.dart';
 import '../models/health_reading.dart';
 import '../models/image_chat_turn.dart';
+import '../models/offline_reading.dart';
 import '../providers/health_reader_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/error_handler_service.dart';
+import '../services/health_photo_store.dart';
 import '../services/health_reader_service.dart';
+import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
 import '../services/tts/tts_service.dart';
 import '../widgets/hold_to_talk_button.dart';
@@ -36,6 +40,13 @@ class HealthReaderScreen extends StatelessWidget {
   final ElevenLabsService? speechService;
   final Future<bool> Function()? requestMicPermission;
 
+  /// Reconocimiento de texto para leer sin internet (por defecto ML Kit)
+  final OnDeviceTextRecognizer? textRecognizer;
+
+  /// Dónde se guardan las fotos y si ya se aceptó guardarlas (13.3)
+  final HealthPhotoStore? photoStore;
+  final HealthSaveConsent? saveConsent;
+
   const HealthReaderScreen({
     super.key,
     required this.subject,
@@ -43,6 +54,9 @@ class HealthReaderScreen extends StatelessWidget {
     this.readerService,
     this.speechService,
     this.requestMicPermission,
+    this.textRecognizer,
+    this.photoStore,
+    this.saveConsent,
   });
 
   @override
@@ -50,7 +64,12 @@ class HealthReaderScreen extends StatelessWidget {
     return ChangeNotifierProvider<HealthReaderProvider>(
       create: (context) {
         final speech = speechService ?? _readOptional<ElevenLabsService>(context);
+        final connectivity = _readOptional<ConnectivityService>(context);
         return HealthReaderProvider(
+          ocr: textRecognizer ?? (kIsWeb ? null : MlKitTextRecognizer()),
+          connectivity: connectivity,
+          store: photoStore ?? (kIsWeb ? null : PhotoManagerHealthPhotoStore()),
+          consent: saveConsent ?? HiveHealthSaveConsent(),
           subject: subject,
           reader: readerService ?? HealthReaderService.fromConfig(),
           tts: context.read<TTSService>(),
@@ -58,7 +77,7 @@ class HealthReaderScreen extends StatelessWidget {
               ? null
               : SpokenQuestionRecorder(
                   speech: speech,
-                  connectivity: _readOptional<ConnectivityService>(context),
+                  connectivity: connectivity,
                   requestMicPermission: requestMicPermission,
                 ),
         );
@@ -195,6 +214,24 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
       case HealthReaderStatus.waitingPhoto:
       case HealthReaderStatus.reading:
         children = [_progress('Leyendo, un momento...')];
+      case HealthReaderStatus.readingOffline:
+        children = [_progress('Sin internet. Buscando el texto de la foto...')];
+      case HealthReaderStatus.offlineDone:
+        children = [
+          _header(Icons.wifi_off, 'Lectura sin internet'),
+          const SizedBox(height: 12),
+          const _OfflineWarning(),
+          const SizedBox(height: 12),
+          _body(provider.offlineReading!.displayText),
+          const SizedBox(height: 12),
+          _body(OfflineReading.closing),
+        ];
+      case HealthReaderStatus.offlineNoText:
+        children = [
+          _header(Icons.wifi_off, 'No reconozco texto'),
+          const SizedBox(height: 12),
+          _body(OfflineReading.noText),
+        ];
       case HealthReaderStatus.failed:
         children = [_status('No pude leer la foto. Toca Reintentar u Otra foto.')];
       case HealthReaderStatus.unreadable:
@@ -363,7 +400,8 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
   }
 
   Widget _buildControls(HealthReaderProvider provider) {
-    final reading = provider.status == HealthReaderStatus.reading;
+    final reading = provider.status == HealthReaderStatus.reading ||
+        provider.status == HealthReaderStatus.readingOffline;
     return Container(
       color: Theme.of(context).colorScheme.surface,
       padding: const EdgeInsets.all(8),
@@ -378,13 +416,34 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
             ),
           ),
           const SizedBox(width: 8),
+          // En medio, como en el lector de fotos: Detener / Repetir / Reintentar
           Expanded(child: _mainAction(provider)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ControlButton(
+              icon: provider.saved ? Icons.check : Icons.save_alt,
+              label: provider.saved ? 'Guardada' : 'Guardar',
+              hint: provider.saved
+                  ? 'La foto ya está en el álbum ${provider.album.albumName}'
+                  : 'Toca dos veces para guardar la foto en el álbum ${provider.album.albumName}',
+              onPressed: provider.canSave ? _save : null,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _mainAction(HealthReaderProvider provider) {
+    // Antes que "Detener": la voz dice justo "toca Leer con internet"
+    if (provider.canReadOnline) {
+      return _ControlButton(
+        icon: Icons.cloud_done,
+        label: 'Leer con internet',
+        hint: 'Ya hay internet. Toca dos veces para una lectura más fiable de la misma foto',
+        onPressed: provider.readWithInternet,
+      );
+    }
     if (provider.isSpeaking) {
       return _ControlButton(
         icon: Icons.stop,
@@ -396,6 +455,7 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
     switch (provider.status) {
       case HealthReaderStatus.waitingPhoto:
       case HealthReaderStatus.reading:
+      case HealthReaderStatus.readingOffline:
         return const _ControlButton(
           icon: Icons.hourglass_bottom,
           label: 'Leyendo',
@@ -411,12 +471,52 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
         );
       case HealthReaderStatus.done:
       case HealthReaderStatus.unreadable:
+      case HealthReaderStatus.offlineDone:
+      case HealthReaderStatus.offlineNoText:
         return _ControlButton(
           icon: Icons.replay,
           label: 'Repetir',
           hint: 'Toca dos veces para escucharlo otra vez',
           onPressed: provider.repeat,
         );
+    }
+  }
+
+  /// Guardar en la galería. La primera vez se pregunta: la foto quedará en la
+  /// galería y, si hay copia en la nube, también allí.
+  Future<void> _save() async {
+    final provider = context.read<HealthReaderProvider>();
+    if (!await provider.needsSaveConsent()) {
+      await provider.savePhoto();
+      return;
+    }
+    if (!mounted) return;
+    const question = 'La foto se guardará en la galería del teléfono, en un álbum de Lamb. '
+        'Si tienes copia de las fotos en la nube, como Google Fotos, también se guardará allí. '
+        '¿La guardo?';
+    if (provider.isSpeaking) await provider.stopSpeaking();
+    if (!mounted) return;
+    unawaited(context.read<TTSService>().speak(question));
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Semantics(
+          header: true,
+          child: const Text('Guardar la foto', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+        ),
+        content: const Text(question, style: TextStyle(fontSize: 24)),
+        actions: [
+          _DialogButton(label: 'Guardar', onPressed: () => Navigator.of(dialogContext).pop(true)),
+          _DialogButton(label: 'No guardar', onPressed: () => Navigator.of(dialogContext).pop(false)),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (accepted == true) {
+      await provider.savePhoto(consentGiven: true);
+    } else {
+      unawaited(context.read<TTSService>().speak('De acuerdo, no la guardo.'));
     }
   }
 
@@ -458,6 +558,36 @@ class _NoAdviceNotice extends StatelessWidget {
   }
 }
 
+/// Aviso de poca fiabilidad de la lectura sin internet (también se dice antes de leer)
+class _OfflineWarning extends StatelessWidget {
+  const _OfflineWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.voiceOffline,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber, color: AppColors.onVoiceOffline, size: 36),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              OfflineReading.warning,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onVoiceOffline),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Miniatura de la foto (para que quien ayuda vea qué se leyó)
 class _PhotoStrip extends StatelessWidget {
   final Uint8List photo;
@@ -480,6 +610,34 @@ class _PhotoStrip extends StatelessWidget {
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const Center(
             child: Icon(Icons.broken_image, size: 64, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón del aviso de guardar: ancho completo y 80 dp
+class _DialogButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onPressed;
+
+  const _DialogButton({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox(
+          width: double.infinity,
+          height: 80,
+          child: ElevatedButton(
+            onPressed: onPressed,
+            child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
           ),
         ),
       ),

@@ -6,8 +6,11 @@ import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/errors/error_category.dart';
 import 'package:lamb/errors/error_codes.dart';
 import 'package:lamb/models/health_reading.dart';
+import 'package:lamb/models/offline_reading.dart';
 import 'package:lamb/providers/health_reader_provider.dart';
 import 'package:lamb/services/connectivity_service.dart';
+import 'package:lamb/services/health_photo_store.dart';
+import 'package:lamb/services/ocr/on_device_text_recognizer.dart';
 import 'package:lamb/services/spoken_question_recorder.dart';
 
 import '../helpers/health_fakes.dart';
@@ -154,5 +157,153 @@ void main() {
   test('al cerrar libera el servicio de IA', () {
     provider.dispose();
     expect(reader.disposed, isTrue);
+  });
+
+  group('sin internet (13.5)', () {
+    late FakeTextRecognizer ocr;
+    late ConnectivityService connectivity;
+
+    setUp(() async {
+      ocr = FakeTextRecognizer(FakeTextRecognizer.lines(['Paracetamol', '500 mg']));
+      online = false;
+      connectivity = ConnectivityService(probe: () async => online);
+      await connectivity.check();
+      provider = HealthReaderProvider(
+        subject: HealthSubject.medicine,
+        reader: reader,
+        tts: tts,
+        ocr: ocr,
+        connectivity: connectivity,
+      );
+    });
+
+    test('lee el texto del teléfono con el aviso ANTES, sin llamar a la IA', () async {
+      await provider.readPhoto(photo);
+
+      expect(reader.readPhotos, isEmpty);
+      expect(provider.status, HealthReaderStatus.offlineDone);
+      expect(tts.spoken.last, startsWith(OfflineReading.warning));
+      expect(tts.spoken.last, contains('Paracetamol. 500 miligramos.'));
+      expect(provider.canAsk, isFalse, reason: 'sin preguntas hasta que haya conexión');
+      expect(provider.canReadOnline, isFalse);
+    });
+
+    test('sin texto reconocido: lo dice, sin aviso de lectura', () async {
+      ocr.page = OcrPage.empty;
+      await provider.readPhoto(photo);
+
+      expect(provider.status, HealthReaderStatus.offlineNoText);
+      expect(tts.spoken.last, OfflineReading.noText);
+    });
+
+    test('al volver internet lo avisa una vez y ofrece "Leer con internet"', () async {
+      await provider.readPhoto(photo);
+      online = true;
+      await connectivity.check();
+      await connectivity.check();
+
+      expect(provider.canReadOnline, isTrue);
+      expect(tts.spoken.where((t) => t.startsWith('Ya hay internet')), hasLength(1));
+
+      await provider.readWithInternet();
+      expect(reader.readPhotos, hasLength(1));
+      expect(provider.status, HealthReaderStatus.done);
+      expect(provider.offlineReading, isNull);
+    });
+
+    test('si la red se cae mientras lee la IA, pasa a la lectura del teléfono', () async {
+      online = true;
+      await connectivity.check();
+      reader.error = AppError(
+        category: ErrorCategory.network,
+        code: ErrorCodes.netNoInternet,
+        technicalMessage: 'socket',
+        userMessage: '',
+        canRetry: true,
+      );
+
+      await provider.readPhoto(photo);
+
+      expect(provider.status, HealthReaderStatus.offlineDone);
+      expect(provider.takePendingError(), isNull, reason: 'no hay diálogo de error: se lee igualmente');
+      expect(ocr.jpegReads, 1);
+    });
+
+    test('Repetir vuelve a decir el aviso antes del texto', () async {
+      await provider.readPhoto(photo);
+      await provider.repeat();
+      expect(tts.spoken.last, startsWith(OfflineReading.warning));
+    });
+
+    test('al cerrar libera el reconocimiento de texto', () {
+      provider.dispose();
+      expect(ocr.closed, isTrue);
+    });
+  });
+
+  group('guardar en la galería (13.3)', () {
+    late FakeHealthPhotoStore store;
+    late FakeHealthSaveConsent consent;
+
+    setUp(() {
+      store = FakeHealthPhotoStore();
+      consent = FakeHealthSaveConsent();
+      provider = HealthReaderProvider(
+        subject: HealthSubject.document,
+        reader: reader,
+        tts: tts,
+        store: store,
+        consent: consent,
+        now: () => DateTime(2026, 12, 13, 10, 30, 5),
+      );
+    });
+
+    test('la primera vez hay que preguntar; al aceptar, se recuerda', () async {
+      await provider.readPhoto(photo);
+      expect(await provider.needsSaveConsent(), isTrue);
+
+      await provider.savePhoto(consentGiven: true);
+
+      expect(consent.granted, isTrue);
+      expect(await provider.needsSaveConsent(), isFalse);
+    });
+
+    test('se guarda en el álbum de lo que se leyó, con fecha en el nombre', () async {
+      await provider.readPhoto(photo); // la IA dice que es una medicina
+      await provider.savePhoto();
+
+      expect(store.albums.single, HealthAlbum.medicines);
+      expect(store.fileNames.single, 'Medicina 2026-12-13 10.30.05.jpg');
+      expect(provider.saved, isTrue);
+      expect(provider.canSave, isFalse, reason: 'una sola vez por foto');
+      expect(tts.spoken.last, startsWith('Foto guardada en el álbum Lamb Medicinas.'));
+    });
+
+    test('si no se pudo guardar, lo dice y se puede reintentar', () async {
+      store.succeeds = false;
+      await provider.readPhoto(photo);
+      await provider.savePhoto();
+
+      expect(provider.saved, isFalse);
+      expect(provider.canSave, isTrue);
+      expect(tts.spoken.last, 'No pude guardar la foto. Pide ayuda a un familiar.');
+    });
+
+    test('una foto nueva se puede volver a guardar; releer la misma no', () async {
+      await provider.readPhoto(photo);
+      await provider.savePhoto();
+      await provider.retryReading();
+      expect(provider.saved, isTrue);
+
+      await provider.readPhoto(Uint8List.fromList([9, 9]));
+      expect(provider.saved, isFalse);
+    });
+
+    test('sin saber el tipo (lectura sin internet), se usa la opción del menú', () {
+      expect(HealthAlbum.forReading(HealthSubject.document, null), HealthAlbum.reports);
+      expect(HealthAlbum.forReading(HealthSubject.medicine, null), HealthAlbum.medicines);
+      expect(HealthAlbum.forReading(HealthSubject.document, HealthDocKind.prescription), HealthAlbum.prescriptions);
+      expect(HealthAlbum.allNames, ['Lamb Informes', 'Lamb Recetas', 'Lamb Medicinas']);
+    });
   });
 }

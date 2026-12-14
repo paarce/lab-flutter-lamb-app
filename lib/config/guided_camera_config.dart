@@ -22,6 +22,13 @@ class GuidedCameraConfig {
   /// Cada cuánto se analiza un fotograma de la vista previa
   static const Duration analysisInterval = Duration(milliseconds: 250);
 
+  /// Cada cuánto se busca texto en la vista previa para los avisos de
+  /// encuadre (más costoso: lo hace el reconocimiento de texto del teléfono)
+  static const Duration framingInterval = Duration(milliseconds: 900);
+
+  /// Un aviso de encuadre más antiguo que esto ya no se usa
+  static const Duration framingValidFor = Duration(seconds: 2);
+
   // ========================================
   // Umbrales (escala 0-255 del brillo)
   // ========================================
