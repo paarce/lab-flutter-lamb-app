@@ -1521,7 +1521,7 @@ Para no tener que ver la pantalla ni acertar a la primera
 - [ ] Pantalla de cámara con **un botón enorme** para disparar y la vista previa a pantalla completa
 - [ ] **Avisos de voz en vivo**: "más luz", "mantén el móvil quieto", "acércalo", "aléjalo un poco", "se corta por la derecha", "ya se ve bien" (y un tono o vibración cuando está lista)
 - [ ] Disparo manual y, opcionalmente, **automático** cuando la imagen es nítida y el texto cabe entero
-- [ ] Revisar la foto antes de usarla: "¿se ve bien?" (repetir / usar)
+- [x] ~~Revisar la foto antes de usarla~~ **Descartado (14 dic 2026, prueba en Android):** quien casi no ve no puede juzgar la foto; se lee directamente y, si no se lee bien, la lectura lo dice. Atrás en la lectura repite la foto
 - [ ] Funciona sin internet (los avisos son locales; ver 13.5)
 - [ ] Diseñada como **módulo independiente** (recibe "qué se está fotografiando" y devuelve la imagen): reutilizable por otras funcionalidades. Candidatas: leer cartas, facturas, etiquetas de comida o productos de limpieza, el papel de la farmacia, un mando o aparato con botones pequeños.
 
@@ -1612,19 +1612,20 @@ probadas con usuarios reales.
 - **Coste:** cada foto es una llamada a la IA con imagen (ya medido en 6.4).
 
 #### Preguntas abiertas
-- ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª). Falta darle un color propio (cumpliendo el contraste ≥ 4,5:1 de `AppColors`).
+- ~~¿Dónde vive en el menú?~~ **Decidido:** categoría nueva "Salud" (la 5.ª), en rosa oscuro `#AD1457` (7:1 con blanco).
 - ~~¿Cámara del sistema o propia?~~ **Decidido:** propia, con guía por voz.
-- ¿Se guardan siempre las fotos, o solo si el usuario lo pide?
+- ~~¿Se guardan siempre las fotos, o solo si el usuario lo pide?~~ **Decidido (Claude, 13 dic 2026, a validar):** solo si toca **Guardar**; la primera vez se pide confirmación
 - ~~¿Se permite leer medicinas sin internet con OCR?~~ **Decidido:** sí, siempre con el aviso previo de poca fiabilidad (ver 13.5).
 - ¿Qué más entra en "Salud y citas": agenda de citas, recordatorio de medicinas, llamar al médico...? (el usuario irá describiéndolas)
 
 #### Estatus 13
 - [x] Decisiones de cámara propia y categoría "Salud" (12 dic 2026)
-- [ ] 13.0 Cámara guiada
-- [ ] 13.1 Informes y recetas
-- [ ] 13.2 Medicinas
-- [ ] 13.3 Guardar y ordenar
-- [ ] 13.5 Sin internet (OCR en el teléfono)
+- [x] 13.0 Cámara guiada: avisos de luz, brillo, movimiento y nitidez, linterna, revisar la foto (13 dic 2026). Pendiente: avisos de encuadre (con el OCR de 13.5), disparo automático y afinar umbrales en el teléfono
+- [x] 13.1 Informes y recetas con IA y preguntas (13 dic 2026). Pendiente: varias páginas
+- [x] 13.2 Medicinas con IA y preguntas (13 dic 2026)
+- Ver [FUNCIONALIDAD_13_SALUD.md](./FUNCIONALIDAD_13_SALUD.md)
+- [x] 13.3 Guardar y ordenar: botón Guardar con aviso la primera vez, álbumes Lamb Informes / Recetas / Medicinas, 5 → 3 Mis fotos de salud (13 dic 2026)
+- [x] 13.5 Sin internet: OCR en el teléfono con aviso previo cada vez, "Leer con internet" al volver la conexión, y avisos de encuadre en vivo (13 dic 2026)
 - [ ] 13.4 Conectar los puntos (más adelante)
 
 ### FUNCIONALIDAD 14: Avisar de los chats de WhatsApp sin leer 🔍

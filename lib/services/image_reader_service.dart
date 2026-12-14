@@ -161,12 +161,21 @@ class ImageReaderService {
         canRetry: true,
       );
 
-  /// Traduce los códigos genéricos de la capa de IA a los del lector de
-  /// fotos, para que los mensajes hablen de "la foto" y no "el asistente".
   AppError _adaptError(
     Object error,
     StackTrace stackTrace, {
     required bool isQuestion,
+  }) =>
+      adaptVisionError(error, stackTrace, isQuestion: isQuestion, providerName: providerName);
+
+  /// Traduce los códigos genéricos de la capa de IA a los del lector de
+  /// fotos, para que los mensajes hablen de "la foto" y no "el asistente".
+  /// También lo usa la lectura de Salud.
+  static AppError adaptVisionError(
+    Object error,
+    StackTrace stackTrace, {
+    required bool isQuestion,
+    required String providerName,
   }) {
     if (error is! AppError) {
       return AppError(

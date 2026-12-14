@@ -207,6 +207,11 @@ class NLPParser {
     'comandos info',
   ];
 
+  static const _categoryHealthKeywords = [
+    'comandos de salud',
+    'comandos salud',
+  ];
+
   static const _categorySettingsKeywords = [
     'comandos de ajustes',
     'comandos ajustes',
@@ -269,6 +274,32 @@ class NLPParser {
     r'pon(?:me|nos)\s+al\s+d[ií]a|buenos\s+d[ií]as|buen\s+d[ií]a'
     r'|(?:empe\w*|empie\w*|comenz\w*|comien\w*|inici\w*)\s+(?:el|mi)\s+d[ií]a'
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
+  );
+
+  /// "mis fotos de salud", "mis medicinas", "lee mis recetas": las fotos de Salud
+  /// guardadas (13.3). Va antes que leer una medicina con la cámara: "mis" +
+  /// plural son las guardadas.
+  static final _healthPhotosPattern = RegExp(
+    r'\bmis\s+(?:fotos\s+de\s+(?:salud|(?:las\s+|los\s+)?(?:medicinas|informes|recetas|an[aá]lisis))'
+    r'|medicinas|medicamentos|informes|recetas|an[aá]lisis)\b',
+  );
+
+  /// "qué medicina es esta", "lee la caja de pastillas", "para qué sirve esta pastilla"
+  /// (Salud, 13.2). Abre la cámara guiada; la lectura solo dice lo que pone el envase.
+  static final _readMedicinePattern = RegExp(
+    r'\b(?:l[eé]e\w*|lea|leer)\s+(?:(?:el|la|los|las|este|esta|estos|estas|ese|esa|mi|mis|un|una)\s+)?'
+    r'(?:medicinas?|medicamentos?|pastillas?|c[aá]psulas?|jarabes?|gotas|frascos?|bl[ií]ster\w*|caja\s+de\s+\w+)'
+    r'|qu[eé]\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?)\s+(?:es|son)\b'
+    r'|qu[eé]\s+(?:es|son)\s+(?:est[ae]s?|es[ae]s?)\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?|frascos?|cajas?)'
+    r'|para\s+qu[eé]\s+(?:sirve|sirven|es|son)\s+(?:est[ae]s?|es[ae]s?|la|el|las|los)\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?)'
+    r'|(?:foto|fotograf\w*)\s+(?:a|al|a\s+la|de|del|de\s+la)\s+(?:medicina|medicamento|pastilla|caja|frasco)',
+  );
+
+  /// "lee el informe", "léeme la receta", "lee los análisis" (Salud, 13.1)
+  static final _readHealthDocumentPattern = RegExp(
+    r'\b(?:l[eé]e\w*|lea|leer)\s+(?:(?:el|la|los|las|este|esta|estos|estas|ese|esa|mi|mis|un|una)\s+)?'
+    r'(?:informes?|recetas?|an[aá]lisis|resultados)'
+    r'|(?:foto|fotograf\w*)\s+(?:a|al|a\s+la|de|del|de\s+la)\s+(?:informe|receta|an[aá]lisis)',
   );
 
   /// "reinicia / resetea / reconecta los datos (móviles) / el internet / la señal",
@@ -370,6 +401,28 @@ class NLPParser {
     // "hora", "batería"...) y no debe confundirse con otro comando.
     final search = _parseSearchOnApp(normalized, recognizedText);
     if (search != null) return search;
+
+    // Prioridad 0b: Salud ("qué medicina es esta", "lee la receta"). Antes de
+    // cancelar ("para qué sirve esta pastilla" contiene "para") y del lector de
+    // fotos: aquí se hace la foto en el momento con la cámara guiada.
+    if (_healthPhotosPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.openHealthPhotos,
+        originalText: recognizedText,
+      );
+    }
+    if (_readMedicinePattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.readMedicine,
+        originalText: recognizedText,
+      );
+    }
+    if (_readHealthDocumentPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.readHealthDocument,
+        originalText: recognizedText,
+      );
+    }
 
     // Prioridad 1: Comando cancelar (puede interrumpir otros comandos)
     if (_matchesAny(normalized, _cancelKeywords)) {
@@ -537,6 +590,13 @@ class NLPParser {
         originalText: recognizedText,
       );
     }
+    if (_matchesAny(normalized, _categoryHealthKeywords)) {
+      return VoiceCommand.now(
+        type: CommandType.listCategoryHealth,
+        originalText: recognizedText,
+      );
+    }
+
     if (_matchesAny(normalized, _categorySettingsKeywords)) {
       return VoiceCommand.now(
         type: CommandType.listCategorySettings,

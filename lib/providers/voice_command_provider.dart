@@ -7,11 +7,20 @@ import 'package:permission_handler/permission_handler.dart';
 import '../errors/app_error.dart';
 import '../models/command.dart';
 import '../models/home_menu.dart';
+import '../models/health_reading.dart';
+import '../screens/health_reader_screen.dart';
 import '../screens/image_reader_screen.dart';
 import '../screens/contact_search_screen.dart';
 import '../screens/remote_control_host_screen.dart';
 import '../screens/whatsapp_screen.dart';
+import '../prompts/health_reader_prompt.dart';
+import '../prompts/image_reader_prompt.dart';
 import '../services/connectivity_service.dart';
+import '../services/gallery_service.dart';
+import '../services/health_photo_store.dart';
+import '../services/image_reader_service.dart';
+import '../services/llm/llm_client_factory.dart';
+import '../services/llm/llm_config.dart';
 import '../services/elevenlabs_service.dart';
 import '../services/on_device_speech_service.dart';
 import '../services/llm_parser_service.dart';
@@ -427,6 +436,16 @@ class VoiceCommandProvider extends ChangeNotifier {
       notifyListeners();
     }
     await _ttsService.speak(text);
+  }
+
+  /// Salud (13.1 / 13.2): abre la cámara guiada y lee lo que pone.
+  ///
+  /// También sin internet: la cámara funciona y la pantalla lee el texto con el
+  /// reconocimiento del teléfono, con un aviso de poca fiabilidad (13.5).
+  Future<void> _openHealthReader(HealthSubject subject) async {
+    if (isOffline) _note(VoiceOutcome.success, 'offline_reading');
+    await _say(subject.openingMessage);
+    _navigate(HealthReaderScreen(subject: subject));
   }
 
   SearchDestination? _takePendingSearch() {
@@ -1061,6 +1080,31 @@ class VoiceCommandProvider extends ChangeNotifier {
         _resetUnknownCounter();
         break;
 
+      case CommandType.readHealthDocument:
+        await _openHealthReader(HealthSubject.document);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.readMedicine:
+        await _openHealthReader(HealthSubject.medicine);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.openHealthPhotos:
+        await _say('Abriendo tus fotos de salud. Quédate en una foto y te la leeré.');
+        _navigate(ImageReaderScreen(
+          title: 'Mis fotos de salud',
+          emptyMessage: 'Todavía no has guardado fotos de salud. Para guardar una, '
+              'toca Guardar después de leerla.',
+          galleryService: PhotoManagerGalleryService(albumNames: HealthAlbum.allNames),
+          readerService: ImageReaderService(
+            client: LLMClientFactory.create(LLMUse.imageReading),
+            systemPrompt: ImageReaderPrompt.system + HealthReaderPrompt.galleryAddendum,
+          ),
+        ));
+        _resetUnknownCounter();
+        break;
+
       case CommandType.openWhatsApp:
         final contactName = command.parameters?['contact'] as String?;
 
@@ -1253,6 +1297,11 @@ class VoiceCommandProvider extends ChangeNotifier {
           'Listing settings category commands',
           name: 'VoiceCommandProvider',
         );
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.listCategoryHealth:
+        await _listCategory('Salud');
         _resetUnknownCounter();
         break;
 

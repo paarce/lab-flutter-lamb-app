@@ -9,6 +9,34 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💾 Salud: guardar fotos y "Mis fotos de salud" (Funcionalidad 13.3)
+- Botones de la lectura: **Otra foto · [Detener / Repetir] · Guardar**, con el principal en medio como en el lector de fotos
+- Botón **Guardar** en la lectura de Salud (con o sin internet): la foto va a la galería en un álbum según lo leído: **Lamb Informes**, **Lamb Recetas** o **Lamb Medicinas** (Android `Pictures/...`, sin permiso extra desde Android 10; iOS, álbum con ese nombre). No se guarda nada solo
+- **La primera vez se pregunta**, con voz y diálogo, avisando de que la foto queda en la galería y, si la hay, en la copia en la nube (Google Fotos). Se recuerda la respuesta
+- Nueva opción **5 → 3 Mis fotos de salud** ("mis fotos de salud", "mis medicinas", "mis recetas"): el lector de fotos solo con esos álbumes, con la regla de oro añadida a las instrucciones de la IA
+- El lector de fotos admite título y mensaje de "sin fotos" propios, y la galería se puede filtrar por álbumes
+
+### 📴 Salud sin internet y avisos de encuadre (Funcionalidad 13.5)
+- **Sin internet se puede leer** (también las medicinas): la cámara funciona igual y la foto se lee con el **reconocimiento de texto del teléfono** (Google ML Kit, alfabeto latino, modelo dentro de la app)
+- **Siempre, cada vez, un aviso antes de leer nada:** *"No tengo internet. Voy a leerte solo el texto que reconozco en la foto. Puede que no sea fiable y que falten o sobren palabras. Confírmalo con tu médico o farmacéutico."* Después el texto **tal cual**; las palabras dudosas se dicen como *"(dudosa: ...)"*, nunca se corrigen; "500 mg" se dice "500 miligramos". Sin preguntas
+- Cuando vuelve la conexión: *"Ya hay internet. Toca Leer con internet..."* y botón **Leer con internet** (misma foto, con la IA)
+- Si la IA falla por la red a mitad, pasa sola a la lectura del teléfono
+- El menú y la voz ya no bloquean Salud sin internet
+- **Avisos de encuadre en vivo** en la cámara guiada (Android): *"No veo letras"*, *"Se corta por la derecha..."*, *"Está muy cerca..."*, *"Las letras se ven pequeñas..."*, con el mismo reconocimiento de texto sobre la vista previa
+- Nueva dependencia `google_mlkit_text_recognition` (~30 MB más en la APK universal); reglas de R8 en `android/app/proguard-rules.pro` (conservan las clases de ML Kit: sin ellas, en release el reconocimiento fallaba al arrancar y nunca reconocía nada)
+- Sin texto reconocido: *"No tengo internet y no he podido leer el texto de esta foto. Cuando vuelva la conexión, toca Leer con internet y te la leo."* Ya no pide repetir la foto
+
+### 🩺 Salud: cámara guiada y lectura de informes, recetas y medicinas (Funcionalidad 13.0 a 13.2)
+- Nueva categoría **5 · Salud** en el menú principal (rosa oscuro `#AD1457`, 7:1 con blanco), al final para no mover ningún número conocido. Opciones: **5 → 1 Leer informe o receta** y **5 → 2 Leer medicina**. Por voz: "lee el informe", "lee la receta", "qué medicina es esta", "qué pastilla es", "para qué sirve esta pastilla" (este último ya no cancela por contener "para"), "comandos de salud"
+- **Cámara guiada** (`GuidedCameraScreen`, módulo reutilizable: recibe qué se fotografía y devuelve la foto): explica cómo colocar el objeto y avisa por voz mientras se apunta (poca luz, demasiado brillo, mantén quieto, no se ve nítido, *"ya se ve bien"* con vibración). Análisis local de la vista previa (luz, nitidez con la varianza del laplaciano, movimiento), sin internet. Botones de 120 dp **Hacer foto** y **Linterna**; la foto pasa a la lectura sin pedir confirmación (*"Foto hecha. Leyendo, un momento."*). En la lectura, el gesto de atrás repite la foto. La foto se endereza (EXIF) y se reduce a 1568 px
+- **Lectura con IA** (mismo proveedor y caché que el lector de fotos): dice si se lee con seguridad y, si no, **no lee nada** y explica por qué y cómo repetir la foto con frases fijas (borroso, reflejo, se corta por un lado, girado, no se ve el nombre, escrito a mano...). Termina siempre con *"Confírmalo con tu médico o farmacéutico."* o *"Si tienes dudas, coméntalo con tu médico."* (lo añade la app, no la IA). Aviso fijo en pantalla: *"Solo leo lo que pone. No doy consejos médicos."*
+- **Preguntas por voz** sobre lo leído, que solo se responden con lo que pone la foto (las de dosis o diagnóstico se remiten al médico o farmacéutico)
+- Sin internet: *"Para leer medicinas necesitas internet."* (la lectura sin conexión es la siguiente parte, 13.5)
+- Botón "mantén pulsado para preguntar" extraído a `HoldToTalkButton` (lo comparten el lector de fotos y Salud) y grabación de preguntas en `SpokenQuestionRecorder`
+- Nuevas dependencias: `camera` (CameraX) e `image`. La revisión de lint de release se desactiva (`checkReleaseBuilds = false`) porque se cuelga analizando el plugin de cámara con AGP 9
+- Umbrales de la cámara configurables con `--dart-define` y visibles con `CAMERA_DEBUG=true` para afinarlos con papeles y cajas reales
+- Documentación: `.claude/docs/FUNCIONALIDAD_13_SALUD.md` y casos de prueba en `manual-test-cases/FUNCIONALIDAD_13_SALUD.md`
+
 ### ▶️ Buscar en YouTube por voz
 - Nuevo comando **"busca en YouTube recetas de arepas"** (también "pon en YouTube...", "quiero ver en YouTube...", "busca vídeos de...") y botón **Asistencia → 5 · Buscar en YouTube** (al final de Asistencia, tras "Ponme al día", compartir pantalla, tutorial y leer mis fotos). Abre la app de YouTube con los resultados; el usuario elige el vídeo
 - La voz **repite lo entendido** antes de abrir (*"Buscando en YouTube: recetas de arepas"*) y se ve en pantalla. La puntuación que añade la transcripción y el "por favor" se quitan
