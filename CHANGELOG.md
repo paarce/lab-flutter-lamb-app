@@ -23,7 +23,8 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - Si la IA falla por la red a mitad, pasa sola a la lectura del teléfono
 - El menú y la voz ya no bloquean Salud sin internet
 - **Avisos de encuadre en vivo** en la cámara guiada (Android): *"No veo letras"*, *"Se corta por la derecha..."*, *"Está muy cerca..."*, *"Las letras se ven pequeñas..."*, con el mismo reconocimiento de texto sobre la vista previa
-- Nueva dependencia `google_mlkit_text_recognition` (~30 MB más en la APK universal); reglas de R8 en `android/app/proguard-rules.pro`
+- Nueva dependencia `google_mlkit_text_recognition` (~30 MB más en la APK universal); reglas de R8 en `android/app/proguard-rules.pro` (conservan las clases de ML Kit: sin ellas, en release el reconocimiento fallaba al arrancar y nunca reconocía nada)
+- Sin texto reconocido: *"No tengo internet y no he podido leer el texto de esta foto. Cuando vuelva la conexión, toca Leer con internet y te la leo."* Ya no pide repetir la foto
 
 ### 🩺 Salud: cámara guiada y lectura de informes, recetas y medicinas (Funcionalidad 13.0 a 13.2)
 - Nueva categoría **5 · Salud** en el menú principal (rosa oscuro `#AD1457`, 7:1 con blanco), al final para no mover ningún número conocido. Opciones: **5 → 1 Leer informe o receta** y **5 → 2 Leer medicina**. Por voz: "lee el informe", "lee la receta", "qué medicina es esta", "qué pastilla es", "para qué sirve esta pastilla" (este último ya no cancela por contener "para"), "comandos de salud"
