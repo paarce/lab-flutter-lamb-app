@@ -9,6 +9,12 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🐛 Compartir pantalla: salir con "atrás" dejaba la sesión abierta
+- Con el código de sesión ya generado, la flecha de volver (o el gesto de atrás) cerraba la pantalla pero **la pantalla seguía compartiéndose**: solo "Terminar Sesión" cerraba la sesión
+- Ahora **atrás termina la sesión** y dice *"Has dejado de compartir tu pantalla."* Si el familiar ya está conectado, **pregunta antes** (un toque sin querer cortaría la ayuda)
+- **Red de seguridad:** si la pantalla desaparece por cualquier otro camino con la sesión en marcha, la sesión se termina. Pasar a segundo plano (ir a otra app) no la cierra
+- `BaseScreenLayout` admite `onBack`; `TTSFactory.setInstanceForTesting` para los tests. Casos manuales en `manual-test-cases/COMPARTIR_PANTALLA_SALIR.md`
+
 ### 🔄 Buscar e instalar actualizaciones desde lamb (Funcionalidad 17)
 - Nueva opción **4 → 7 "Actualizar la app"** con dos botones, **Buscar** e **Instalar**, y por voz: "busca actualizaciones", "hay una versión nueva", "tengo la última versión", "actualiza la app", "instala la actualización"
 - **Buscar** dice *"Hay una versión nueva, la 6. Tú tienes la 5."* (o *"Ya tienes la última versión"*) sin instalar nada. **Instalar** avisa de que no se toque el teléfono, descarga y la **app se actualiza sola** (~1 minuto): el servicio de accesibilidad pulsa los cuadros de Android (permiso de instalar, "¿Actualizar esta aplicación?", "Abrir"). Nunca actualiza por su cuenta

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'tts_service.dart';
 import 'implementations/flutter_tts_service.dart';
 
@@ -27,5 +29,11 @@ class TTSFactory {
   /// NOTA: Solo usar en contextos de testing o si necesitas cambiar de proveedor en runtime
   static void reset() {
     _instance = null;
+  }
+
+  /// Solo para tests: usar un TTS falso en vez del motor real
+  @visibleForTesting
+  static void setInstanceForTesting(TTSService service) {
+    _instance = service;
   }
 }

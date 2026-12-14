@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,9 +31,21 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
   bool _isRepeatingCode = false;
   static bool _userManuallyEndedSession = false;
 
+  late final RemoteControlProvider _provider;
+
+  /// Ya se está terminando la sesión desde esta pantalla (evita hacerlo dos veces)
+  bool _ending = false;
+
+  /// ¿Hay una sesión en marcha (o empezando)? Es lo que muestra el botón "Terminar Sesión".
+  bool _isActive(RemoteControlProvider p) =>
+      p.status != RemoteControlStatus.idle &&
+      p.status != RemoteControlStatus.ended &&
+      p.status != RemoteControlStatus.error;
+
   @override
   void initState() {
     super.initState();
+    _provider = context.read<RemoteControlProvider>();
 
     // Reset flag when user enters this screen
     _userManuallyEndedSession = false;
@@ -61,14 +75,34 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
   @override
   void dispose() {
-    // Remove the listener when disposing
-    try {
-      final provider = context.read<RemoteControlProvider>();
-      provider.removeListener(_onSessionStatusChanged);
-    } catch (e) {
-      // Provider may not be available during dispose
+    _provider.removeListener(_onSessionStatusChanged);
+
+    // Red de seguridad: si la pantalla desaparece (atrás, otra navegación...) con la
+    // sesión en marcha, se termina. Si no, la pantalla seguiría compartiéndose sin que
+    // quien la usa lo sepa. Fuera del frame actual: notifica a los oyentes.
+    if (!_ending && _isActive(_provider)) {
+      final provider = _provider;
+      scheduleMicrotask(() => unawaited(provider.endRemoteSession()));
     }
     super.dispose();
+  }
+
+  /// Salir con la flecha o el gesto de atrás.
+  ///
+  /// - Sin sesión: se cierra la pantalla.
+  /// - Con sesión sin nadie conectado: se termina y se avisa.
+  /// - Con el familiar ya conectado: se pregunta antes (un toque sin querer cortaría la ayuda).
+  Future<void> _leave() async {
+    final provider = _provider;
+    if (!_isActive(provider)) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    await _endSession(
+      provider,
+      confirm: provider.status == RemoteControlStatus.connected,
+      goHome: false,
+    );
   }
 
   /// Handles session status changes
@@ -143,13 +177,18 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
         }
 
         // Determine if session is active for showing footer action
-        final isSessionActive = provider.status != RemoteControlStatus.idle &&
-            provider.status != RemoteControlStatus.ended &&
-            provider.status != RemoteControlStatus.error;
+        final isSessionActive = _isActive(provider);
 
-        return BaseScreenLayout(
+        // Con la sesión en marcha, el gesto de atrás del sistema también la termina
+        return PopScope(
+          canPop: !isSessionActive,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_leave());
+          },
+          child: BaseScreenLayout(
           title: 'Control Remoto',
           showBackButton: true,
+          onBack: _leave,
           content: [
             // Connection status indicator
             ConnectionStatusIndicator(status: provider.status),
@@ -282,6 +321,7 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
                   ),
                 ]
               : [],
+          ),
         );
       },
     );
@@ -342,8 +382,60 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
   }
 
   /// Ends the current remote control session
-  Future<void> _endSession(RemoteControlProvider provider) async {
+  ///
+  /// [confirm]: preguntar antes. [goHome]: volver a la pantalla principal (botón
+  /// "Terminar Sesión") o solo cerrar esta pantalla (atrás).
+  Future<void> _endSession(
+    RemoteControlProvider provider, {
+    bool confirm = true,
+    bool goHome = true,
+  }) async {
     // Show confirmation dialog
+    final confirmed = !confirm || await _confirmEnd();
+
+    if (confirmed) {
+      // Mark that user manually ended the session to prevent auto-restart
+      _userManuallyEndedSession = true;
+      _ending = true;
+
+      // Wait for session to fully end before navigating
+      await provider.endRemoteSession();
+
+      // Quien casi no ve necesita oír que se dejó de compartir
+      try {
+        unawaited(TTSFactory.getInstance().speak('Has dejado de compartir tu pantalla.'));
+      } catch (e) {
+        // No bloquear la salida si falla la voz
+      }
+
+      // Give provider a moment to finish all cleanup operations
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      if (mounted) {
+        // Atrás: cierra solo esta pantalla. "Terminar Sesión": va a la principal
+        if (goHome) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        } else {
+          Navigator.of(context).pop();
+        }
+
+        // Mostrar mensaje DESPUÉS de navegar (se verá en el home)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Sesión terminada',
+              style: TextStyle(fontSize: 20),
+            ),
+            backgroundColor: Colors.grey[700],
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Pregunta si se termina la sesión
+  Future<bool> _confirmEnd() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => Semantics(
@@ -373,33 +465,7 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
       ),
     );
 
-    if (confirmed == true) {
-      // Mark that user manually ended the session to prevent auto-restart
-      _userManuallyEndedSession = true;
-
-      // Wait for session to fully end before navigating
-      await provider.endRemoteSession();
-
-      // Give provider a moment to finish all cleanup operations
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      if (mounted) {
-        // Redirigir al Home Screen
-        Navigator.of(context).popUntil((route) => route.isFirst);
-
-        // Mostrar mensaje DESPUÉS de navegar (se verá en el home)
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Sesión terminada',
-              style: TextStyle(fontSize: 20),
-            ),
-            backgroundColor: Colors.grey[700],
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-    }
+    return confirmed == true;
   }
 
   /// Repeats the session code via TTS (text-to-speech)
