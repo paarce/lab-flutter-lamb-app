@@ -530,8 +530,13 @@ class VoiceCommandProvider extends ChangeNotifier {
     _lastResponse = '$greeting.\n${lines.join('.\n')}.';
     notifyListeners();
 
-    await _ttsService.speak('$greeting. ${lines.join('. ')}.');
-    await _ttsService.speak('¿Qué quieres hacer? Mantén pulsado el botón para decírmelo.');
+    // UNA sola frase para la voz: `speak` no espera a que acabe la anterior, y la
+    // segunda cortaba a la primera (solo se oía "¿Qué quieres hacer?" y no la hora
+    // ni la fecha). Lo mismo pasó con "Foto hecha" en la cámara de Salud.
+    await _ttsService.speak(
+      '$greeting. ${lines.join('. ')}. '
+      '¿Qué quieres hacer? Mantén pulsado el botón para decírmelo.',
+    );
   }
 
   /// "Resetea los datos móviles": los apaga y los vuelve a encender para que el
