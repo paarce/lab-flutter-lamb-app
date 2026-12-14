@@ -60,6 +60,34 @@ y la instalación la hará quien ayuda (familiar), no el usuario mayor.
   desconocidos y ajustes restringidos) y actualizaría solo. Requiere subir `targetSdk` (hoy 33).
   Es el siguiente salto si la instalación asusta a los testers.
 
+## Versiones publicadas
+
+| Versión | Fecha | Contenido |
+|---|---|---|
+| 1.0.0+4 | 10 dic 2026 | Primera versión: menú numerado, WhatsApp, lector de fotos |
+| 1.0.0+5 | 14 dic 2026 | Salud (cámara guiada, informes, recetas y medicinas, con y sin internet), buscar en YouTube, "Ponme al día", reiniciar datos móviles, voz sin internet. **Cambian números del menú** (Asistencia y Configuración). APK de 128 MB (+30 MB por el reconocimiento de texto). Primera prueba real de **actualización** |
+
+Se publicó desde `main` con `scripts/release.sh --group family --notes "..."` (con los tests; ya no hace
+falta `--skip-tests`). No incluye "Chats sin leer" (PR #23: la lectura de WhatsApp no está verificada).
+
+## Actualizar: prueba con 1.0.0+5 (resultados con App Tester)
+
+Qué mirar y apuntar aquí, en el Samsung de pruebas y en el teléfono del usuario real:
+
+| Pregunta | Resultado |
+|---|---|
+| ¿Llega el correo de la versión nueva? ¿Cuánto tarda? | **Sí** llegó (14 dic) |
+| ¿App Tester avisa con una notificación? | **No**, aunque el permiso de notificaciones estaba concedido. Sí lista la versión al abrir la app a mano |
+| ¿Cuántos toques desde que llega el aviso hasta tener la versión nueva instalada? | |
+| ¿Pide otra vez "permitir instalar apps" a App Tester? | |
+| ¿Se instala encima sin desinstalar (misma firma)? | **Sí** (probado con la actualización desde lamb) |
+| ¿La **accesibilidad sigue activada** (no pide "ajustes restringidos" de nuevo)? | **Sí** (Samsung, 14 dic, actualizando desde lamb) |
+| ¿Se conservan los datos (contactos recientes, ajustes, registro de voz)? | |
+| ¿Los permisos (micrófono, cámara, fotos, contactos) siguen concedidos? Nota: **cámara** es un permiso nuevo en esta versión | |
+| ¿Cuánto tarda la descarga de 128 MB en el teléfono del usuario? | |
+| ¿La app abre bien tras actualizar, sin pantalla de bienvenida de nuevo? | |
+
+
 ## Actualizar desde la propia app (lamb)
 
 **Por qué:** en la prueba con 1.0.0+5, el correo llegó pero **App Tester no avisó** (aunque sí listaba la versión al abrirla).
