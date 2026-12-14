@@ -276,6 +276,16 @@ class NLPParser {
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
 
+  /// "chats sin leer", "mensajes sin leer de WhatsApp", "quién me ha escrito" (Funcionalidad 14)
+  static final _whatsAppUnreadPattern = RegExp(
+    r'(?:mensajes?|chats?|conversaciones|grupos?|whatsapp)\s+(?:sin\s+leer|no\s+le[ií]dos?|pendientes)'
+    r'|sin\s+leer\s+(?:en|de|del)\s+whatsapp'
+    r'|qui[eé]n(?:es)?\s+me\s+(?:ha|han)\s+escrito'
+    r'|alguien\s+me\s+(?:ha\s+)?escrito'
+    r'|tengo\s+(?:algún\s+)?mensaje'
+    r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)',
+  );
+
   /// "mis fotos de salud", "mis medicinas", "lee mis recetas": las fotos de Salud
   /// guardadas (13.3). Va antes que leer una medicina con la cámara: "mis" +
   /// plural son las guardadas.
@@ -401,6 +411,15 @@ class NLPParser {
     // "hora", "batería"...) y no debe confundirse con otro comando.
     final search = _parseSearchOnApp(normalized, recognizedText);
     if (search != null) return search;
+
+    // Prioridad 0a: chats de WhatsApp sin leer. Antes que "WhatsApp" a secas (que
+    // abre la aplicación) y que cancelar.
+    if (_whatsAppUnreadPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.whatsAppUnread,
+        originalText: recognizedText,
+      );
+    }
 
     // Prioridad 0b: Salud ("qué medicina es esta", "lee la receta"). Antes de
     // cancelar ("para qué sirve esta pastilla" contiene "para") y del lector de

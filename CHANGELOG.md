@@ -9,6 +9,17 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💬 Chats de WhatsApp sin leer (Funcionalidad 14, lectura sin verificar)
+- Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
+- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy** (máximo 5 y cuántos más): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, 2 mensajes. Grupo Familia, 5 mensajes. Y Pedro."*
+- **Avisos de voz antes** (*"Voy a abrir WhatsApp... No toques el teléfono"*) **y después**. El de antes se espera a que acabe para que el resultado no lo corte
+- **Solo toma el nombre, la hora y el número de mensajes** de cada fila: nunca el texto de los mensajes. Los nombres se dicen sin emojis. El registro de la app no guarda nombres
+- "De hoy": WhatsApp pone la hora en los chats de hoy y "Ayer", el día de la semana o la fecha en los demás. Si no reconoce el formato (otro idioma), no afirma "hoy"
+- Errores con mensaje propio: WhatsApp sin configurar, teléfono bloqueado, sin accesibilidad, sin WhatsApp, filtro no encontrado
+- Funciona sin internet (solo lee la pantalla de WhatsApp)
+- **Diagnóstico:** la estructura de la pantalla de WhatsApp se deja en `adb logcat -s WhatsAppUnread` con los textos tapados
+- **A verificar con una cuenta real:** cómo expone WhatsApp las filas y el filtro (ids, idioma). Ver `manual-test-cases/FUNCIONALIDAD_14_CHATS_SIN_LEER.md`
+
 ### 🐛 "Ponme al día" no decía la hora ni la fecha
 - Solo se oía *"¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*; el saludo, la hora y la fecha solo aparecían en pantalla. Causa: eran **dos frases seguidas** y el motor de voz no espera a que acabe la primera, así que la segunda la cortaba (el mismo fallo que *"Fo-Foto hecha"* en la cámara de Salud)
 - Ahora es **una sola frase**: *"Buenos días. Son las 8:30 de la mañana. Hoy es sábado 13 de diciembre. ¿Qué quieres hacer? Mantén pulsado el botón para decírmelo."*

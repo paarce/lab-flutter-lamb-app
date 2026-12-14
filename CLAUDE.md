@@ -106,6 +106,7 @@ lib/
 │   ├── voice_command_log.dart            ✅ Registro de peticiones de voz (local + Firestore opcional)
 │   ├── app_search_service.dart           ✅ Abre la búsqueda en otra app (YouTube) con un enlace
 │   ├── mobile_data_service.dart          ✅ Reiniciar datos móviles (accesibilidad pulsa el icono del panel rápido)
+│   ├── whatsapp_unread_service.dart      ✅ Chats de WhatsApp sin leer (accesibilidad lee la lista filtrada, 14)
 │   ├── gallery_service.dart              ✅ Galería de fotos (photo_manager)
 │   ├── llm/                              ✅ CAPA DE IA UNIFICADA (ADR-001)
 │   │   ├── llm_client.dart               ✅ Interfaz abstracta (transporte)
@@ -603,6 +604,10 @@ Permisos:
   (que incluye lo que se dijo, por ejemplo nombres de contactos) se envía a
   los desarrolladores durante las pruebas, con un identificador aleatorio que
   no identifica a nadie. Se puede apagar en cualquier momento.
+- Chats sin leer: cuando el usuario lo pide, la app abre WhatsApp, pulsa el
+  filtro "No leídos" y lee de cada chat solo el nombre, la hora y el número de
+  mensajes para decirlos en voz alta. No lee el texto de los mensajes y no
+  guarda ni envía nada.
 
 Salvo el registro de uso descrito arriba, no guardamos tus datos. Para algunas funciones se envía información
 a servicios externos solo en el momento de usarlas:

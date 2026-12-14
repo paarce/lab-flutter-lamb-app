@@ -32,6 +32,7 @@ Salud (hace una foto con la cámara y lee lo que pone; NUNCA da consejos médico
 
 WhatsApp:
 - open_chat: Abrir chat de WhatsApp de un contacto (requiere param "contact" con el nombre)
+- whatsapp_unread: Decir de qué chats o grupos de WhatsApp hay mensajes sin leer hoy ("chats sin leer", "quién me ha escrito", "tengo mensajes en WhatsApp")
 
 Interfaz:
 - toggle_contrast: Cambiar el contraste de la pantalla

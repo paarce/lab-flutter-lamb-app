@@ -166,6 +166,8 @@ class LLMParserService {
       // WhatsApp
       case 'open_chat':
         return CommandType.openWhatsApp;
+      case 'whatsapp_unread':
+        return CommandType.whatsAppUnread;
 
       // Interfaz
       case 'toggle_contrast':

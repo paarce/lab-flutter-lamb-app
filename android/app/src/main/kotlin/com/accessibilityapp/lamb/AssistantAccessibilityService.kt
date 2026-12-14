@@ -92,6 +92,9 @@ class AssistantAccessibilityService : AccessibilityService() {
     /** Reinicia los datos móviles pulsando el icono del panel rápido (a petición del usuario) */
     val mobileDataResetter: MobileDataResetter by lazy { MobileDataResetter(this) }
 
+    /** Lee qué chats de WhatsApp tienen mensajes sin leer (a petición del usuario) */
+    val whatsAppUnreadReader: WhatsAppUnreadReader by lazy { WhatsAppUnreadReader(this) }
+
     private var step = Step.OPEN_MODE_MENU
     private var lastActionAt = 0L
 

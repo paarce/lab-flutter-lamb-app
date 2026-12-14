@@ -446,4 +446,30 @@ void main() {
       expect(NLPParser.parse('comandos de salud').type, CommandType.listCategoryHealth);
     });
   });
+
+  group('NLPParser - chats de WhatsApp sin leer (14)', () {
+    for (final phrase in [
+      'chats sin leer',
+      'dime los mensajes sin leer',
+      'mensajes sin leer de whatsapp',
+      'qué chats tengo sin leer en whatsapp',
+      'whatsapp sin leer',
+      'quién me ha escrito',
+      'quién me ha escrito hoy',
+      'alguien me ha escrito',
+      'tengo mensajes',
+      'los grupos no leídos',
+    ]) {
+      test('"$phrase" → chats sin leer', () {
+        expect(NLPParser.parse(phrase).type, CommandType.whatsAppUnread);
+      });
+    }
+
+    test('no roba otros comandos de WhatsApp', () {
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('mis contactos').type, CommandType.openWhatsAppContacts);
+      expect(NLPParser.parse('abrir chat de María').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('qué hora es').type, CommandType.getTime);
+    });
+  });
 }

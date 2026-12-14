@@ -215,6 +215,15 @@ class HomeMenu {
               'en tu agenda el chat que quieres abrir',
           voicePhrase: 'mis contactos',
         )),
+        // Al final, para no mover los números que ya se conocen
+        MenuEntry.single(MenuAction(
+          label: 'Chats sin leer',
+          icon: Icons.mark_chat_unread,
+          command: CommandType.whatsAppUnread,
+          hint: 'Toca dos veces para que te diga de qué chats de WhatsApp tienes '
+              'mensajes sin leer hoy. Abrirá WhatsApp unos segundos',
+          voicePhrase: 'chats sin leer',
+        )),
       ],
       // Con un contacto favorito guardado, se abre su chat directamente
       extraVoicePhrases: [

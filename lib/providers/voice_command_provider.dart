@@ -28,6 +28,8 @@ import '../models/search_destination.dart';
 import '../models/voice_log_entry.dart';
 import '../services/app_search_service.dart';
 import '../services/mobile_data_service.dart';
+import '../services/whatsapp_unread_service.dart';
+import '../models/whatsapp_unread.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
@@ -93,6 +95,8 @@ class VoiceCommandProvider extends ChangeNotifier {
 
   /// Reinicia los datos móviles (comando "resetea los datos móviles")
   final MobileDataService _mobileData;
+  final WhatsAppUnreadService _unreadChats;
+  final Duration _speechWaitMax;
 
   /// Abre la búsqueda en otra app (YouTube...)
   final AppSearchService _appSearch;
@@ -220,6 +224,8 @@ class VoiceCommandProvider extends ChangeNotifier {
     ConnectivityService? connectivityService,
     OnDeviceSpeechService? onDeviceSpeechService,
     MobileDataService? mobileDataService,
+    WhatsAppUnreadService? whatsAppUnreadService,
+    Duration speechWaitMax = const Duration(seconds: 12),
     AppSearchService? appSearchService,
     VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
@@ -236,6 +242,8 @@ class VoiceCommandProvider extends ChangeNotifier {
         _connectivity = connectivityService,
         _onDeviceService = onDeviceSpeechService,
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
+        _unreadChats = whatsAppUnreadService ?? PlatformWhatsAppUnreadService(),
+        _speechWaitMax = speechWaitMax,
         _appSearch = appSearchService ?? UrlLauncherAppSearchService(),
         _log = voiceCommandLog,
         _ttsService = ttsService,
@@ -545,6 +553,73 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Avisa **antes** de empezar (para que el usuario no toque el teléfono: el
   /// panel rápido se abre solo y se ve en pantalla) y **al terminar**. Funciona
   /// sin internet: el comando lo entiende el parser local.
+  /// Espera a que la voz termine de hablar (máximo [_speechWaitMax]).
+  ///
+  /// `speak` no espera a que acabe la frase anterior y la siguiente la corta:
+  /// con un aviso largo antes de una tarea corta, hay que esperar a que termine.
+  Future<void> _waitForSpeechToEnd() async {
+    final until = DateTime.now().add(_speechWaitMax);
+    while (_ttsService.isSpeaking && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+  }
+
+  /// "Chats sin leer": abre WhatsApp, lee la lista filtrada por "No leídos" y
+  /// dice de qué chats son los mensajes de hoy (Funcionalidad 14).
+  ///
+  /// Dos avisos de voz, como se acordó: antes (qué va a pasar y que no se toque
+  /// el teléfono) y después (que ya ha terminado y el resultado). Funciona sin
+  /// internet: solo lee la pantalla de WhatsApp.
+  Future<void> _whatsAppUnread() async {
+    _setState(VoiceCommandState.processing);
+    try {
+      await _say(
+        'Voy a abrir WhatsApp para mirar los chats sin leer. '
+        'No toques el teléfono: tardo unos segundos.',
+        show: true,
+      );
+
+      final reading = await _unreadChats.readUnreadChats();
+      developer.log(
+        'WhatsApp unread: ${reading.result} (${reading.chats.length} chats)',
+        name: 'VoiceCommandProvider',
+      );
+      if (reading.result != WhatsAppUnreadResult.ok) _note(VoiceOutcome.failed, reading.result.name);
+
+      // El aviso de antes puede seguir sonando: esperar a que acabe antes de
+      // decir el resultado
+      await _waitForSpeechToEnd();
+
+      final String text;
+      switch (reading.result) {
+        case WhatsAppUnreadResult.ok:
+          final summary = UnreadSummary.of(reading.chats, _now());
+          text = 'Ya he terminado. ${summary.spoken(lookedAtAll: reading.chats.length < 12)}';
+        case WhatsAppUnreadResult.serviceOff:
+          text = 'Para hacer esto necesito el permiso de accesibilidad. '
+              'Pide a un familiar que lo active en Estado del teléfono.';
+        case WhatsAppUnreadResult.notInstalled:
+          text = 'No encuentro WhatsApp en este teléfono.';
+        case WhatsAppUnreadResult.notRegistered:
+          text = 'WhatsApp todavía no está configurado en este teléfono. Pide ayuda a un familiar.';
+        case WhatsAppUnreadResult.locked:
+          text = 'El teléfono está bloqueado. Desbloquéalo y vuelve a pedírmelo.';
+        case WhatsAppUnreadResult.busy:
+          text = 'Ya lo estoy haciendo. Espera un momento.';
+        case WhatsAppUnreadResult.unsupported:
+          text = 'Esto solo funciona en teléfonos Android.';
+        case WhatsAppUnreadResult.filterNotFound:
+        case WhatsAppUnreadResult.listNotFound:
+        case WhatsAppUnreadResult.timeout:
+          text = 'No he podido mirar los chats sin leer. Abre WhatsApp tú mismo, '
+              'o pide ayuda a un familiar.';
+      }
+      await _say(text, show: true);
+    } finally {
+      _setState(VoiceCommandState.idle);
+    }
+  }
+
   Future<void> _resetMobileData() async {
     _setState(VoiceCommandState.processing);
     try {
@@ -1355,6 +1430,11 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.resetMobileData:
         await _resetMobileData();
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.whatsAppUnread:
+        await _whatsAppUnread();
         _resetUnknownCounter();
         break;
 

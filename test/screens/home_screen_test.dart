@@ -378,15 +378,16 @@ void main() {
   });
 
   group('3 · WhatsApp (recientes y agenda)', () {
-    testWidgets('has "Abrir WhatsApp" and "Mis contactos"', (tester) async {
+    testWidgets('has "Abrir WhatsApp", "Mis contactos" and "Chats sin leer"', (tester) async {
       await pumpHome(tester);
       await openCategory(tester, 'WhatsApp');
 
       expect(find.bySemanticsLabel('Opción 1, Abrir WhatsApp'), findsOneWidget);
       expect(find.bySemanticsLabel('Opción 2, Mis contactos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Opción 3, Chats sin leer'), findsOneWidget);
       expect(tts.spoken.last,
-          'WhatsApp. Hay 2 opciones. Opción 1, abrir whatsapp. '
-              'Opción 2, mis contactos.');
+          'WhatsApp. Hay 3 opciones. Opción 1, abrir whatsapp. '
+              'Opción 2, mis contactos. Opción 3, chats sin leer.');
     });
 
     testWidgets('"Mis contactos" opens the contacts screen', (tester) async {

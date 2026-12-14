@@ -94,6 +94,9 @@ enum CommandType {
   /// "busca en YouTube recetas de arepas" → abre esa app con la búsqueda hecha.
   /// Parámetros: `app` (id del destino) y `query` (puede faltar: se pregunta)
   searchOnApp,
+  /// "chats sin leer" / "quién me ha escrito" → qué chats de WhatsApp tienen mensajes sin leer hoy
+  whatsAppUnread,
+
   /// "ponme al día" / "buenos días" → saludo, hora y fecha (y más adelante, chats sin leer)
   startTheDay,
 

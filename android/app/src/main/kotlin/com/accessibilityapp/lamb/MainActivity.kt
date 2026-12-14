@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
         private const val SYSTEM_INFO_CHANNEL = "com.accessibilityapp/system_info"
         private const val PHONE_STATUS_CHANNEL = "com.accessibilityapp/phone_status"
         private const val NETWORK_CHANNEL = "com.accessibilityapp/network"
+        private const val WHATSAPP_UNREAD_CHANNEL = "com.accessibilityapp/whatsapp_unread"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
     }
 
@@ -209,6 +210,34 @@ class MainActivity : FlutterActivity() {
                         result.success("service_off")
                     } else {
                         service.mobileDataResetter.run { code -> result.success(code) }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // MethodChannel para leer los chats de WhatsApp con mensajes sin leer
+        // (accesibilidad pulsa el filtro "No leídos" y lee nombre, hora y número)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            WHATSAPP_UNREAD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "readUnreadChats" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.success(mapOf("code" to "service_off", "chats" to emptyList<Map<String, Any>>()))
+                    } else {
+                        service.whatsAppUnreadReader.run { code, rows ->
+                            result.success(
+                                mapOf(
+                                    "code" to code,
+                                    "chats" to rows.map {
+                                        mapOf("name" to it.name, "when" to it.whenText, "count" to it.count)
+                                    },
+                                )
+                            )
+                        }
                     }
                 }
                 else -> result.notImplemented()

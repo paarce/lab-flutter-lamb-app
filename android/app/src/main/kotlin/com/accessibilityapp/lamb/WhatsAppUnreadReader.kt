@@ -1,0 +1,480 @@
+package com.accessibilityapp.lamb
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * Lee de WhatsApp qué chats tienen mensajes sin leer (Funcionalidad 14).
+ *
+ * WhatsApp no tiene API para cuentas personales, así que se hace como lo haría
+ * una persona: abre WhatsApp, pulsa el filtro "No leídos" de la lista de chats,
+ * lee cada fila y vuelve a lamb.
+ *
+ * Privacidad: solo actúa cuando **el usuario lo pide** (voz o botón). De cada
+ * fila solo toma **el nombre, la hora y el número de mensajes**; no lee, guarda
+ * ni envía el texto de los mensajes. El registro (logcat) solo lleva la
+ * estructura de la pantalla con los textos tapados ([mask]), nunca nombres.
+ *
+ * **Frágil por naturaleza:** depende de la pantalla de WhatsApp. Se reconocen
+ * las filas por id (`conversations_row_*`) y, si no, por la forma; si WhatsApp
+ * cambia, el resultado es un código de error claro, no un dato inventado.
+ *
+ * Resultado (código de texto, lo recibe Flutter):
+ * - `ok`              leyó la lista (puede venir vacía)
+ * - `not_installed`   no hay WhatsApp
+ * - `not_registered`  WhatsApp está sin configurar (pantalla de registro)
+ * - `locked`          el teléfono está bloqueado
+ * - `filter_not_found` no encontró el filtro "No leídos" (otro idioma o versión)
+ * - `list_not_found`  no llegó a la lista de chats
+ * - `timeout`         tardó demasiado
+ * - `busy`            ya había una lectura en marcha
+ */
+class WhatsAppUnreadReader(private val service: AccessibilityService) {
+
+    /** Una fila: lo único que sale de WhatsApp. */
+    data class Row(val name: String, val whenText: String, val count: Int)
+
+    private companion object {
+        const val TAG = "WhatsAppUnread"
+        const val WHATSAPP = "com.whatsapp"
+
+        /** Texto del filtro en distintos idiomas, en minúsculas */
+        val FILTER_LABELS = listOf(
+            "no leídos", "no leidos", "unread", "não lidos", "não lidas", "nao lidos",
+            "non lus", "non lette", "ungelesen",
+        )
+
+        /** Pestañas de abajo: sirven para saber que estamos en la pantalla principal */
+        val TAB_LABELS = listOf(
+            "chats", "novedades", "updates", "llamadas", "calls", "comunidades",
+            "communities", "estados", "status",
+        )
+
+        /** Frases de la pantalla de registro */
+        val REGISTRATION_HINTS = listOf(
+            "aceptar y continuar", "agree and continue", "bienvenido a whatsapp",
+            "welcome to whatsapp", "aceitar e continuar",
+        )
+
+        /** Textos que no son datos privados: se pueden mostrar sin tapar en el diagnóstico */
+        val PUBLIC_LABELS = FILTER_LABELS + TAB_LABELS + listOf(
+            "todos", "all", "favoritos", "favorites", "grupos", "groups", "ayer", "yesterday",
+            "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        ) + REGISTRATION_HINTS
+
+        val TIME_LIKE = Regex("""^\d{1,2}[:.]\d{2}(\s?[ap]\.?\s?m\.?)?$""", RegexOption.IGNORE_CASE)
+        val DATE_LIKE = Regex("""^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}$""")
+        val DIGITS = Regex("""^\d{1,4}$""")
+        val COUNT_IN_DESCRIPTION = Regex("""(\d+)\s+(mensajes?|messages?|mensagens?)""", RegexOption.IGNORE_CASE)
+
+        const val LAUNCH_POLL_MS = 500L
+        const val POLL_MS = 500L
+        const val FILTER_SETTLE_MS = 1_000L
+        const val SCROLL_SETTLE_MS = 700L
+        const val CLEANUP_SETTLE_MS = 600L
+        const val RETURN_SETTLE_MS = 800L
+        const val MAX_LAUNCH_ATTEMPTS = 24
+        const val MAX_FILTER_ATTEMPTS = 16
+        const val MAX_SCROLLS = 3
+        const val MAX_ROWS = 12
+        const val TOTAL_TIMEOUT_MS = 45_000L
+    }
+
+    private enum class Phase { WAIT_APP, FIND_FILTER, READ, CLEANUP }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var running = false
+    private var callback: ((String, List<Row>) -> Unit)? = null
+
+    private var phase = Phase.WAIT_APP
+    private var attempts = 0
+    private var scrolls = 0
+    private var clickedFilter = false
+
+    /** Las filas se juntan entre desplazamientos, sin repetir */
+    private val rows = LinkedHashMap<String, Row>()
+
+    private val tick = Runnable { onTick() }
+    private val timeout = Runnable { finish("timeout") }
+
+    fun run(onDone: (String, List<Row>) -> Unit) {
+        if (running) {
+            onDone("busy", emptyList())
+            return
+        }
+        val keyguard = service.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (keyguard.isKeyguardLocked) {
+            onDone("locked", emptyList())
+            return
+        }
+        val intent = service.packageManager.getLaunchIntentForPackage(WHATSAPP)
+        if (intent == null) {
+            onDone("not_installed", emptyList())
+            return
+        }
+
+        running = true
+        callback = onDone
+        phase = Phase.WAIT_APP
+        attempts = 0
+        scrolls = 0
+        clickedFilter = false
+        rows.clear()
+
+        // CLEAR_TOP: si WhatsApp estaba dentro de un chat, vuelve a la lista
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        try {
+            service.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not launch WhatsApp", e)
+            finish("timeout")
+            return
+        }
+        handler.postDelayed(timeout, TOTAL_TIMEOUT_MS)
+        handler.postDelayed(tick, LAUNCH_POLL_MS)
+    }
+
+    private fun onTick() {
+        if (!running) return
+        try {
+            when (phase) {
+                Phase.WAIT_APP -> waitForApp()
+                Phase.FIND_FILTER -> findFilter()
+                Phase.READ -> readList()
+                Phase.CLEANUP -> cleanup()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Reading failed", e)
+            finish("list_not_found")
+        }
+    }
+
+    private fun waitForApp() {
+        val root = whatsAppRoot()
+        if (root == null) {
+            attempts++
+            if (attempts > MAX_LAUNCH_ATTEMPTS) finish("timeout") else handler.postDelayed(tick, LAUNCH_POLL_MS)
+            return
+        }
+        if (isRegistration(root)) {
+            Log.d(TAG, "WhatsApp shows the registration screen")
+            logTree(root)
+            finish("not_registered")
+            return
+        }
+        phase = Phase.FIND_FILTER
+        attempts = 0
+        handler.postDelayed(tick, POLL_MS)
+    }
+
+    private fun findFilter() {
+        val root = whatsAppRoot()
+        val chip = root?.let { findChip(it) }
+        if (chip != null) {
+            if (chip.isSelected || chip.isChecked) {
+                Log.d(TAG, "Filter was already selected")
+            } else if (click(chip)) {
+                clickedFilter = true
+                Log.d(TAG, "Filter clicked")
+            } else {
+                Log.d(TAG, "Filter found but could not be clicked")
+            }
+            phase = Phase.READ
+            attempts = 0
+            handler.postDelayed(tick, FILTER_SETTLE_MS)
+            return
+        }
+
+        attempts++
+        val listPresent = root != null && looksLikeChatList(root)
+        // WhatsApp sin filtro (versión antigua u otro idioma): no insistir
+        if (listPresent && attempts >= 6) {
+            root?.let { logTree(it) }
+            finish("filter_not_found")
+            return
+        }
+        // Dentro de un chat o de otra pantalla: atrás (máximo 3 veces)
+        if (!listPresent && (attempts == 4 || attempts == 8 || attempts == 12)) {
+            Log.d(TAG, "Not on the chat list, going back")
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        }
+        if (attempts > MAX_FILTER_ATTEMPTS) {
+            root?.let { logTree(it) }
+            finish(if (listPresent) "filter_not_found" else "list_not_found")
+            return
+        }
+        handler.postDelayed(tick, POLL_MS)
+    }
+
+    private fun readList() {
+        val root = whatsAppRoot()
+        if (root == null) {
+            finish("list_not_found")
+            return
+        }
+        if (scrolls == 0) logTree(root)
+
+        val list = findListNode(root)
+        val before = rows.size
+        if (list != null) {
+            for (i in 0 until list.childCount) {
+                val child = list.getChild(i) ?: continue
+                describeRow(child)?.let { rows.putIfAbsent("${it.name}|${it.whenText}", it) }
+            }
+        }
+        Log.d(TAG, "Read pass ${scrolls + 1}: ${rows.size} rows (+${rows.size - before})")
+
+        val canScroll = list != null && list.isScrollable && scrolls < MAX_SCROLLS && rows.size < MAX_ROWS
+        if (canScroll && (rows.size > before || scrolls == 0) &&
+            list!!.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        ) {
+            scrolls++
+            handler.postDelayed(tick, SCROLL_SETTLE_MS)
+            return
+        }
+
+        // Sin filas y sin lista: o no hay mensajes sin leer (la pantalla principal
+        // sigue ahí) o no se llegó a la lista
+        if (rows.isEmpty() && !looksLikeChatList(root) && findChip(root) == null) {
+            finish("list_not_found")
+            return
+        }
+        phase = Phase.CLEANUP
+        handler.postDelayed(tick, 100)
+    }
+
+    /** Deja WhatsApp como estaba: quita el filtro si lo puso esta lectura */
+    private fun cleanup() {
+        if (clickedFilter) {
+            whatsAppRoot()?.let { root -> findChip(root)?.let { click(it) } }
+            clickedFilter = false
+            handler.postDelayed(tick, CLEANUP_SETTLE_MS)
+            return
+        }
+        finish("ok")
+    }
+
+    // ========================================
+    // Leer la pantalla
+    // ========================================
+
+    private fun whatsAppRoot(): AccessibilityNodeInfo? {
+        val fromWindows = service.windows.mapNotNull { it.root }
+            .firstOrNull { it.packageName?.toString() == WHATSAPP }
+        if (fromWindows != null) return fromWindows
+        val active = service.rootInActiveWindow
+        return if (active?.packageName?.toString() == WHATSAPP) active else null
+    }
+
+    private fun label(node: AccessibilityNodeInfo): String =
+        (node.text ?: node.contentDescription)?.toString()?.trim() ?: ""
+
+    private fun isRegistration(root: AccessibilityNodeInfo): Boolean {
+        var found = false
+        walk(root) { node ->
+            val text = label(node).lowercase()
+            if (text.isNotEmpty() && REGISTRATION_HINTS.any { text.contains(it) }) found = true
+        }
+        return found
+    }
+
+    private fun looksLikeChatList(root: AccessibilityNodeInfo): Boolean {
+        var tabs = 0
+        var rowIds = false
+        walk(root) { node ->
+            if (node.viewIdResourceName?.contains("conversations_row") == true) rowIds = true
+            val text = label(node).lowercase()
+            if (text.isNotEmpty() && TAB_LABELS.contains(text)) tabs++
+        }
+        return rowIds || tabs >= 2
+    }
+
+    private fun findChip(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var found: AccessibilityNodeInfo? = null
+        walk(root) { node ->
+            if (found == null && FILTER_LABELS.contains(label(node).lowercase())) found = node
+        }
+        val chip = found ?: return null
+        var current: AccessibilityNodeInfo? = chip
+        var depth = 0
+        while (current != null && depth < 4) {
+            if (current.isClickable) return current
+            current = current.parent
+            depth++
+        }
+        return chip
+    }
+
+    /** La lista: el nodo desplazable más grande de la pantalla */
+    private fun findListNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+        walk(root) { node ->
+            if (node.isScrollable && node.childCount > 0) {
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                val area = r.width().toLong() * r.height().toLong()
+                if (area > bestArea) {
+                    best = node
+                    bestArea = area
+                }
+            }
+        }
+        return best
+    }
+
+    /**
+     * Saca de una fila el nombre, la hora y el número de mensajes. El texto del
+     * último mensaje se ignora: ni se guarda ni sale de aquí.
+     */
+    private fun describeRow(row: AccessibilityNodeInfo): Row? {
+        class Entry(val id: String, val text: String)
+        val entries = mutableListOf<Entry>()
+        walk(row) { node ->
+            val text = label(node)
+            if (text.isNotEmpty()) entries.add(Entry(node.viewIdResourceName ?: "", text))
+        }
+        if (entries.isEmpty()) return null
+
+        fun byId(vararg suffixes: String) =
+            entries.firstOrNull { e -> suffixes.any { e.id.endsWith(it) } }?.text
+
+        val whenText = byId("conversations_row_date", "row_date", "_date")
+            ?: entries.map { it.text }.firstOrNull { isTimeLike(it) }
+            ?: ""
+
+        val countText = byId("conversations_row_message_count", "message_count", "unread_count")
+            ?: entries.map { it.text }.firstOrNull { it != whenText && DIGITS.matches(it) }
+        val count = countText?.toIntOrNull()
+            ?: row.contentDescription?.toString()?.let { COUNT_IN_DESCRIPTION.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+            ?: 0
+
+        val name = byId("conversations_row_contact_name", "contact_name")
+            ?: entries.map { it.text }.firstOrNull { it != whenText && it != countText && !DIGITS.matches(it) && !isTimeLike(it) }
+            ?: return null
+        if (name.isBlank()) return null
+        return Row(name = name, whenText = whenText, count = count)
+    }
+
+    private fun isTimeLike(text: String): Boolean {
+        val t = text.trim()
+        if (TIME_LIKE.matches(t) || DATE_LIKE.matches(t)) return true
+        return PUBLIC_LABELS.contains(t.lowercase()) && !FILTER_LABELS.contains(t.lowercase()) &&
+            !TAB_LABELS.contains(t.lowercase())
+    }
+
+    private inline fun walk(node: AccessibilityNodeInfo, action: (AccessibilityNodeInfo) -> Unit) {
+        val stack = ArrayDeque<AccessibilityNodeInfo>()
+        stack.addLast(node)
+        var visited = 0
+        while (stack.isNotEmpty() && visited < 2_000) {
+            val current = stack.removeLast()
+            visited++
+            action(current)
+            for (i in current.childCount - 1 downTo 0) {
+                current.getChild(i)?.let { stack.addLast(it) }
+            }
+        }
+    }
+
+    // ========================================
+    // Acciones
+    // ========================================
+
+    /** Como en MobileDataResetter: One UI a veces ignora ACTION_CLICK, y se toca en el centro */
+    private fun click(node: AccessibilityNodeInfo): Boolean {
+        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty) return false
+        val path = Path().apply { moveTo(bounds.exactCenterX(), bounds.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        return service.dispatchGesture(gesture, null, null)
+    }
+
+    private fun returnToApp() {
+        val intent = service.packageManager.getLaunchIntentForPackage(service.packageName) ?: return
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        try {
+            service.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not return to the app", e)
+        }
+    }
+
+    private fun finish(code: String) {
+        if (!running) return
+        running = false
+        handler.removeCallbacks(tick)
+        handler.removeCallbacks(timeout)
+        Log.d(TAG, "Finished: $code (${rows.size} rows)")
+        val result = rows.values.toList()
+        val done = callback
+        callback = null
+        returnToApp()
+        // Dar un momento a que lamb vuelva a estar delante antes de avisar
+        handler.postDelayed({ done?.invoke(code, result) }, RETURN_SETTLE_MS)
+    }
+
+    // ========================================
+    // Diagnóstico (sin datos privados)
+    // ========================================
+
+    /**
+     * Estructura de la pantalla de WhatsApp con los textos tapados: letras → a,
+     * cifras → 9 (la forma de una hora o un nombre se ve, pero no quién es).
+     * Solo se dejan tal cual las etiquetas de la propia interfaz ([PUBLIC_LABELS]).
+     * Se ve con `adb logcat -s WhatsAppUnread`.
+     */
+    private fun logTree(root: AccessibilityNodeInfo) {
+        try {
+            val sb = StringBuilder("WhatsApp screen (texts masked):\n")
+            fun dump(node: AccessibilityNodeInfo, depth: Int) {
+                if (depth > 14) return
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                val text = label(node)
+                sb.append("  ".repeat(depth))
+                    .append(node.className?.toString()?.substringAfterLast('.'))
+                    .append(" id=").append(node.viewIdResourceName?.substringAfter(":id/") ?: "-")
+                    .append(" text=").append(mask(text))
+                    .append(if (node.isClickable) " click" else "")
+                    .append(if (node.isScrollable) " scroll" else "")
+                    .append(if (node.isSelected) " sel" else "")
+                    .append(" [").append(r.left).append(',').append(r.top).append(',')
+                    .append(r.right).append(',').append(r.bottom).append("]\n")
+                for (i in 0 until node.childCount) node.getChild(i)?.let { dump(it, depth + 1) }
+            }
+            dump(root, 0)
+            // logcat corta las líneas largas: se manda por trozos
+            sb.toString().chunked(3_500).forEach { Log.d(TAG, it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not log the tree", e)
+        }
+    }
+
+    private fun mask(text: String): String {
+        if (text.isEmpty()) return "\"\""
+        if (PUBLIC_LABELS.contains(text.lowercase())) return "\"$text\""
+        val shape = text.map { c ->
+            when {
+                c.isLetter() -> 'a'
+                c.isDigit() -> '9'
+                else -> c
+            }
+        }.joinToString("")
+        return "\"${shape.take(40)}\"(${text.length})"
+    }
+}
