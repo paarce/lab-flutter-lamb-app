@@ -142,37 +142,20 @@ class WhatsAppUnreadReading {
 }
 
 /// Qué se dice de los chats leídos
+///
+/// Se nombran **todos los chats con mensajes sin leer, sean de hoy, de ayer o de antes**: lo que le
+/// importa a quien no ve la pantalla es no dejar a nadie sin contestar (15 dic 2026, prueba real:
+/// con mensajes de ayer sin leer decía "no tienes mensajes de hoy" y no nombraba a nadie).
 class UnreadSummary {
   /// Máximo de chats que se nombran (decidido con el usuario)
   static const int maxChats = 5;
 
-  /// Chats de hoy, del más reciente al más antiguo (como los ordena WhatsApp)
-  final List<UnreadChat> today;
+  /// Chats con mensajes sin leer, del más reciente al más antiguo (como los ordena WhatsApp)
+  final List<UnreadChat> chats;
 
-  /// Cuántos chats sin leer son de días anteriores
-  final int earlierCount;
+  const UnreadSummary(this.chats);
 
-  /// Chats cuyo día no se pudo saber
-  final int unknownCount;
-
-  const UnreadSummary({required this.today, required this.earlierCount, required this.unknownCount});
-
-  factory UnreadSummary.of(List<UnreadChat> chats, DateTime now) {
-    final today = <UnreadChat>[];
-    var earlier = 0;
-    var unknown = 0;
-    for (final chat in chats) {
-      switch (ChatDayParser.classify(chat.whenText, now)) {
-        case ChatDay.today:
-          today.add(chat);
-        case ChatDay.earlier:
-          earlier++;
-        case ChatDay.unknown:
-          unknown++;
-      }
-    }
-    return UnreadSummary(today: today, earlierCount: earlier, unknownCount: unknown);
-  }
+  factory UnreadSummary.of(List<UnreadChat> chats) => UnreadSummary(chats);
 
   /// Nombre apto para la voz: sin emojis ni símbolos (el sintetizador los deletrea)
   static String spokenName(String name) {
@@ -185,32 +168,24 @@ class UnreadSummary {
 
   /// La frase para la voz. Una sola, para no cortarse a sí misma.
   ///
-  /// [lookedAtAll]: la lectura vio todo lo que había (si fue cortada por el
-  /// límite de filas, se avisa de que puede haber más).
+  /// Cuántos chats y sus nombres, nada más: decir también el número de mensajes de cada uno
+  /// alargaba mucho la frase.
+  ///
+  /// [lookedAtAll]: la lectura vio todo lo que había (si fue cortada por el límite de filas, se
+  /// dice "al menos").
   String spoken({bool lookedAtAll = true}) {
-    if (today.isEmpty && unknownCount > 0 && earlierCount == 0) {
-      // No se supo el día de ninguno: mejor decirlo que afirmar "hoy"
-      return 'Tienes mensajes sin leer, pero no he podido saber de qué día son.';
-    }
-    if (today.isEmpty) {
-      return earlierCount > 0
-          ? 'No tienes mensajes sin leer de hoy en WhatsApp. Tienes algunos de días anteriores.'
-          : 'No tienes mensajes sin leer en WhatsApp.';
-    }
+    if (chats.isEmpty) return 'No tienes mensajes sin leer en WhatsApp.';
 
-    // Cuántos chats y sus nombres, nada más: decir también el número de mensajes de cada
-    // uno alargaba mucho la frase (14 dic 2026, prueba real)
-    final named = today.take(maxChats).map((c) => spokenName(c.name)).toList();
+    final named = chats.take(maxChats).map((c) => spokenName(c.name)).toList();
     final list = named.length == 1
         ? named.first
         : '${named.sublist(0, named.length - 1).join(', ')} y ${named.last}';
 
-    // Si la lectura se cortó por el límite de filas, puede haber más de los que se contaron
     final prefix = lookedAtAll ? '' : 'al menos ';
-    final chats = today.length == 1 ? '${prefix}un chat' : '$prefix${today.length} chats';
+    final count = chats.length == 1 ? '${prefix}un chat' : '$prefix${chats.length} chats';
 
-    return today.length > maxChats
-        ? 'Hoy tienes mensajes sin leer de $chats. Los más recientes son: $list.'
-        : 'Hoy tienes mensajes sin leer de $chats: $list.';
+    return chats.length > maxChats
+        ? 'Tienes mensajes sin leer de $count. Los más recientes son: $list.'
+        : 'Tienes mensajes sin leer de $count: $list.';
   }
 }

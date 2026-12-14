@@ -43,68 +43,63 @@ void main() {
     });
   });
 
-  group('UnreadSummary: qué se dice', () {
+  group('UnreadSummary: qué se dice (todos los chats sin leer, sean del día que sean)', () {
     UnreadChat chat(String name, String when, [int count = 0]) => UnreadChat(name: name, whenText: when, count: count);
 
-    test('ninguno de hoy', () {
-      expect(UnreadSummary.of([], now).spoken(), 'No tienes mensajes sin leer en WhatsApp.');
+    test('ninguno', () {
+      expect(UnreadSummary.of([]).spoken(), 'No tienes mensajes sin leer en WhatsApp.');
+    });
+
+    test('los de ayer y de antes también se nombran (antes decía "no tienes mensajes de hoy")', () {
+      final text = UnreadSummary.of([
+        chat('María', 'Ayer', 2),
+        chat('Pedro', '12 de diciembre de 2026'),
+        chat('Luis', 'lunes'),
+      ]).spoken();
+      expect(text, 'Tienes mensajes sin leer de 3 chats: María, Pedro y Luis.');
+      expect(text, isNot(contains('hoy')));
+    });
+
+    test('mezcla de hoy, ayer y antes: todos, en el orden de WhatsApp', () {
       expect(
-        UnreadSummary.of([chat('María', 'Ayer', 2), chat('Pedro', 'lunes')], now).spoken(),
-        'No tienes mensajes sin leer de hoy en WhatsApp. Tienes algunos de días anteriores.',
+        UnreadSummary.of([chat('Ana', '18:10'), chat('Beto', 'Ayer'), chat('Carla', '5 de diciembre de 2026')]).spoken(),
+        'Tienes mensajes sin leer de 3 chats: Ana, Beto y Carla.',
       );
     });
 
     test('uno solo: cuántos chats y el nombre, sin decir el número de mensajes', () {
-      expect(UnreadSummary.of([chat('María', '10:23', 2)], now).spoken(),
-          'Hoy tienes mensajes sin leer de un chat: María.');
-      expect(UnreadSummary.of([chat('María', '10:23')], now).spoken(),
-          'Hoy tienes mensajes sin leer de un chat: María.');
+      expect(UnreadSummary.of([chat('María', '10:23', 2)]).spoken(), 'Tienes mensajes sin leer de un chat: María.');
+      expect(UnreadSummary.of([chat('María', 'Ayer')]).spoken(), 'Tienes mensajes sin leer de un chat: María.');
     });
 
-    test('varios: cuántos chats y sus nombres, con "y" al final y sin cifras de mensajes', () {
-      final s = UnreadSummary.of([
+    test('varios: sin cifras de mensajes y con "y" al final', () {
+      final text = UnreadSummary.of([
         chat('María', '18:10', 2),
         chat('Grupo Familia', '16:00', 5),
         chat('Pedro', '09:00', 1),
-      ], now);
-      final text = s.spoken();
-      expect(text, 'Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro.');
-      expect(text, isNot(contains('mensaje,')));
+      ]).spoken();
+      expect(text, 'Tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro.');
       expect(text, isNot(contains('5 mensajes')));
     });
 
     test('dos chats', () {
-      expect(UnreadSummary.of([chat('María', '18:10'), chat('Pedro', '09:00')], now).spoken(),
-          'Hoy tienes mensajes sin leer de 2 chats: María y Pedro.');
+      expect(UnreadSummary.of([chat('María', '18:10'), chat('Pedro', 'Ayer')]).spoken(),
+          'Tienes mensajes sin leer de 2 chats: María y Pedro.');
     });
 
     test('más de 5: dice cuántos hay y nombra los 5 más recientes', () {
-      final s = UnreadSummary.of([for (var i = 1; i <= 8; i++) chat('Chat $i', '10:0$i')], now);
-      expect(s.today, hasLength(8));
+      final s = UnreadSummary.of([for (var i = 1; i <= 8; i++) chat('Chat $i', i < 3 ? '10:0$i' : 'Ayer')]);
+      expect(s.chats, hasLength(8));
       final text = s.spoken();
-      expect(text, 'Hoy tienes mensajes sin leer de 8 chats. '
-          'Los más recientes son: Chat 1, Chat 2, Chat 3, Chat 4 y Chat 5.');
+      expect(text, 'Tienes mensajes sin leer de 8 chats. Los más recientes son: Chat 1, Chat 2, Chat 3, Chat 4 y Chat 5.');
       expect(text, isNot(contains('Chat 6')));
     });
 
-    test('para en los de días anteriores: no se cuentan como de hoy', () {
-      final s = UnreadSummary.of([chat('A', '10:00'), chat('B', 'Ayer'), chat('C', '08:00')], now);
-      // WhatsApp ordena por reciente: una fila de ayer separa hoy del resto, y los de hoy son los de hora
-      expect(s.today.map((c) => c.name), ['A', 'C']);
-      expect(s.earlierCount, 1);
-    });
-
-    test('si no se supo el día de ninguno, no afirma "hoy"', () {
-      final s = UnreadSummary.of([chat('María', '昨天'), chat('Pedro', '?')], now);
-      expect(s.spoken(), 'Tienes mensajes sin leer, pero no he podido saber de qué día son.');
-    });
-
-    test('si la lectura se cortó por el límite, avisa de que puede haber más', () {
-      final s = UnreadSummary.of([chat('María', '10:00', 1), chat('Pedro', '09:00', 1)], now);
-      expect(s.spoken(lookedAtAll: false),
-          'Hoy tienes mensajes sin leer de al menos 2 chats: María y Pedro.');
-      expect(UnreadSummary.of([chat('María', '10:00')], now).spoken(lookedAtAll: false),
-          'Hoy tienes mensajes sin leer de al menos un chat: María.');
+    test('si la lectura se cortó por el límite, dice "al menos"', () {
+      expect(UnreadSummary.of([chat('María', '10:00'), chat('Pedro', '09:00')]).spoken(lookedAtAll: false),
+          'Tienes mensajes sin leer de al menos 2 chats: María y Pedro.');
+      expect(UnreadSummary.of([chat('María', '10:00')]).spoken(lookedAtAll: false),
+          'Tienes mensajes sin leer de al menos un chat: María.');
     });
 
     test('los nombres se dicen sin emojis ni símbolos', () {

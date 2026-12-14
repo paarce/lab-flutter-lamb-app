@@ -9,6 +9,11 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💬 Chats sin leer: de cualquier día, y más formas de pedirlo (Funcionalidad 14)
+- **Nombra todos los chats sin leer, sean de hoy, de ayer o de antes.** Antes solo contaba los de hoy y, con mensajes de ayer sin leer, decía *"No tienes mensajes sin leer de hoy"* sin nombrar a nadie. Era un error: el BACKLOG ya decía *"los 5 más recientes, sin filtro por día"*. Ahora: *"Tienes mensajes sin leer de 3 chats: Ana, Beto y Carla."*
+- **Más formas de pedirlo:** "revisa mis WhatsApps sin leer" no se reconocía ("WhatsApps" en plural, y "revisa"). Ahora vale "sin leer" / "no leídos" / "por leer" junto a cualquier palabra de WhatsApp (whatsapp, wasap, güasap, mensajes, chats, grupos...) en cualquier orden, y "revisa / mira / comprueba / chequea mis whatsapps, mensajes o chats"
+- La lógica de "es de hoy" (`ChatDayParser`) se conserva, sin usar en el resumen, por si "Ponme al día" la necesita
+
 ### 🔒 WhatsApp siempre queda en el filtro "Todos" (Funcionalidad 14)
 - **Auditoría** del lector: había 7 caminos (tiempo agotado, error, WhatsApp que se va de delante, lista desplazada que esconde los filtros, restauración sin comprobar, "ya estaba puesto", muerte del proceso) en los que WhatsApp podía quedar con "No leídos" puesto. Ahora **toda salida pasa por una fase de restauración** que elige "Todos" y **comprueba** que quedó (reintenta hasta 30 veces, sube la lista, vuelve a abrir WhatsApp, va a la pestaña Chats)
 - **Marca persistente** `filter_dirty`: se anota antes de tocar un filtro y se borra solo al verificar "Todos"; si lamb muere a mitad, se arregla la próxima vez
@@ -18,10 +23,10 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ### 💬 Chats de WhatsApp sin leer (Funcionalidad 14)
 - Nueva opción **3 → 3 Chats sin leer** (al final de WhatsApp: no mueve ningún número) y por voz: "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes"
-- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes **de hoy**, **cuántos chats y sus nombres, sin contar los mensajes de cada uno** (era demasiado largo; máximo 5 nombres): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."*
+- Abre WhatsApp, pulsa el filtro **No leídos** con el servicio de accesibilidad, lee la lista, **quita el filtro**, vuelve a lamb y dice de qué chats son los mensajes sin leer, **cuántos chats y sus nombres, sin contar los mensajes de cada uno** (era demasiado largo; máximo 5 nombres): *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."*
 - **Avisos de voz antes** (*"Voy a abrir WhatsApp... No toques el teléfono"*) **y después**. El de antes se espera a que acabe para que el resultado no lo corte
 - **Solo toma el nombre, la hora y el número de mensajes** de cada fila: nunca el texto de los mensajes. Los nombres se dicen sin emojis. El registro de la app no guarda nombres
-- "De hoy": WhatsApp pone la hora en los chats de hoy y "Ayer", el día de la semana o la fecha en los demás. Si no reconoce el formato (otro idioma), no afirma "hoy"
+- ~~"De hoy"~~ **Sustituido (15 dic 2026):** se nombran todos los chats sin leer, sin filtrar por día
 - Errores con mensaje propio: WhatsApp sin configurar, teléfono bloqueado, sin accesibilidad, sin WhatsApp, filtro no encontrado
 - Funciona sin internet (solo lee la pantalla de WhatsApp)
 - **Diagnóstico:** la estructura de la pantalla de WhatsApp se deja en `adb logcat -s WhatsAppUnread` con los textos tapados

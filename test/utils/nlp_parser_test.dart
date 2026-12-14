@@ -459,6 +459,17 @@ void main() {
       'alguien me ha escrito',
       'tengo mensajes',
       'los grupos no leídos',
+      // lo que se dijo de verdad
+      'revisa mis whatsapps sin leer',
+      'revisa mis whatsapp sin leer',
+      'revisa mis whatsapps',
+      'mira mis mensajes',
+      'comprueba los chats',
+      'qué whatsapps tengo sin leer',
+      'dime los whatsapp no leídos',
+      'tengo algo sin leer en whatsapp',
+      'los guasaps sin leer',
+      'chequea mis whatsapps',
     ]) {
       test('"$phrase" → chats sin leer', () {
         expect(NLPParser.parse(phrase).type, CommandType.whatsAppUnread);
@@ -477,6 +488,12 @@ void main() {
         expect(NLPParser.parse(phrase).type, CommandType.openWhatsAppAll);
       });
     }
+
+    test('"sin leer" sin nada de WhatsApp no es este comando', () {
+      expect(NLPParser.parse('tengo la factura sin leer').type, isNot(CommandType.whatsAppUnread));
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('abre whatsapp todos').type, CommandType.openWhatsAppAll);
+    });
 
     test('no roba otros comandos de WhatsApp', () {
       expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);

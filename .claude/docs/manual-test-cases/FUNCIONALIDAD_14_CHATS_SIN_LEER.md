@@ -6,21 +6,21 @@ WhatsApp, pulsa "No leídos", lee el chat (nombre, hora, número), vuelve a eleg
 Si algo falla, el diagnóstico (sección D) dice qué ve realmente.
 
 Qué hace: abre WhatsApp, pulsa el filtro **No leídos**, lee de cada fila **solo el nombre, la hora y el número de
-mensajes** (nunca el texto de los mensajes), quita el filtro, vuelve a lamb y dice los chats **de hoy** (máximo 5).
+mensajes** (nunca el texto de los mensajes), quita el filtro, vuelve a lamb y dice **todos los chats sin leer, sean de hoy, de ayer o de antes** (cuántos y los 5 primeros nombres).
 Funciona sin internet (solo lee la pantalla). Necesita el teléfono **desbloqueado** y el permiso de accesibilidad.
 
 ## A. Lectura (con una cuenta de WhatsApp con chats)
 
-Preparación: que 2 o 3 chats (uno de ellos un grupo) tengan mensajes sin leer de hoy, y otro de ayer o antes.
+Preparación: que 2 o 3 chats (uno de ellos un grupo) tengan mensajes sin leer, de **días distintos**: hoy, ayer y antes de ayer.
 
 | # | P | Caso | Pasos | Resultado esperado |
 |---|---|------|-------|--------------------|
-| A1 | P0 | Funciona | Menú 3 → 3 **Chats sin leer** | *"Voy a abrir WhatsApp para mirar los chats sin leer. No toques el teléfono: tardo unos segundos."*; se ve WhatsApp con el filtro **No leídos**; vuelve a lamb y dice *"Ya he terminado. Hoy tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."* (cuántos chats y sus nombres; **no** dice cuántos mensajes tiene cada uno) |
-| A2 | P0 | Solo los de hoy | Con un chat sin leer de ayer | No se nombra; si solo hay de otros días: *"No tienes mensajes sin leer de hoy en WhatsApp. Tienes algunos de días anteriores."* |
+| A1 | P0 | Funciona | Menú 3 → 3 **Chats sin leer** | *"Voy a abrir WhatsApp para mirar los chats sin leer. No toques el teléfono: tardo unos segundos."*; se ve WhatsApp con el filtro **No leídos**; vuelve a lamb y dice *"Ya he terminado. Tienes mensajes sin leer de 3 chats: María, Grupo Familia y Pedro."* (cuántos chats y sus nombres; **no** dice cuántos mensajes tiene cada uno) |
+| A2 | P0 | De cualquier día | Con chats sin leer de hoy, de ayer y de antes de ayer | **Nombra todos**, no solo los de hoy: *"Tienes mensajes sin leer de 3 chats: Ana, Beto y Carla."* Si solo hay de ayer, también los nombra (antes decía *"No tienes mensajes sin leer de hoy"*) |
 | A3 | P0 | No lee mensajes | Escucha la frase | Dice nombres y números, **nunca** el contenido de ningún mensaje |
-| A4 | P0 | Por voz | "chats sin leer", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes" | Lo mismo que A1 |
+| A4 | P0 | Por voz | "chats sin leer", "revisa mis WhatsApps sin leer", "revisa mis whatsapps", "dime los mensajes sin leer", "quién me ha escrito", "tengo mensajes" | Lo mismo que A1 |
 | A5 | P1 | Ninguno | Sin mensajes sin leer | *"Ya he terminado. No tienes mensajes sin leer en WhatsApp."* (y vuelve a lamb) |
-| A6 | P1 | Más de 5 | Con 7 chats sin leer de hoy | *"Hoy tienes mensajes sin leer de 7 chats. Los más recientes son: ..."* y nombra solo 5 |
+| A6 | P1 | Más de 5 | Con 7 chats sin leer | *"Tienes mensajes sin leer de 7 chats. Los más recientes son: ..."* y nombra solo 5 |
 | A7 | P1 | Grupos con emojis | Un grupo "Familia 👨‍👩‍👧 ❤️" | Dice "Familia", sin deletrear los emojis |
 | A8 | P0 | Deja WhatsApp como estaba | Después de la lectura, abre WhatsApp | El filtro **Todos** vuelve a estar seleccionado (verificado). Son botones de opción: se vuelve a "Todos", no se "desmarca" No leídos |
 | A9 | P0 | Sin internet | Modo avión → A1 | Funciona igual (lee lo que WhatsApp tenga en pantalla) |

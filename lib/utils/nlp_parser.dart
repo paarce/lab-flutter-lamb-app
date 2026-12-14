@@ -286,13 +286,24 @@ class NLPParser {
 
   /// "chats sin leer", "mensajes sin leer de WhatsApp", "quién me ha escrito" (Funcionalidad 14)
   static final _whatsAppUnreadPattern = RegExp(
-    r'(?:mensajes?|chats?|conversaciones|grupos?|whatsapp)\s+(?:sin\s+leer|no\s+le[ií]dos?|pendientes)'
-    r'|sin\s+leer\s+(?:en|de|del)\s+whatsapp'
-    r'|qui[eé]n(?:es)?\s+me\s+(?:ha|han)\s+escrito'
+    r'qui[eé]n(?:es)?\s+me\s+(?:ha|han)\s+escrito'
     r'|alguien\s+me\s+(?:ha\s+)?escrito'
     r'|tengo\s+(?:algún\s+)?mensaje'
-    r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)',
+    r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)'
+    // "revisa mis whatsapps", "mira los chats", "comprueba mis mensajes"
+    r'|(?:revisa|revisar|mira|mirar|comprueba|comprobar|chequea|chequear)\w*\s+'
+    r'(?:mis\s+|los\s+|las\s+|el\s+)?(?:whats?apps?|wasaps?|guasaps?|g[uü]asaps?|mensajes|chats|conversaciones)',
   );
+
+  /// "sin leer" / "no leídos" / "por leer": junto a cualquier palabra de WhatsApp, en el orden que sea
+  /// ("revisa mis WhatsApps sin leer", "qué chats tengo sin leer", "los no leídos de whatsapp")
+  static final _unreadWord = RegExp(r'sin\s+leer|no\s+le[ií]d[oa]s?|por\s+leer|pendientes?\s+de\s+leer');
+  static final _whatsAppContext =
+      RegExp(r'whats?app|wasap|g[uü]asap|watsap|mensajes?|chats?|conversaci|grupos?');
+
+  static bool _isWhatsAppUnread(String normalized) =>
+      (_unreadWord.hasMatch(normalized) && _whatsAppContext.hasMatch(normalized)) ||
+      _whatsAppUnreadPattern.hasMatch(normalized);
 
   /// "actualiza la app", "instala la actualización", "pon la versión nueva"
   static final _installAppUpdatePattern = RegExp(
@@ -444,7 +455,7 @@ class NLPParser {
 
     // Prioridad 0a: chats de WhatsApp sin leer. Antes que "WhatsApp" a secas (que
     // abre la aplicación) y que cancelar.
-    if (_whatsAppUnreadPattern.hasMatch(normalized)) {
+    if (_isWhatsAppUnread(normalized)) {
       return VoiceCommand.now(
         type: CommandType.whatsAppUnread,
         originalText: recognizedText,

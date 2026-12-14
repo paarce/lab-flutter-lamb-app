@@ -68,7 +68,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(flutterTtsChannel, null);
   });
 
-  test('avisa antes (no tocar el teléfono) y después con los chats de hoy', () async {
+  test('avisa antes (no tocar el teléfono) y después con todos los chats sin leer', () async {
     unread.reading = const WhatsAppUnreadReading(WhatsAppUnreadResult.ok, [
       UnreadChat(name: 'María', whenText: '18:10', count: 2),
       UnreadChat(name: 'Grupo Familia', whenText: '16:00', count: 5),
@@ -81,7 +81,7 @@ void main() {
     expect(tts.spoken.first, contains('Voy a abrir WhatsApp'));
     expect(tts.spoken.first, contains('No toques el teléfono'));
     expect(tts.spoken.last,
-        'Ya he terminado. Hoy tienes mensajes sin leer de 2 chats: María y Grupo Familia.');
+        'Ya he terminado. Tienes mensajes sin leer de 3 chats: María, Grupo Familia y Luis.');
     expect(provider.lastResponse, tts.spoken.last);
     expect(provider.state, VoiceCommandState.idle);
   });
@@ -122,7 +122,7 @@ void main() {
         false,
       );
       await provider.runCommand(CommandType.whatsAppUnread);
-      expect(tts.spoken.last, contains('Hoy tienes mensajes sin leer de un chat: María.'));
+      expect(tts.spoken.last, contains('Tienes mensajes sin leer de un chat: María.'));
       expect(tts.spoken.last, contains('no he podido dejar WhatsApp mostrando todos los chats'));
       expect(tts.spoken.last, contains('abre WhatsApp todos'));
     });

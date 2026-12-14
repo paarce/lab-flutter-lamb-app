@@ -597,7 +597,7 @@ class VoiceCommandProvider extends ChangeNotifier {
       final String text;
       switch (reading.result) {
         case WhatsAppUnreadResult.ok:
-          final summary = UnreadSummary.of(reading.chats, _now());
+          final summary = UnreadSummary.of(reading.chats);
           text = 'Ya he terminado. ${summary.spoken(lookedAtAll: reading.chats.length < 12)}';
         case WhatsAppUnreadResult.serviceOff:
           text = 'Para hacer esto necesito el permiso de accesibilidad. '
