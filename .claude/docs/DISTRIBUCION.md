@@ -67,6 +67,7 @@ y la instalación la hará quien ayuda (familiar), no el usuario mayor.
 | 1.0.0+4 | 10 dic 2026 | Primera versión: menú numerado, WhatsApp, lector de fotos |
 | 1.0.0+5 | 14 dic 2026 | Salud (cámara guiada, informes, recetas y medicinas, con y sin internet), buscar en YouTube, "Ponme al día", reiniciar datos móviles, voz sin internet. **Cambian números del menú** (Asistencia y Configuración). APK de 128 MB (+30 MB por el reconocimiento de texto). Primera prueba real de **actualización** |
 | 1.0.0+6 | 14 dic 2026 | **Actualizar desde lamb** (menú 4 → 7, "busca actualizaciones" / "actualiza la app"). Primera versión con la función: la +5 → +6 hay que hacerla con App Tester; desde la +6 ya puede hacerse desde lamb. Sin "Chats sin leer" (#23) |
+| 1.0.0+7 | 24 dic 2026 | Todo `main`: **chats de WhatsApp sin leer** (3 → 3, siempre deja el filtro "Todos"; 3 → 4 "WhatsApp con todos los chats"), **abrir opciones del menú por número con la voz**, compartir pantalla cierra la sesión al salir con atrás. Primera versión que se puede instalar **desde lamb** (4 → 7) desde la +6 |
 
 Se publicó desde `main` con `scripts/release.sh --group family --notes "..."` (con los tests; ya no hace
 falta `--skip-tests`). No incluye "Chats sin leer" (PR #23: la lectura de WhatsApp no está verificada).
