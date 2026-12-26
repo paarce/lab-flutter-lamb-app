@@ -9,6 +9,12 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🍎 iOS vuelve a compilar (Swift Package Manager activado)
+- **Problema:** desde que Salud usa ML Kit (reconocimiento de texto sin internet), `flutter build ios` fallaba: `google_mlkit_commons` y `google_mlkit_text_recognition` **solo** admiten Swift Package Manager y el `pubspec.yaml` lo tenía desactivado. Android no se veía afectado
+- **Arreglo:** `enable-swift-package-manager: true`. Xcode añade la integración al proyecto (`project.pbxproj`, esquema `Runner`, `Package.resolved`). `flutter_tts` y `mic_stream` siguen con CocoaPods y conviven. Compila en iPhone 15 Pro (iOS 27) y se instala; la primera compilación descarga ~1.5 GB
+- Firebase **no está configurado para iOS** (`firebase_options.dart` lanza error y la app sigue sin Firebase): ahí no funcionan compartir pantalla ni el registro de uso. Distribuir en iOS: ver `DISTRIBUCION.md` § iOS
+
+
 ### 🖱️ Control remoto desde el navegador: botones del teléfono, deslizar y mantener pulsado
 - **Barra de botones bajo el vídeo:** **Atrás**, **Inicio**, **Recientes**, **Notificaciones**, **Bajar volumen** y **Subir volumen** (volumen de medios, un escalón, con la barra de volumen de Android a la vista), como los del propio teléfono (el servicio de accesibilidad pulsa la acción global de Android). Antes quien ayudaba solo podía tocar la pantalla y no había forma de volver atrás o ir al inicio
 - **Deslizar:** arrastrar sobre el vídeo (ratón o dedo) hace el mismo deslizamiento en el teléfono, con la misma velocidad; sirve para desplazar listas, cambiar de página o bajar el aviso. **La rueda del ratón** (o el trackpad) desplaza el teléfono, un cuarto de pantalla por cada giro
