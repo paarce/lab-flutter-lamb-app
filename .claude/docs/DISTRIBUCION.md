@@ -162,3 +162,14 @@ Hipótesis a verificar con una segunda versión:
 3. Registrar la app iOS en Firebase (`flutterfire configure`): crea `GoogleService-Info.plist` y completa `firebase_options.dart`.
 4. `flutter build ipa --export-method ad-hoc` y `firebase appdistribution:distribute build/ios/ipa/*.ipa --app <ID de la app iOS> --groups family --release-notes "..."`.
 La alternativa es **TestFlight** (también requiere la cuenta de pago, sin UDIDs).
+
+
+## Web (visor de quien ayuda): publicar
+
+URL: **https://lamb-dev-36c91.web.app** (Firebase Hosting del proyecto `lamb-dev-36c91`). Desplegada por primera vez el 26 dic 2026 (antes respondía "Site Not Found"; el `.firebaserc` apuntaba a un proyecto de ejemplo y ya apunta al real).
+
+```bash
+flutter build web --release --target lib/main_web.dart
+firebase deploy --only hosting
+```
+Es público: cualquiera puede abrir la página, pero solo se conecta con el código de una sesión que el móvil haya generado. Los botones del control remoto (Atrás, Inicio...) solo funcionan con un móvil que lleve la versión +8 o posterior.
