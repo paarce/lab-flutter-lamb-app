@@ -14,6 +14,11 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **Arreglo:** `enable-swift-package-manager: true`. Xcode añade la integración al proyecto (`project.pbxproj`, esquema `Runner`, `Package.resolved`). `flutter_tts` y `mic_stream` siguen con CocoaPods y conviven. Compila (`--release`) y **abre** en iPhone 15 Pro (iOS 27); la *debug* se cierra al abrir (Firestore, ver `DISTRIBUCION.md`); la primera compilación descarga ~1.5 GB
 - Firebase **no está configurado para iOS** (`firebase_options.dart` lanza error y la app sigue sin Firebase): ahí no funcionan compartir pantalla ni el registro de uso. Distribuir en iOS: ver `DISTRIBUCION.md` § iOS
 
+### 🟠 Icono nuevo de la app
+- **Una "L" blanca gruesa con ondas de sonido sobre naranja intenso `#FF6D00`**: llamativo, de alto contraste (muy legible aunque se vea poco) y con la idea de "lamb + voz"
+- **Android:** icono adaptable (fondo naranja + "L" en la zona segura, así lo recorta bien cada fabricante: círculo, cuadrado redondeado...), **icono monocromo** para los iconos temáticos de Android 13+ y el clásico de siempre para Android 7. **iOS:** todos los tamaños, sin transparencia. **Web:** iconos de la página, `maskable`, favicon (64 px) y color del tema del navegador naranja
+- Los dibujos originales (SVG) y cómo regenerar los PNG están en `design/app_icon/`
+- Verificado en el Samsung (adaptable, bien centrado y recortado) y en el iPhone. Sin ver: el icono temático monocromo de Android 13+ y la ficha de Firebase App Distribution
 
 ### 🖱️ Control remoto desde el navegador: botones del teléfono, deslizar y mantener pulsado
 - **Barra de botones bajo el vídeo:** **Atrás**, **Inicio**, **Recientes**, **Notificaciones**, **Bajar volumen** y **Subir volumen** (volumen de medios, un escalón, con la barra de volumen de Android a la vista), como los del propio teléfono (el servicio de accesibilidad pulsa la acción global de Android). Antes quien ayudaba solo podía tocar la pantalla y no había forma de volver atrás o ir al inicio
