@@ -7,6 +7,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../errors/app_error.dart';
 import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
+import '../models/remote_command.dart';
 import '../models/remote_session.dart';
 import '../services/firebase_signaling_service.dart';
 import '../services/webrtc_client_service.dart';
@@ -217,12 +218,16 @@ class RemoteViewerProvider extends ChangeNotifier {
   ///
   /// [normalizedX] X coordinate normalized to 0.0-1.0
   /// [normalizedY] Y coordinate normalized to 0.0-1.0
-  Future<void> sendTouch(double normalizedX, double normalizedY) async {
+  Future<void> sendTouch(double normalizedX, double normalizedY) =>
+      sendCommand(RemoteTap(normalizedX, normalizedY));
+
+  /// Sends a tap, long press, swipe or phone button (back, home...) to the host
+  Future<void> sendCommand(RemoteCommand command) async {
     try {
-      await _webrtcService.sendTouchEvent(normalizedX, normalizedY);
+      await _webrtcService.sendCommand(command);
     } catch (e) {
       developer.log(
-        'Failed to send touch',
+        'Failed to send remote command',
         name: 'RemoteViewerProvider',
         error: e,
       );

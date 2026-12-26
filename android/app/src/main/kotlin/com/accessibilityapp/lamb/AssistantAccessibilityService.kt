@@ -332,4 +332,61 @@ class AssistantAccessibilityService : AccessibilityService() {
             return false
         }
     }
+
+    /**
+     * Long press (touch and hold) at the given coordinates.
+     * Android opens context menus / selection mode after ~500 ms, so we hold 700 ms.
+     */
+    fun simulateLongPress(x: Float, y: Float): Boolean = dispatchStroke(x, y, x, y, 700, "long press")
+
+    /**
+     * Swipe / scroll gesture from (x1, y1) to (x2, y2).
+     *
+     * @param durationMs time the finger takes; short = flick, long = slow drag
+     */
+    fun simulateSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
+        dispatchStroke(x1, y1, x2, y2, durationMs, "swipe")
+
+    private fun dispatchStroke(
+        x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long, what: String
+    ): Boolean {
+        Log.d(TAG, "Simulating $what ($x1, $y1) -> ($x2, $y2) in ${durationMs}ms")
+        return try {
+            val path = Path().apply {
+                moveTo(x1, y1)
+                // A zero-length lineTo is rejected by some devices: only draw it when moving
+                if (x1 != x2 || y1 != y2) lineTo(x2, y2)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(50, 5000)))
+                .build()
+            dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCancelled(gestureDescription: GestureDescription) {
+                    Log.w(TAG, "$what gesture was cancelled")
+                }
+            }, null)
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception while dispatching $what", e)
+            false
+        }
+    }
+
+    /**
+     * Phone buttons the person helping can press from the browser.
+     * Only these names are accepted; anything else returns false.
+     */
+    fun performRemoteButton(name: String): Boolean {
+        val action = when (name) {
+            "back" -> GLOBAL_ACTION_BACK
+            "home" -> GLOBAL_ACTION_HOME
+            "recents" -> GLOBAL_ACTION_RECENTS
+            "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+            else -> {
+                Log.w(TAG, "Unknown remote button: $name")
+                return false
+            }
+        }
+        Log.d(TAG, "Remote button: $name")
+        return performGlobalAction(action)
+    }
 }

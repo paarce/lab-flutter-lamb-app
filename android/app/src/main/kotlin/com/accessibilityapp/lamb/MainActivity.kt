@@ -164,6 +164,39 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "simulateLongPress", "simulateSwipe", "performRemoteButton" -> {
+                    val service = AssistantAccessibilityService.getInstance()
+                    if (service == null) {
+                        result.error(
+                            "PERMISSION_DENIED",
+                            "Accessibility service is not enabled. Please enable it in Settings.",
+                            null
+                        )
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val ok = when (call.method) {
+                            "simulateLongPress" -> service.simulateLongPress(
+                                call.argument<Double>("x")!!.toFloat(),
+                                call.argument<Double>("y")!!.toFloat()
+                            )
+                            "simulateSwipe" -> service.simulateSwipe(
+                                call.argument<Double>("x1")!!.toFloat(),
+                                call.argument<Double>("y1")!!.toFloat(),
+                                call.argument<Double>("x2")!!.toFloat(),
+                                call.argument<Double>("y2")!!.toFloat(),
+                                (call.argument<Int>("durationMs") ?: 300).toLong()
+                            )
+                            else -> service.performRemoteButton(call.argument<String>("name") ?: "")
+                        }
+                        if (ok) result.success(null)
+                        else result.error("REMOTE_ACTION_FAILED", "${call.method} was not performed", null)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed ${call.method}", e)
+                        result.error("REMOTE_ACTION_FAILED", "${call.method} failed: ${e.message}", null)
+                    }
+                }
+
                 "openAccessibilitySettings" -> {
                     try {
                         Log.d(TAG, "Opening accessibility settings")

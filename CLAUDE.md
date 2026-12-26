@@ -589,7 +589,9 @@ Esta app ayuda a adultos mayores con baja visión a usar WhatsApp
 mediante comandos de voz.
 
 Permisos:
-- Accesibilidad: Toques del familiar durante la ayuda a distancia y aceptar
+- Accesibilidad: Toques, deslizamientos, pulsaciones largas y los botones
+  Atrás, Inicio, Recientes y Notificaciones que hace el familiar durante la
+  ayuda a distancia, y aceptar
   por el usuario el aviso "Compartir pantalla" (solo unos segundos después
   de que lo pida, y solo el aviso de esta app) y reiniciar los datos
   móviles cuando el usuario lo pide (pulsa su icono en el panel rápido)

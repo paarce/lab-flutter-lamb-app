@@ -9,6 +9,15 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🖱️ Control remoto desde el navegador: botones del teléfono, deslizar y mantener pulsado
+- **Barra de botones bajo el vídeo:** **Atrás**, **Inicio**, **Recientes** y **Notificaciones**, como los del propio teléfono (el servicio de accesibilidad pulsa la acción global de Android). Antes quien ayudaba solo podía tocar la pantalla y no había forma de volver atrás o ir al inicio
+- **Deslizar:** arrastrar sobre el vídeo (ratón o dedo) hace el mismo deslizamiento en el teléfono, con la misma velocidad; sirve para desplazar listas, cambiar de página o bajar el aviso. **La rueda del ratón** (o el trackpad) desplaza el teléfono, un cuarto de pantalla por cada giro
+- **Mantener pulsado** sobre el vídeo = pulsación larga en el teléfono (menús, seleccionar texto, mover iconos)
+- El toque ahora se envía al **soltar** (antes al apoyar) para poder distinguirlo de un arrastre
+- El mensaje del canal de datos pasa a `RemoteCommand` (`tap`, `long_press`, `swipe`, `button`): el teléfono **solo ejecuta** esos cuatro tipos, con posiciones entre 0 y 1 y los cuatro botones de la lista (nada de apagar, bloquear ni captura de pantalla). Lo demás se ignora
+- Casos manuales en `manual-test-cases/CONTROL_REMOTO_BOTONES.md`. Sin verificar con un teléfono real todavía
+
+
 ### 🎙️ Abrir opciones del menú por su número, con la voz
 - **"Abre la opción 4", "opción 4, 1"** y variantes: "opción cuatro uno", "la segunda opción", "abre el 4 y luego el 1", "pulsa la 2". Hasta tres niveles (categoría, opción, botón). También entiende cuando el reconocedor junta los números ("opción 41")
 - **Depende de dónde estés:** en el **menú principal**, el primer número abre esa categoría y los siguientes pulsan lo de dentro; **dentro de una categoría**, el primer número es una opción de esa categoría y el segundo, un botón (en las filas de dos botones, como Bajar / Subir). Antes no existía el comando
