@@ -3,7 +3,11 @@ package com.accessibilityapp.lamb
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.graphics.Path
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import android.os.Handler
 import android.os.Looper
@@ -331,5 +335,126 @@ class AssistantAccessibilityService : AccessibilityService() {
             Log.e(TAG, "Exception while simulating tap at ($x, $y)", e)
             return false
         }
+    }
+
+    /**
+     * Long press (touch and hold) at the given coordinates.
+     * Android opens context menus / selection mode after ~500 ms, so we hold 700 ms.
+     */
+    fun simulateLongPress(x: Float, y: Float): Boolean = dispatchStroke(x, y, x, y, 700, "long press")
+
+    /**
+     * Swipe / scroll gesture from (x1, y1) to (x2, y2).
+     *
+     * @param durationMs time the finger takes; short = flick, long = slow drag
+     */
+    fun simulateSwipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
+        dispatchStroke(x1, y1, x2, y2, durationMs, "swipe")
+
+    private fun dispatchStroke(
+        x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long, what: String
+    ): Boolean {
+        Log.d(TAG, "Simulating $what ($x1, $y1) -> ($x2, $y2) in ${durationMs}ms")
+        return try {
+            val path = Path().apply {
+                moveTo(x1, y1)
+                // A zero-length lineTo is rejected by some devices: only draw it when moving
+                if (x1 != x2 || y1 != y2) lineTo(x2, y2)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(50, 5000)))
+                .build()
+            dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCancelled(gestureDescription: GestureDescription) {
+                    Log.w(TAG, "$what gesture was cancelled")
+                }
+            }, null)
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception while dispatching $what", e)
+            false
+        }
+    }
+
+    /**
+     * Phone buttons the person helping can press from the browser.
+     * Only these names are accepted; anything else returns false.
+     */
+    fun performRemoteButton(name: String): Boolean {
+        val action = when (name) {
+            "back" -> GLOBAL_ACTION_BACK
+            "home" -> GLOBAL_ACTION_HOME
+            "recents" -> GLOBAL_ACTION_RECENTS
+            "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+            "volume_up" -> return adjustVolume(AudioManager.ADJUST_RAISE)
+            "volume_down" -> return adjustVolume(AudioManager.ADJUST_LOWER)
+            else -> {
+                Log.w(TAG, "Unknown remote button: $name")
+                return false
+            }
+        }
+        Log.d(TAG, "Remote button: $name")
+        return performGlobalAction(action)
+    }
+
+    /** Media volume one step, showing Android's volume bar so the user sees it. */
+    private fun adjustVolume(direction: Int): Boolean = try {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+        true
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to adjust volume", e)
+        false
+    }
+
+    private fun focusedField(): AccessibilityNodeInfo? {
+        val field = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        return if (field != null && field.isEditable) field else null
+    }
+
+    /**
+     * Writes [text] in the text field that has the cursor.
+     * [replace]: change the whole field; otherwise insert where the cursor is.
+     * The text itself is never logged (it may be private).
+     */
+    fun typeText(text: String, replace: Boolean): Boolean {
+        val field = focusedField() ?: run {
+            Log.w(TAG, "Remote text: no text field has the cursor")
+            return false
+        }
+        val hint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && field.isShowingHintText
+        val current = if (hint) "" else field.text?.toString() ?: ""
+
+        val newText: String
+        val cursor: Int
+        if (replace) {
+            newText = text
+            cursor = text.length
+        } else {
+            val s = field.textSelectionStart.takeIf { it >= 0 } ?: current.length
+            val e = field.textSelectionEnd.takeIf { it >= 0 } ?: s
+            val from = minOf(s, e).coerceIn(0, current.length)
+            val to = maxOf(s, e).coerceIn(0, current.length)
+            newText = current.substring(0, from) + text + current.substring(to)
+            cursor = from + text.length
+        }
+
+        val setText = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, newText)
+        }
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setText)) return false
+
+        val selection = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+        }
+        field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+        return true
+    }
+
+    /** The keyboard's Enter key (search / send) in the field that has the cursor. */
+    fun pressEnter(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val field = focusedField() ?: return false
+        return field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
     }
 }

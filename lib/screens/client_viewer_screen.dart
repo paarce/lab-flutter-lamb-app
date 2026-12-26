@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:provider/provider.dart';
 
+import '../models/remote_command.dart';
 import '../providers/remote_viewer_provider.dart';
 import '../services/error_handler_service.dart';
 import 'client_connect_screen.dart';
@@ -10,7 +12,9 @@ import 'client_connect_screen.dart';
 ///
 /// Features:
 /// - RTCVideoRenderer for displaying remote stream
-/// - GestureDetector overlay for capturing taps
+/// - GestureDetector overlay: tap, long press and drag (swipe / scroll)
+/// - Mouse wheel scrolls the phone
+/// - Bottom bar with the phone buttons: Back, Home, Recents, Notifications
 /// - Touch coordinate normalization (0.0-1.0)
 /// - Connection status badge
 /// - Disconnect button
@@ -25,6 +29,17 @@ class ClientViewerScreen extends StatefulWidget {
 class _ClientViewerScreenState extends State<ClientViewerScreen> {
   final RTCVideoRenderer _renderer = RTCVideoRenderer();
   bool _rendererInitialized = false;
+
+  /// Area where the video is drawn (positions are measured inside it)
+  final GlobalKey _videoKey = GlobalKey();
+
+  Offset? _dragStart;
+  Offset? _dragLast;
+  final Stopwatch _dragTime = Stopwatch();
+  DateTime _lastWheel = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Smaller movements than this (in view pixels) are not a swipe
+  static const double _minSwipeDistance = 12;
 
   @override
   void initState() {
@@ -91,18 +106,35 @@ class _ClientViewerScreenState extends State<ClientViewerScreen> {
               _renderer.srcObject = provider.remoteStream;
             }
 
-            return Stack(
+            final stack = Stack(
+              key: _videoKey,
               children: [
-                // Video renderer (fullscreen)
+                // Video renderer (fills the area above the phone buttons)
                 if (_rendererInitialized && provider.remoteStream != null)
-                  GestureDetector(
-                    onTapDown: (details) => _handleTap(details, provider),
-                    child: SizedBox.expand(
-                      child: RTCVideoView(
-                        _renderer,
-                        objectFit:
-                            RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
-                        mirror: false,
+                  Listener(
+                    onPointerSignal: (event) => _handleWheel(event, provider),
+                    child: GestureDetector(
+                      onTapUp: (details) => _handleTap(details, provider),
+                      onLongPressStart: (details) =>
+                          _handleLongPress(details, provider),
+                      onPanStart: (details) {
+                        _dragStart = details.localPosition;
+                        _dragLast = details.localPosition;
+                        _dragTime
+                          ..reset()
+                          ..start();
+                      },
+                      onPanUpdate: (details) =>
+                          _dragLast = details.localPosition,
+                      onPanEnd: (_) => _handleDragEnd(provider),
+                      onPanCancel: _resetDrag,
+                      child: SizedBox.expand(
+                        child: RTCVideoView(
+                          _renderer,
+                          objectFit: RTCVideoViewObjectFit
+                              .RTCVideoViewObjectFitContain,
+                          mirror: false,
+                        ),
                       ),
                     ),
                   )
@@ -178,63 +210,98 @@ class _ClientViewerScreenState extends State<ClientViewerScreen> {
                   ),
               ],
             );
+
+            return Column(
+              children: [
+                Expanded(child: stack),
+                _PhoneButtonsBar(
+                  enabled: provider.status == RemoteViewerStatus.connected,
+                  onCommand: provider.sendCommand,
+                ),
+              ],
+            );
           },
         ),
       ),
     );
   }
 
+  /// Position (0..1 on the phone screen) of a point inside the video area
+  Offset? _normalize(Offset local, {bool clamp = false}) {
+    final box = _videoKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return normalizeOnVideo(
+      local: local,
+      viewSize: box.size,
+      videoSize: Size(
+        _renderer.videoWidth.toDouble(),
+        _renderer.videoHeight.toDouble(),
+      ),
+      clamp: clamp,
+    );
+  }
+
   /// Handles tap events on the video
-  void _handleTap(TapDownDetails details, RemoteViewerProvider provider) {
-    // Get video dimensions
-    final videoWidth = _renderer.videoWidth;
-    final videoHeight = _renderer.videoHeight;
+  void _handleTap(TapUpDetails details, RemoteViewerProvider provider) {
+    final point = _normalize(details.localPosition);
+    if (point == null) return;
+    provider.sendCommand(RemoteTap(point.dx, point.dy));
+  }
 
-    if (videoWidth == 0 || videoHeight == 0) {
-      return;
-    }
+  /// Touch and hold (context menus, selecting text, moving icons)
+  void _handleLongPress(
+    LongPressStartDetails details,
+    RemoteViewerProvider provider,
+  ) {
+    final point = _normalize(details.localPosition);
+    if (point == null) return;
+    provider.sendCommand(RemoteLongPress(point.dx, point.dy));
+  }
 
-    // Get render box to calculate normalized coordinates
-    final RenderBox renderBox = context.findRenderObject() as RenderBox;
-    final size = renderBox.size;
+  /// Drag with the finger or the mouse = swipe on the phone (scroll, pages...)
+  void _handleDragEnd(RemoteViewerProvider provider) {
+    final start = _dragStart;
+    final end = _dragLast;
+    final elapsed = _dragTime.elapsedMilliseconds;
+    _resetDrag();
+    if (start == null || end == null) return;
+    if ((end - start).distance < _minSwipeDistance) return;
 
-    // Calculate video display dimensions (accounting for aspect ratio)
-    final videoAspectRatio = videoWidth / videoHeight;
-    final screenAspectRatio = size.width / size.height;
+    final from = _normalize(start);
+    final to = _normalize(end, clamp: true);
+    if (from == null || to == null) return;
+    provider.sendCommand(RemoteSwipe.between(from, to, durationMs: elapsed));
+  }
 
-    double displayWidth, displayHeight;
-    double offsetX = 0, offsetY = 0;
+  void _resetDrag() {
+    _dragStart = null;
+    _dragLast = null;
+    _dragTime.stop();
+  }
 
-    if (screenAspectRatio > videoAspectRatio) {
-      // Screen is wider than video (letterbox on sides)
-      displayHeight = size.height;
-      displayWidth = displayHeight * videoAspectRatio;
-      offsetX = (size.width - displayWidth) / 2;
-    } else {
-      // Screen is taller than video (letterbox on top/bottom)
-      displayWidth = size.width;
-      displayHeight = displayWidth / videoAspectRatio;
-      offsetY = (size.height - displayHeight) / 2;
-    }
+  /// Mouse wheel / trackpad: scrolls the phone a quarter of the screen per
+  /// notch (at most 3 per second so the phone is not flooded).
+  void _handleWheel(PointerSignalEvent event, RemoteViewerProvider provider) {
+    if (event is! PointerScrollEvent) return;
+    final now = DateTime.now();
+    if (now.difference(_lastWheel).inMilliseconds < 300) return;
+    final center = _normalize(event.localPosition);
+    if (center == null) return;
+    _lastWheel = now;
 
-    // Adjust tap coordinates for video offset
-    final adjustedX = details.localPosition.dx - offsetX;
-    final adjustedY = details.localPosition.dy - offsetY;
-
-    // Check if tap is within video bounds
-    if (adjustedX < 0 ||
-        adjustedX > displayWidth ||
-        adjustedY < 0 ||
-        adjustedY > displayHeight) {
-      return;
-    }
-
-    // Normalize coordinates (0.0 - 1.0)
-    final normalizedX = adjustedX / displayWidth;
-    final normalizedY = adjustedY / displayHeight;
-
-    // Send touch event to host
-    provider.sendTouch(normalizedX, normalizedY);
+    // Wheel down = content goes up = the finger moves up
+    const step = 0.25;
+    final dy = event.scrollDelta.dy.sign * step;
+    final dx = event.scrollDelta.dx.sign * step;
+    final from = Offset(
+      (center.dx + dx / 2).clamp(0.05, 0.95),
+      (center.dy + dy / 2).clamp(0.05, 0.95),
+    );
+    final to = Offset(
+      (center.dx - dx / 2).clamp(0.05, 0.95),
+      (center.dy - dy / 2).clamp(0.05, 0.95),
+    );
+    provider.sendCommand(RemoteSwipe.between(from, to, durationMs: 250));
   }
 
   /// Disconnects from the session
@@ -273,6 +340,173 @@ class _ClientViewerScreenState extends State<ClientViewerScreen> {
     if (confirm == true) {
       await provider.disconnect();
     }
+  }
+}
+
+/// Bar with the phone's own buttons (Back, Home, Recents, Notifications,
+/// volume) and, when opened, a field to type text into the phone
+class _PhoneButtonsBar extends StatefulWidget {
+  final bool enabled;
+  final ValueChanged<RemoteCommand> onCommand;
+
+  const _PhoneButtonsBar({required this.enabled, required this.onCommand});
+
+  @override
+  State<_PhoneButtonsBar> createState() => _PhoneButtonsBarState();
+}
+
+class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
+  static const _icons = {
+    RemoteButton.back: Icons.arrow_back,
+    RemoteButton.home: Icons.circle_outlined,
+    RemoteButton.recents: Icons.crop_square,
+    RemoteButton.notifications: Icons.notifications_none,
+    RemoteButton.volumeDown: Icons.volume_down,
+    RemoteButton.volumeUp: Icons.volume_up,
+  };
+
+  final TextEditingController _text = TextEditingController();
+  bool _typing = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _write({required bool replace}) {
+    // "Reemplazar" con el cuadro vacío borra el campo del teléfono
+    if (_text.text.isEmpty && !replace) return;
+    widget.onCommand(RemoteText(_text.text, replace: replace));
+    if (!replace) _text.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.grey[900],
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_typing) _textRow(),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final button in RemoteButton.values)
+                _barButton(
+                  label: button.label,
+                  semantics: '${button.label} del teléfono',
+                  hint: 'Pulsa ${button.label} en el teléfono',
+                  icon: _icons[button]!,
+                  onPressed: () => widget.onCommand(RemotePress(button)),
+                ),
+              _barButton(
+                label: 'Escribir',
+                semantics: _typing
+                    ? 'Cerrar el cuadro para escribir en el teléfono'
+                    : 'Escribir en el teléfono',
+                hint: 'Abre un cuadro para escribir texto en el teléfono',
+                icon: Icons.keyboard,
+                selected: _typing,
+                onPressed: () => setState(() => _typing = !_typing),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textRow() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          SizedBox(
+            width: 360,
+            child: Semantics(
+              label: 'Texto para escribir en el teléfono',
+              textField: true,
+              child: TextField(
+                controller: _text,
+                enabled: widget.enabled,
+                maxLength: RemoteText.maxLength,
+                style: const TextStyle(fontSize: 20, color: Colors.white),
+                onSubmitted: (_) => _write(replace: false),
+                decoration: InputDecoration(
+                  hintText: 'Texto para el teléfono',
+                  hintStyle: TextStyle(fontSize: 20, color: Colors.grey[400]),
+                  helperText:
+                      'Antes toca el campo en la pantalla del teléfono',
+                  helperStyle: TextStyle(color: Colors.grey[400]),
+                  counterText: '',
+                  filled: true,
+                  fillColor: Colors.grey[850],
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ),
+          _barButton(
+            label: 'Insertar',
+            semantics: 'Insertar el texto en el teléfono',
+            hint: 'Escribe el texto donde está el cursor del teléfono',
+            icon: Icons.input,
+            onPressed: () => _write(replace: false),
+          ),
+          _barButton(
+            label: 'Reemplazar',
+            semantics: 'Reemplazar el texto del campo del teléfono',
+            hint: 'Cambia todo lo que hay en el campo; vacío lo borra',
+            icon: Icons.find_replace,
+            onPressed: () => _write(replace: true),
+          ),
+          _barButton(
+            label: 'Intro',
+            semantics: 'Pulsar Intro en el teléfono',
+            hint: 'Busca o envía lo escrito en el campo del teléfono',
+            icon: Icons.keyboard_return,
+            onPressed: () => widget.onCommand(const RemoteEnter()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barButton({
+    required String label,
+    required String semantics,
+    required String hint,
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool selected = false,
+  }) {
+    return Semantics(
+      label: semantics,
+      hint: hint,
+      button: true,
+      enabled: widget.enabled,
+      child: Tooltip(
+        message: semantics,
+        child: ElevatedButton.icon(
+          onPressed: widget.enabled ? onPressed : null,
+          icon: Icon(icon, size: 28),
+          label: Text(label, style: const TextStyle(fontSize: 18)),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 56),
+            backgroundColor:
+                selected ? Colors.blue[800] : Colors.blueGrey[700],
+            foregroundColor: Colors.white,
+          ),
+        ),
+      ),
+    );
   }
 }
 

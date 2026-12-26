@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../errors/app_error.dart';
 import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
+import '../models/remote_command.dart';
 import '../models/remote_session.dart';
 import 'error_handler_service.dart';
 import 'firebase_signaling_service.dart';
@@ -259,16 +259,20 @@ class WebRTCService {
   }
 
   /// Handles incoming messages on data channel
+  ///
+  /// Solo se ejecuta lo que [RemoteCommand.decode] reconoce (toque, pulsación
+  /// larga, deslizamiento y los botones de [RemoteButton]); lo demás se ignora.
   void _onDataChannelMessage(RTCDataChannelMessage message) {
     try {
-      final data = json.decode(message.text);
-
-      if (data['type'] == 'tap') {
-        final x = data['x'] as double;
-        final y = data['y'] as double;
-
-        _handleRemoteTap(x, y);
+      final command = RemoteCommand.decode(message.text);
+      if (command == null) {
+        developer.log(
+          'Ignoring unknown remote command',
+          name: 'WebRTCService',
+        );
+        return;
       }
+      _runRemoteCommand(command);
     } catch (e) {
       developer.log(
         'Failed to handle data channel message',
@@ -276,6 +280,63 @@ class WebRTCService {
         error: e,
       );
     }
+  }
+
+  Future<void> _runRemoteCommand(RemoteCommand command) async {
+    try {
+      switch (command) {
+        case RemoteTap(:final x, :final y):
+          await _handleRemoteTap(x, y);
+        case RemoteLongPress(:final x, :final y):
+          final p = await _toPixels(x, y);
+          await _platform.invokeMethod('simulateLongPress', p);
+        case RemoteSwipe(
+            :final x1,
+            :final y1,
+            :final x2,
+            :final y2,
+            :final durationMs
+          ):
+          final from = await _toPixels(x1, y1, suffix: '1');
+          final to = await _toPixels(x2, y2, suffix: '2');
+          await _platform.invokeMethod('simulateSwipe', {
+            ...from,
+            ...to,
+            'durationMs': durationMs,
+          });
+        case RemoteText(:final text, :final replace):
+          // El texto no se escribe en el registro: puede ser privado
+          await _platform.invokeMethod('typeRemoteText', {
+            'text': text,
+            'replace': replace,
+          });
+        case RemoteEnter():
+          await _platform.invokeMethod('pressRemoteEnter');
+        case RemotePress(:final button):
+          await _platform.invokeMethod('performRemoteButton', {
+            'name': button.wire,
+          });
+      }
+    } catch (e) {
+      developer.log(
+        'Failed to run remote command',
+        name: 'WebRTCService',
+        error: e,
+      );
+    }
+  }
+
+  /// Pasa una posición 0..1 a píxeles de la pantalla de este móvil
+  Future<Map<String, double>> _toPixels(
+    double normalizedX,
+    double normalizedY, {
+    String suffix = '',
+  }) async {
+    final dimensions = await _getScreenDimensions();
+    return {
+      'x$suffix': (normalizedX * dimensions['width']!).roundToDouble(),
+      'y$suffix': (normalizedY * dimensions['height']!).roundToDouble(),
+    };
   }
 
   /// Obtains the actual screen dimensions from Android DisplayMetrics

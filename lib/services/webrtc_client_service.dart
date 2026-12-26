@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../errors/app_error.dart';
 import '../errors/error_category.dart';
 import '../errors/error_codes.dart';
+import '../models/remote_command.dart';
 import '../models/remote_session.dart';
 import 'error_handler_service.dart';
 import 'firebase_signaling_service.dart';
@@ -430,7 +430,12 @@ class WebRTCClientService {
   ///
   /// [normalizedX] X coordinate normalized to 0.0-1.0
   /// [normalizedY] Y coordinate normalized to 0.0-1.0
-  Future<void> sendTouchEvent(double normalizedX, double normalizedY) async {
+  Future<void> sendTouchEvent(double normalizedX, double normalizedY) =>
+      sendCommand(RemoteTap(normalizedX, normalizedY));
+
+  /// Sends any remote command (tap, long press, swipe or phone button)
+  /// via the data channel
+  Future<void> sendCommand(RemoteCommand command) async {
     if (_dataChannel == null) {
       developer.log(
         'Data channel not ready',
@@ -440,17 +445,10 @@ class WebRTCClientService {
     }
 
     try {
-      final message = json.encode({
-        'type': 'tap',
-        'x': normalizedX,
-        'y': normalizedY,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      });
-
-      _dataChannel!.send(RTCDataChannelMessage(message));
+      _dataChannel!.send(RTCDataChannelMessage(command.encode()));
     } catch (e) {
       developer.log(
-        'Failed to send touch event',
+        'Failed to send remote command',
         name: 'WebRTCClient',
         error: e,
       );
