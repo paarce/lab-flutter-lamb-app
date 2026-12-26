@@ -68,6 +68,7 @@ y la instalación la hará quien ayuda (familiar), no el usuario mayor.
 | 1.0.0+5 | 14 dic 2026 | Salud (cámara guiada, informes, recetas y medicinas, con y sin internet), buscar en YouTube, "Ponme al día", reiniciar datos móviles, voz sin internet. **Cambian números del menú** (Asistencia y Configuración). APK de 128 MB (+30 MB por el reconocimiento de texto). Primera prueba real de **actualización** |
 | 1.0.0+6 | 14 dic 2026 | **Actualizar desde lamb** (menú 4 → 7, "busca actualizaciones" / "actualiza la app"). Primera versión con la función: la +5 → +6 hay que hacerla con App Tester; desde la +6 ya puede hacerse desde lamb. Sin "Chats sin leer" (#23) |
 | 1.0.0+7 | 24 dic 2026 | Todo `main`: **chats de WhatsApp sin leer** (3 → 3, siempre deja el filtro "Todos"; 3 → 4 "WhatsApp con todos los chats"), **abrir opciones del menú por número con la voz**, compartir pantalla cierra la sesión al salir con atrás. Primera versión que se puede instalar **desde lamb** (4 → 7) desde la +6 |
+| 1.0.0+8 | 26 dic 2026 | **Icono nuevo** (L blanca con ondas sobre naranja), **control remoto desde el navegador** (botones Atrás/Inicio/Recientes/Notificaciones/volumen, deslizar, mantener pulsado, rueda del ratón, escribir texto) e iOS vuelve a compilar. Requiere publicar también el web para los botones |
 
 Se publicó desde `main` con `scripts/release.sh --group family --notes "..."` (con los tests; ya no hace
 falta `--skip-tests`). No incluye "Chats sin leer" (PR #23: la lectura de WhatsApp no está verificada).
@@ -161,3 +162,14 @@ Hipótesis a verificar con una segunda versión:
 3. Registrar la app iOS en Firebase (`flutterfire configure`): crea `GoogleService-Info.plist` y completa `firebase_options.dart`.
 4. `flutter build ipa --export-method ad-hoc` y `firebase appdistribution:distribute build/ios/ipa/*.ipa --app <ID de la app iOS> --groups family --release-notes "..."`.
 La alternativa es **TestFlight** (también requiere la cuenta de pago, sin UDIDs).
+
+
+## Web (visor de quien ayuda): publicar
+
+URL: **https://lamb-dev-36c91.web.app** (Firebase Hosting del proyecto `lamb-dev-36c91`). Desplegada por primera vez el 26 dic 2026 (antes respondía "Site Not Found"; el `.firebaserc` apuntaba a un proyecto de ejemplo y ya apunta al real).
+
+```bash
+flutter build web --release --target lib/main_web.dart
+firebase deploy --only hosting
+```
+Es público: cualquiera puede abrir la página, pero solo se conecta con el código de una sesión que el móvil haya generado. Los botones del control remoto (Atrás, Inicio...) solo funcionan con un móvil que lleve la versión +8 o posterior.
