@@ -9,7 +9,9 @@ enum RemoteButton {
   back('back', 'Atrás'),
   home('home', 'Inicio'),
   recents('recents', 'Recientes'),
-  notifications('notifications', 'Notificaciones');
+  notifications('notifications', 'Notificaciones'),
+  volumeDown('volume_down', 'Bajar volumen'),
+  volumeUp('volume_up', 'Subir volumen');
 
   final String wire;
   final String label;
@@ -70,6 +72,12 @@ sealed class RemoteCommand {
         final d = map['durationMs'];
         final duration = d is num ? d.toInt() : RemoteSwipe.defaultDurationMs;
         return RemoteSwipe(x1, y1, x2, y2, durationMs: duration);
+      case 'text':
+        final t = map['value'];
+        if (t is! String || t.length > RemoteText.maxLength) return null;
+        return RemoteText(t, replace: map['replace'] == true);
+      case 'enter':
+        return const RemoteEnter();
       case 'button':
         final button = RemoteButton.fromWire(map['name'] as String?);
         return button == null ? null : RemotePress(button);
@@ -131,6 +139,30 @@ class RemoteSwipe extends RemoteCommand {
         'y2': y2,
         'durationMs': durationMs,
       };
+}
+
+/// Texto que quien ayuda escribe en el campo que tenga el cursor en el móvil.
+///
+/// Con [replace] cambia todo el texto del campo (vacío = borrarlo); sin él lo
+/// inserta donde esté el cursor.
+class RemoteText extends RemoteCommand {
+  static const maxLength = 500;
+
+  final String text;
+  final bool replace;
+  const RemoteText(this.text, {this.replace = false});
+
+  @override
+  Map<String, dynamic> toJson() =>
+      {'type': 'text', 'value': text, 'replace': replace};
+}
+
+/// La tecla Intro del teclado (buscar, enviar) en el campo con el cursor.
+class RemoteEnter extends RemoteCommand {
+  const RemoteEnter();
+
+  @override
+  Map<String, dynamic> toJson() => {'type': 'enter'};
 }
 
 class RemotePress extends RemoteCommand {

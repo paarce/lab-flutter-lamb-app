@@ -304,6 +304,14 @@ class WebRTCService {
             ...to,
             'durationMs': durationMs,
           });
+        case RemoteText(:final text, :final replace):
+          // El texto no se escribe en el registro: puede ser privado
+          await _platform.invokeMethod('typeRemoteText', {
+            'text': text,
+            'replace': replace,
+          });
+        case RemoteEnter():
+          await _platform.invokeMethod('pressRemoteEnter');
         case RemotePress(:final button):
           await _platform.invokeMethod('performRemoteButton', {
             'name': button.wire,

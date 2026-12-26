@@ -590,8 +590,9 @@ mediante comandos de voz.
 
 Permisos:
 - Accesibilidad: Toques, deslizamientos, pulsaciones largas y los botones
-  Atrás, Inicio, Recientes y Notificaciones que hace el familiar durante la
-  ayuda a distancia, y aceptar
+  Atrás, Inicio, Recientes y Notificaciones, el volumen y el texto que escribe
+  el familiar en un campo del teléfono (no se guarda) durante la ayuda a
+  distancia, y aceptar
   por el usuario el aviso "Compartir pantalla" (solo unos segundos después
   de que lo pida, y solo el aviso de esta app) y reiniciar los datos
   móviles cuando el usuario lo pide (pulsa su icono en el panel rápido)

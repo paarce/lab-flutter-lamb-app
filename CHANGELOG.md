@@ -10,11 +10,11 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### 🖱️ Control remoto desde el navegador: botones del teléfono, deslizar y mantener pulsado
-- **Barra de botones bajo el vídeo:** **Atrás**, **Inicio**, **Recientes** y **Notificaciones**, como los del propio teléfono (el servicio de accesibilidad pulsa la acción global de Android). Antes quien ayudaba solo podía tocar la pantalla y no había forma de volver atrás o ir al inicio
+- **Barra de botones bajo el vídeo:** **Atrás**, **Inicio**, **Recientes**, **Notificaciones**, **Bajar volumen** y **Subir volumen** (volumen de medios, un escalón, con la barra de volumen de Android a la vista), como los del propio teléfono (el servicio de accesibilidad pulsa la acción global de Android). Antes quien ayudaba solo podía tocar la pantalla y no había forma de volver atrás o ir al inicio
 - **Deslizar:** arrastrar sobre el vídeo (ratón o dedo) hace el mismo deslizamiento en el teléfono, con la misma velocidad; sirve para desplazar listas, cambiar de página o bajar el aviso. **La rueda del ratón** (o el trackpad) desplaza el teléfono, un cuarto de pantalla por cada giro
 - **Mantener pulsado** sobre el vídeo = pulsación larga en el teléfono (menús, seleccionar texto, mover iconos)
-- El toque ahora se envía al **soltar** (antes al apoyar) para poder distinguirlo de un arrastre
-- El mensaje del canal de datos pasa a `RemoteCommand` (`tap`, `long_press`, `swipe`, `button`): el teléfono **solo ejecuta** esos cuatro tipos, con posiciones entre 0 y 1 y los cuatro botones de la lista (nada de apagar, bloquear ni captura de pantalla). Lo demás se ignora
+- **Escribir texto en el teléfono:** botón **Escribir** abre un cuadro (hasta 500 caracteres) con **Insertar** (donde esté el cursor), **Reemplazar** (cambia todo el campo; vacío lo borra) e **Intro** (buscar / enviar). Antes hay que tocar el campo en la pantalla del teléfono. Usa el servicio de accesibilidad sobre el campo con el cursor; **el texto no se guarda ni se escribe en el registro**. Si no hay campo con el cursor no hace nada (antes al apoyar) para poder distinguirlo de un arrastre
+- El mensaje del canal de datos pasa a `RemoteCommand` (`tap`, `long_press`, `swipe`, `button`): el teléfono **solo ejecuta** esos tipos (más `text` y `enter`), con posiciones entre 0 y 1 y los seis botones de la lista (nada de apagar, bloquear ni captura de pantalla). Lo demás se ignora
 - Casos manuales en `manual-test-cases/CONTROL_REMOTO_BOTONES.md`. Sin verificar con un teléfono real todavía
 
 

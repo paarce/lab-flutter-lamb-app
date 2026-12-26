@@ -216,8 +216,7 @@ class _ClientViewerScreenState extends State<ClientViewerScreen> {
                 Expanded(child: stack),
                 _PhoneButtonsBar(
                   enabled: provider.status == RemoteViewerStatus.connected,
-                  onPressed: (button) =>
-                      provider.sendCommand(RemotePress(button)),
+                  onCommand: provider.sendCommand,
                 ),
               ],
             );
@@ -344,57 +343,168 @@ class _ClientViewerScreenState extends State<ClientViewerScreen> {
   }
 }
 
-/// Bar with the phone's own buttons (Back, Home, Recents, Notifications)
-class _PhoneButtonsBar extends StatelessWidget {
+/// Bar with the phone's own buttons (Back, Home, Recents, Notifications,
+/// volume) and, when opened, a field to type text into the phone
+class _PhoneButtonsBar extends StatefulWidget {
   final bool enabled;
-  final ValueChanged<RemoteButton> onPressed;
+  final ValueChanged<RemoteCommand> onCommand;
 
-  const _PhoneButtonsBar({required this.enabled, required this.onPressed});
+  const _PhoneButtonsBar({required this.enabled, required this.onCommand});
 
+  @override
+  State<_PhoneButtonsBar> createState() => _PhoneButtonsBarState();
+}
+
+class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
   static const _icons = {
     RemoteButton.back: Icons.arrow_back,
     RemoteButton.home: Icons.circle_outlined,
     RemoteButton.recents: Icons.crop_square,
     RemoteButton.notifications: Icons.notifications_none,
+    RemoteButton.volumeDown: Icons.volume_down,
+    RemoteButton.volumeUp: Icons.volume_up,
   };
+
+  final TextEditingController _text = TextEditingController();
+  bool _typing = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _write({required bool replace}) {
+    // "Reemplazar" con el cuadro vacío borra el campo del teléfono
+    if (_text.text.isEmpty && !replace) return;
+    widget.onCommand(RemoteText(_text.text, replace: replace));
+    if (!replace) _text.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: Colors.grey[900],
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Row(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final button in RemoteButton.values)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Semantics(
-                  label: '${button.label} del teléfono',
-                  hint: 'Pulsa el botón ${button.label} en el teléfono',
-                  button: true,
-                  enabled: enabled,
-                  child: Tooltip(
-                    message: '${button.label} del teléfono',
-                    child: ElevatedButton.icon(
-                      onPressed: enabled ? () => onPressed(button) : null,
-                      icon: Icon(_icons[button], size: 28),
-                      label: Text(
-                        button.label,
-                        style: const TextStyle(fontSize: 18),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 56),
-                        backgroundColor: Colors.blueGrey[700],
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ),
+          if (_typing) _textRow(),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final button in RemoteButton.values)
+                _barButton(
+                  label: button.label,
+                  semantics: '${button.label} del teléfono',
+                  hint: 'Pulsa ${button.label} en el teléfono',
+                  icon: _icons[button]!,
+                  onPressed: () => widget.onCommand(RemotePress(button)),
+                ),
+              _barButton(
+                label: 'Escribir',
+                semantics: _typing
+                    ? 'Cerrar el cuadro para escribir en el teléfono'
+                    : 'Escribir en el teléfono',
+                hint: 'Abre un cuadro para escribir texto en el teléfono',
+                icon: Icons.keyboard,
+                selected: _typing,
+                onPressed: () => setState(() => _typing = !_typing),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _textRow() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          SizedBox(
+            width: 360,
+            child: Semantics(
+              label: 'Texto para escribir en el teléfono',
+              textField: true,
+              child: TextField(
+                controller: _text,
+                enabled: widget.enabled,
+                maxLength: RemoteText.maxLength,
+                style: const TextStyle(fontSize: 20, color: Colors.white),
+                onSubmitted: (_) => _write(replace: false),
+                decoration: InputDecoration(
+                  hintText: 'Texto para el teléfono',
+                  hintStyle: TextStyle(fontSize: 20, color: Colors.grey[400]),
+                  helperText:
+                      'Antes toca el campo en la pantalla del teléfono',
+                  helperStyle: TextStyle(color: Colors.grey[400]),
+                  counterText: '',
+                  filled: true,
+                  fillColor: Colors.grey[850],
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
+          ),
+          _barButton(
+            label: 'Insertar',
+            semantics: 'Insertar el texto en el teléfono',
+            hint: 'Escribe el texto donde está el cursor del teléfono',
+            icon: Icons.input,
+            onPressed: () => _write(replace: false),
+          ),
+          _barButton(
+            label: 'Reemplazar',
+            semantics: 'Reemplazar el texto del campo del teléfono',
+            hint: 'Cambia todo lo que hay en el campo; vacío lo borra',
+            icon: Icons.find_replace,
+            onPressed: () => _write(replace: true),
+          ),
+          _barButton(
+            label: 'Intro',
+            semantics: 'Pulsar Intro en el teléfono',
+            hint: 'Busca o envía lo escrito en el campo del teléfono',
+            icon: Icons.keyboard_return,
+            onPressed: () => widget.onCommand(const RemoteEnter()),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _barButton({
+    required String label,
+    required String semantics,
+    required String hint,
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool selected = false,
+  }) {
+    return Semantics(
+      label: semantics,
+      hint: hint,
+      button: true,
+      enabled: widget.enabled,
+      child: Tooltip(
+        message: semantics,
+        child: ElevatedButton.icon(
+          onPressed: widget.enabled ? onPressed : null,
+          icon: Icon(icon, size: 28),
+          label: Text(label, style: const TextStyle(fontSize: 18)),
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 56),
+            backgroundColor:
+                selected ? Colors.blue[800] : Colors.blueGrey[700],
+            foregroundColor: Colors.white,
+          ),
+        ),
       ),
     );
   }

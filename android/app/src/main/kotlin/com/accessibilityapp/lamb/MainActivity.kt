@@ -164,7 +164,7 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
-                "simulateLongPress", "simulateSwipe", "performRemoteButton" -> {
+                "simulateLongPress", "simulateSwipe", "performRemoteButton", "typeRemoteText", "pressRemoteEnter" -> {
                     val service = AssistantAccessibilityService.getInstance()
                     if (service == null) {
                         result.error(
@@ -187,6 +187,11 @@ class MainActivity : FlutterActivity() {
                                 call.argument<Double>("y2")!!.toFloat(),
                                 (call.argument<Int>("durationMs") ?: 300).toLong()
                             )
+                            "typeRemoteText" -> service.typeText(
+                                call.argument<String>("text") ?: "",
+                                call.argument<Boolean>("replace") ?: false
+                            )
+                            "pressRemoteEnter" -> service.pressEnter()
                             else -> service.performRemoteButton(call.argument<String>("name") ?: "")
                         }
                         if (ok) result.success(null)

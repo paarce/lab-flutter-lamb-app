@@ -38,18 +38,25 @@ void main() {
           RemoteSwipe.maxDurationMs);
     });
 
-    test('los cuatro botones del teléfono', () {
+    test('los seis botones del teléfono', () {
       for (final b in RemoteButton.values) {
         final c = RemoteCommand.decode(RemotePress(b).encode());
         expect(c, isA<RemotePress>());
         expect((c as RemotePress).button, b);
       }
       expect(RemoteButton.values.map((b) => b.wire),
-          ['back', 'home', 'recents', 'notifications']);
+          [
+        'back',
+        'home',
+        'recents',
+        'notifications',
+        'volume_down',
+        'volume_up'
+      ]);
     });
 
     test('rechaza botones que no están en la lista', () {
-      for (final name in ['power', 'lock', 'screenshot', '', 'BACK']) {
+      for (final name in ['power', 'lock', 'screenshot', 'volume_mute', '', 'BACK']) {
         expect(
           RemoteCommand.decode('{"type":"button","name":"$name"}'),
           isNull,
@@ -67,6 +74,37 @@ void main() {
       expect(
         RemoteCommand.decode('{"type":"swipe","x1":0,"y1":0,"x2":2,"y2":0}'),
         isNull,
+      );
+    });
+
+    test('texto: insertar y reemplazar, con tildes y emojis', () {
+      final c = RemoteCommand.decode(
+        const RemoteText('Hola, ¿qué tal? 😀').encode(),
+      ) as RemoteText;
+      expect(c.text, 'Hola, ¿qué tal? 😀');
+      expect(c.replace, isFalse);
+
+      final r = RemoteCommand.decode(
+        const RemoteText('', replace: true).encode(),
+      ) as RemoteText;
+      expect(r.text, '');
+      expect(r.replace, isTrue);
+    });
+
+    test('texto: rechaza lo demasiado largo o que no es texto', () {
+      final long = 'a' * (RemoteText.maxLength + 1);
+      expect(RemoteCommand.decode(RemoteText(long).encode()), isNull);
+      expect(
+        RemoteCommand.decode('{"type":"text","value":12}'),
+        isNull,
+      );
+      expect(RemoteCommand.decode('{"type":"text"}'), isNull);
+    });
+
+    test('Intro', () {
+      expect(
+        RemoteCommand.decode(const RemoteEnter().encode()),
+        isA<RemoteEnter>(),
       );
     });
 
