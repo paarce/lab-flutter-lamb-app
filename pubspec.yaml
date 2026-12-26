@@ -116,10 +116,11 @@ dependency_overrides:
 
 # The following section is specific to Flutter packages.
 flutter:
-  # iOS usa CocoaPods. Con Swift Package Manager (activo por defecto en Flutter
-  # 3.50) la primera compilación descarga ~1.5 GB y modifica el proyecto de Xcode.
+  # Swift Package Manager activo: los plugins de ML Kit (reconocimiento de texto
+  # de Salud) solo lo admiten, sin él iOS no compila. La primera compilación
+  # descarga ~1.5 GB. flutter_tts y mic_stream siguen con CocoaPods (conviven).
   config:
-    enable-swift-package-manager: false
+    enable-swift-package-manager: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

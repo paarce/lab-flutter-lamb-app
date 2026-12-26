@@ -145,3 +145,19 @@ Hipótesis a verificar con una segunda versión:
 - ¿Se conservan los datos (contactos recientes, ajustes)?
 - ¿Cuántos toques necesita un familiar para actualizar?
 - Valorar un **aviso de "hay versión nueva" dentro de lamb** (BACKLOG 12).
+
+
+## iOS: compilar y distribuir
+
+**Compilar (verificado en iPhone 15 Pro, iOS 27, 26 dic 2026):** `flutter build ios --release --device-id <UDID>` y `xcrun devicectl device install app --device <UDID> build/ios/iphoneos/Runner.app`; abrir con `xcrun devicectl device process launch --device <UDID> --console com.accessibilityapp.lamb`. Necesita Swift Package Manager activado (`pubspec.yaml`): ML Kit solo lo admite. La primera vez la app instalada pide **confiar en el perfil** del desarrollador: Ajustes → General → VPN y gestión de dispositivos → tu cuenta → Confiar (y Modo desarrollador activado).
+
+**La compilación *debug* se cierra al abrir** (`dyld: Symbol not found: _FIRFirestoreErrorDomain`, `FirebaseFirestoreInternal.framework` sale vacío con Swift Package Manager y Firebase iOS SDK 11.15). La *release* funciona, así que para probar en el iPhone usa `--release`. Pendiente de investigar si hace falta para depurar (`flutter run` en iOS).
+
+**Qué no funciona en iOS (se acepta):** compartir pantalla, control remoto, accesibilidad (WhatsApp, actualizar, datos móviles) y el registro de uso a Firestore (Firebase sin configurar para iOS: la app sigue sin él).
+
+**Distribuir a testers (sin verificar, hace falta lo siguiente):**
+1. **Apple Developer Program** (de pago). Con una cuenta gratuita la app solo vive 7 días en un teléfono conectado y no se puede distribuir.
+2. Registrar el **UDID** de cada iPhone de prueba en el portal de Apple (o los testers se registran desde Firebase App Distribution) y crear un perfil **Ad Hoc**.
+3. Registrar la app iOS en Firebase (`flutterfire configure`): crea `GoogleService-Info.plist` y completa `firebase_options.dart`.
+4. `flutter build ipa --export-method ad-hoc` y `firebase appdistribution:distribute build/ios/ipa/*.ipa --app <ID de la app iOS> --groups family --release-notes "..."`.
+La alternativa es **TestFlight** (también requiere la cuenta de pago, sin UDIDs).
