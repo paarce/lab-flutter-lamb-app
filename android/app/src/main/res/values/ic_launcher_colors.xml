@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Naranja del icono de la app (fondo del icono adaptable) -->
+    <color name="ic_launcher_background">#FF6D00</color>
+</resources>
