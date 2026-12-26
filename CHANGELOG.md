@@ -11,7 +11,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ### 🍎 iOS vuelve a compilar (Swift Package Manager activado)
 - **Problema:** desde que Salud usa ML Kit (reconocimiento de texto sin internet), `flutter build ios` fallaba: `google_mlkit_commons` y `google_mlkit_text_recognition` **solo** admiten Swift Package Manager y el `pubspec.yaml` lo tenía desactivado. Android no se veía afectado
-- **Arreglo:** `enable-swift-package-manager: true`. Xcode añade la integración al proyecto (`project.pbxproj`, esquema `Runner`, `Package.resolved`). `flutter_tts` y `mic_stream` siguen con CocoaPods y conviven. Compila en iPhone 15 Pro (iOS 27) y se instala; la primera compilación descarga ~1.5 GB
+- **Arreglo:** `enable-swift-package-manager: true`. Xcode añade la integración al proyecto (`project.pbxproj`, esquema `Runner`, `Package.resolved`). `flutter_tts` y `mic_stream` siguen con CocoaPods y conviven. Compila (`--release`) y **abre** en iPhone 15 Pro (iOS 27); la *debug* se cierra al abrir (Firestore, ver `DISTRIBUCION.md`); la primera compilación descarga ~1.5 GB
 - Firebase **no está configurado para iOS** (`firebase_options.dart` lanza error y la app sigue sin Firebase): ahí no funcionan compartir pantalla ni el registro de uso. Distribuir en iOS: ver `DISTRIBUCION.md` § iOS
 
 
