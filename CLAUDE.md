@@ -612,6 +612,11 @@ Permisos:
   (que incluye lo que se dijo, por ejemplo nombres de contactos) se envía a
   los desarrolladores durante las pruebas, con un identificador aleatorio que
   no identifica a nadie. Se puede apagar en cualquier momento.
+- Estadísticas de uso: solo si quien ayuda lo activa (mismo interruptor del
+  registro de uso), la app envía a Google (Firebase Analytics y Crashlytics)
+  qué pantallas y botones se usan, los errores que salen, qué permisos tiene
+  el teléfono y si la app se cierra sola. Sin identificador de publicidad y
+  sin mensajes, contactos, fotos ni lo que se lee o se dice.
 - Chats sin leer: cuando el usuario lo pide, la app abre WhatsApp, pulsa el
   filtro "No leídos" y lee de cada chat solo el nombre, la hora y el número de
   mensajes para decirlos en voz alta. No lee el texto de los mensajes y no

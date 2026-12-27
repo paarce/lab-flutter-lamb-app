@@ -1,4 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Sin identificador de publicidad: las estadísticas no lo necesitan -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
 
     <!-- Permisos para WebRTC y Control Remoto -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -48,6 +53,14 @@
         android:label="lamb"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+
+        <!-- Estadísticas de uso y cierres inesperados: APAGADAS hasta que quien
+             ayuda activa el registro de uso en "Estado del teléfono" -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false"/>
+        <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false"/>
 
         <!-- Pantalla del SDK de Firebase App Distribution que lanza la instalación de una
              actualización: necesita un tema AppCompat o cierra la app -->

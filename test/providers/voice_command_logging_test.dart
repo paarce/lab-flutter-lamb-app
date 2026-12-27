@@ -175,11 +175,9 @@ void main() {
     expect(e.reason, 'stt_unavailable');
   });
 
-  test('offline: the first press (notice only) and the on-device command are both logged', () async {
+  test('offline: the on-device command is logged on the first press', () async {
     connectivity.reportOffline();
 
-    provider.startListening(); // solo aviso
-    await settle();
     provider.startListening(); // escucha con el motor del teléfono
     await settle();
     onDevice.say('dime la hora');
@@ -187,11 +185,8 @@ void main() {
     await provider.stopListening();
     await settle();
 
-    expect(store.saved, hasLength(2));
-    expect(store.saved.first.reason, 'offline_notice');
-    expect(store.saved.first.online, isFalse);
-
-    final e = store.saved.last;
+    expect(store.saved, hasLength(1));
+    final e = store.saved.single;
     expect(e.transcript, 'dime la hora');
     expect(e.online, isFalse);
     expect(e.engine, 'on_device');

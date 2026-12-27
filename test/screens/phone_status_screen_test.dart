@@ -199,7 +199,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await pumpWithLog(tester);
 
-      expect(find.text('Registro de comandos de voz'), findsOneWidget);
+      expect(find.text('Registro de uso'), findsOneWidget);
       expect(find.textContaining('nombres de contactos'), findsOneWidget);
       expect(find.text('Guardados en este teléfono: 2'), findsOneWidget);
       expect(find.textContaining('"dime la hora"'), findsOneWidget);

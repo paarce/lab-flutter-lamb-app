@@ -146,26 +146,14 @@ void main() {
   group('Sin internet conocido', () {
     setUp(() => connectivity.reportOffline());
 
-    test('la primera vez solo avisa; no abre el micrófono', () async {
+    test('escucha a la primera con el motor del teléfono, sin aviso previo', () async {
       provider.startListening();
       await settle();
 
-      expect(stt.starts, 0);
-      expect(onDevice.starts, 0);
-      expect(tts.spoken.single, contains('No hay internet'));
-      expect(provider.state, VoiceCommandState.idle);
-    });
-
-    test('la segunda vez escucha con el motor del teléfono y ejecuta el comando', () async {
-      provider.startListening(); // aviso
-      await settle();
-      tts.spoken.clear();
-
-      provider.startListening();
-      await settle();
       expect(provider.state, VoiceCommandState.listening);
       expect(onDevice.starts, 1);
       expect(stt.starts, 0, reason: 'ElevenLabs no se usa sin internet');
+      expect(tts.spoken, isEmpty, reason: 'no hay explicación que obligue a pulsar otra vez');
 
       onDevice.say('qué hora es');
       await settle();
@@ -189,10 +177,12 @@ void main() {
       expect(onDevice.starts, 0);
     });
 
-    test('al volver internet deja de estar naranja y se reinicia el aviso', () async {
+    test('al volver internet deja de estar naranja y, si se pierde otra vez, sigue escuchando', () async {
       provider.startListening();
       await settle();
       expect(provider.isOffline, isTrue);
+      await provider.stopListening();
+      await settle(200);
 
       await connectivity.check(); // la comprobación (probe=true) ve internet
       expect(provider.isOffline, isFalse);
@@ -201,7 +191,8 @@ void main() {
       tts.spoken.clear();
       provider.startListening();
       await settle();
-      expect(tts.spoken.single, contains('No hay internet'), reason: 'vuelve a avisar');
+      expect(provider.state, VoiceCommandState.listening);
+      expect(onDevice.starts, 2);
     });
   });
 
