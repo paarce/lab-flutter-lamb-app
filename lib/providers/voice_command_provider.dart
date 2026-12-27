@@ -33,6 +33,7 @@ import '../models/app_update.dart';
 import '../services/app_update_service.dart';
 import '../services/whatsapp_unread_service.dart';
 import '../models/whatsapp_unread.dart';
+import '../services/usage_analytics.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
@@ -146,6 +147,15 @@ class VoiceCommandProvider extends ChangeNotifier {
     bool? online,
     String? engine,
   }) {
+    // Estadísticas de uso: el resultado, nunca lo que se dijo
+    UsageAnalytics.instance.voiceResult(
+      command: command,
+      outcome: (outcome ?? _attemptOutcome).name,
+      reason: reason ?? _attemptReason,
+      parsedBy: parsedBy ?? _attemptParsedBy,
+      online: online ?? _attemptOnline,
+      engine: engine ?? _attemptEngine,
+    );
     final log = _log;
     if (log == null) return;
     final released = _attemptReleasedAt;
@@ -319,6 +329,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   }) async {
     if (isBusy) return;
     developer.log('Menu command: $type', name: 'VoiceCommandProvider');
+    UsageAnalytics.instance.menuCommand(type.name);
     if (type != CommandType.searchOnApp) _pendingSearch = null;
 
     // Corta lo que se esté leyendo (ej. el resumen del submenú)
@@ -1160,39 +1171,35 @@ class VoiceCommandProvider extends ChangeNotifier {
     }
   }
 
-  /// Sin internet: la primera vez se explica qué hay; después se escucha con el
-  /// motor del teléfono (si lo hay) o se recuerdan los botones.
+  /// Sin internet: se escucha enseguida con el motor del teléfono (frases
+  /// sencillas). Antes, la primera pulsación solo explicaba que no había
+  /// internet y obligaba a pulsar otra vez; el botón naranja ya lo indica.
+  /// Si el teléfono no puede escuchar, se recuerdan los botones.
   Future<void> _startOffline() async {
     final onDevice = _onDeviceService;
     final onDeviceReady = onDevice != null && await onDevice.isAvailable();
 
-    if (!_offlineNoticeGiven || !onDeviceReady) {
+    if (!onDeviceReady) {
       _record(
         transcript: '',
         command: 'none',
         parsedBy: 'none',
         outcome: VoiceOutcome.failed,
-        reason: onDeviceReady ? 'offline_notice' : 'offline_no_voice',
+        reason: 'offline_no_voice',
         online: false,
         engine: 'on_device',
       );
-    }
-
-    if (!_offlineNoticeGiven) {
+      final first = !_offlineNoticeGiven;
       _offlineNoticeGiven = true;
       _setState(VoiceCommandState.processing);
-      await _ttsService.speak(onDeviceReady ? _offlineNoticeWithVoice : _offlineNoticeNoVoice);
+      await _ttsService.speak(
+        first ? _offlineNoticeNoVoice : 'Sin internet. Usa los botones con números.',
+      );
       _setState(VoiceCommandState.idle);
       return;
     }
 
-    if (!onDeviceReady) {
-      _setState(VoiceCommandState.processing);
-      await _ttsService.speak('Sin internet. Usa los botones con números.');
-      _setState(VoiceCommandState.idle);
-      return;
-    }
-
+    _offlineNoticeGiven = true;
     _setState(VoiceCommandState.listening);
     _startTimeout();
     _listenTo(onDevice);

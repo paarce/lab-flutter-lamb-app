@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:lamb/models/voice_log_entry.dart';
+import 'package:lamb/services/usage_analytics.dart';
 import 'package:lamb/services/voice_command_log.dart';
 
 import '../helpers/voice_log_fakes.dart';
@@ -157,4 +158,29 @@ void main() {
       expect(await hive.readSetting('no_existe'), isNull);
     });
   });
+
+  test('the same switch turns the usage statistics on and off', () async {
+    final previous = UsageAnalytics.instance;
+    final fake = _CollectionSpy();
+    UsageAnalytics.instance = UsageAnalytics.forTesting(fake);
+    addTearDown(() => UsageAnalytics.instance = previous);
+
+    await log.setRemoteEnabled(true);
+    expect(UsageAnalytics.instance.enabled, isTrue);
+    expect(fake.collection, isTrue);
+    expect(fake.userId, hasLength(24));
+
+    await log.setRemoteEnabled(false);
+    expect(UsageAnalytics.instance.enabled, isFalse);
+    expect(fake.collection, isFalse);
+  });
+}
+
+class _CollectionSpy extends NoopAnalyticsBackend {
+  bool? collection;
+  String? userId;
+  @override
+  Future<void> setCollectionEnabled(bool enabled) async => collection = enabled;
+  @override
+  Future<void> setUserId(String? id) async => userId = id;
 }

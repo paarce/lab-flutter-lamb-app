@@ -85,6 +85,8 @@ dependencies:
   camera: ^0.12.2
   image: ^4.13.1
   google_mlkit_text_recognition: ^1.0.3
+  firebase_analytics: ^11.6.0
+  firebase_crashlytics: ^4.3.10
 
 dev_dependencies:
   flutter_test:

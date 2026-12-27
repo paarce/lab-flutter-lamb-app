@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../models/voice_log_entry.dart';
+import 'usage_analytics.dart';
 
 /// Dónde se guarda el registro en el teléfono
 abstract class VoiceLogStore {
@@ -118,6 +119,7 @@ class VoiceCommandLog extends ChangeNotifier {
   Future<void> init() async {
     try {
       _remoteEnabled = await _store.readSetting(_remoteKey) == 'on';
+      await _syncAnalytics();
       await _refresh();
     } catch (e) {
       developer.log('Could not init the voice log', name: 'VoiceCommandLog', error: e);
@@ -141,10 +143,20 @@ class VoiceCommandLog extends ChangeNotifier {
     notifyListeners();
     try {
       await _store.writeSetting(_remoteKey, value ? 'on' : 'off');
+      await _syncAnalytics();
       if (value) await _uploadBacklog();
     } catch (e) {
       developer.log('Could not change the upload setting', name: 'VoiceCommandLog', error: e);
     }
+  }
+
+  /// El mismo interruptor enciende o apaga las estadísticas de uso (pantallas,
+  /// botones, errores, cierres inesperados). Sin contenido personal.
+  Future<void> _syncAnalytics() async {
+    await UsageAnalytics.instance.setEnabled(
+      _remoteEnabled,
+      installId: _remoteEnabled ? await _installIdOrCreate() : null,
+    );
   }
 
   Future<void> _refresh() async {

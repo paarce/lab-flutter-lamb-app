@@ -10,6 +10,7 @@ import '../errors/error_codes.dart';
 import '../utils/error_messages.dart';
 import 'logger_service.dart';
 import 'tts/tts_factory.dart';
+import 'usage_analytics.dart';
 
 /// Central error handling service
 ///
@@ -40,6 +41,13 @@ class ErrorHandlerService {
       tag: 'ErrorHandlerService',
       error: appError,
       stackTrace: appError.stackTrace,
+    );
+
+    // Estadísticas de uso (apagadas salvo que quien ayuda las active)
+    UsageAnalytics.instance.appError(
+      category: appError.category.name,
+      code: appError.code,
+      service: service,
     );
 
     // Paso 3: Obtener mensaje accesible

@@ -23,6 +23,18 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - Claude y OpenAI siguen disponibles: `--dart-define=VISION_PROVIDER=anthropic|openai_compatible` (y `COMMANDS_LLM_PROVIDER` para los comandos). Sin key de ejemplo (`YOUR_...`) dice "no configurada" sin llamar a la red
 - Declaración de privacidad: *"servicio de IA (Google Gemini)"*. **Sin verificar contra la API real** (hace falta la key): ver `gemini_provider_test.dart` para lo que sí se comprueba
 
+### 📊 Estadísticas de uso y cierres inesperados (Firebase Analytics + Crashlytics)
+- **Para saber cómo usa la app quien la lleva a diario**, sin crear colecciones en Firestore: eventos en **Firebase Analytics** (consola de Firebase → Analytics) y cierres inesperados en **Crashlytics**
+- **Qué se anota (sin contenido personal):** pantallas que se abren (`screen_view`, por nombre de clase), botones del menú pulsados (`menu_command`: comando + origen botón), resultado de cada petición de voz (`voice_result`: comando, resultado, motivo, motor, si había internet; **nunca lo que se dijo**), errores mostrados (`app_error`: categoría, código, servicio) y **estado del teléfono al abrir** (`phone_health`: accesibilidad, micrófono, contactos... 1/0, una vez por arranque). Analytics añade solo primera apertura, sesiones, tiempo de uso y versión
+- **Apagado por defecto.** Lo enciende el mismo interruptor del registro de uso (**Estado del teléfono → Registro de uso → "Enviar el registro de uso para las pruebas"**; antes "Registro de comandos de voz"). Identificador: el mismo código al azar de 24 caracteres
+- **Sin identificador de publicidad** (permisos `AD_ID` y `ACCESS_ADSERVICES_AD_ID` eliminados; señales de anuncios apagadas). Solo Android: iOS y web no envían nada
+- **Falta (consola):** activar *Google Analytics* en Firebase (Configuración del proyecto → Integraciones) y **volver a descargar `google-services.json`** a `android/app/` (ahora no trae `analytics_service`), y activar **Crashlytics** (Calidad → Crashlytics). Hasta entonces la app funciona igual y no envía nada
+- Plugin de Crashlytics para Gradle 3.0.2 (pide *google-services* 4.4.2). Tests: `usage_analytics_test.dart`
+
+### 🎙️ Sin internet, el botón de voz escucha a la primera
+- **Problema:** sin internet, la primera pulsación solo decía *"No hay internet. Aun así puedes hablarme..."* y no dejaba hablar; había que volver a pulsar
+- **Ahora** escucha enseguida con el reconocimiento del teléfono (frases sencillas); el botón naranja ya indica que no hay internet. Sin voz del teléfono sigue recordando los botones. Si la conexión falla a mitad de camino (internet "dudoso"), sí se explica la alternativa
+
 
 ### 🍎 iOS vuelve a compilar (Swift Package Manager activado)
 - **Problema:** desde que Salud usa ML Kit (reconocimiento de texto sin internet), `flutter build ios` fallaba: `google_mlkit_commons` y `google_mlkit_text_recognition` **solo** admiten Swift Package Manager y el `pubspec.yaml` lo tenía desactivado. Android no se veía afectado

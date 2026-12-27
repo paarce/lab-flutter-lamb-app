@@ -324,7 +324,7 @@ class _VoiceLogCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Registro de comandos de voz',
+              'Registro de uso',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
@@ -336,14 +336,17 @@ class _VoiceLogCard extends StatelessWidget {
               'Esta aplicación guarda en el teléfono lo que se pide por voz y si '
               'funcionó, para poder mejorarla. Si activas el envío, también se '
               'manda a los desarrolladores durante las pruebas, junto con lo que '
-              'se dijo (por ejemplo, nombres de contactos).',
+              'se dijo (por ejemplo, nombres de contactos). Además se envían '
+              'estadísticas de uso a Google: qué pantallas y botones se usan, '
+              'los errores que salen y si la aplicación se cierra sola. Nunca '
+              'se envían mensajes, contactos, fotos ni lo que se lee.',
               style: TextStyle(fontSize: 18, color: scheme.onSurface),
             ),
             const SizedBox(height: 12),
             Semantics(
               container: true,
               toggled: log.remoteEnabled,
-              label: 'Enviar el registro para las pruebas',
+              label: 'Enviar el registro de uso para las pruebas',
               hint: 'Toca dos veces para ${log.remoteEnabled ? 'dejar de enviarlo' : 'enviarlo'}',
               excludeSemantics: true,
               child: InkWell(
@@ -354,7 +357,7 @@ class _VoiceLogCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Enviar el registro para las pruebas',
+                          'Enviar el registro de uso para las pruebas',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
