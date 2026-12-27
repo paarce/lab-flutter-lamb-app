@@ -15,3 +15,13 @@
 -keep class com.google.android.odml.** { *; }
 -keep class com.google_mlkit_commons.** { *; }
 -keep class com.google_mlkit_text_recognition.** { *; }
+
+# Firebase encuentra sus componentes (Crashlytics, Installations, Messaging...)
+# por reflexión al arrancar: instancia cada ComponentRegistrar con su
+# constructor vacío. Si R8 lo quita, en release se pierden sin aviso
+# ("Could not instantiate ...Registrar: NoSuchMethodException") y Crashlytics
+# no envía nada.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keep class * implements com.google.firebase.components.ComponentRegistrar
+-keep class com.google.firebase.provider.FirebaseInitProvider { *; }
+-keep class com.google.firebase.crashlytics.** { *; }

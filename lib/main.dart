@@ -40,18 +40,29 @@ void main() async {
   // Asegurar que los bindings estén inicializados antes de usar plugins
   WidgetsFlutterBinding.ensureInitialized();
 
+  var firebaseReady = false;
   try {
     // Inicializar Firebase usando configuración desde secrets
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    firebaseReady = true;
     debugPrint('[Firebase] Inicializado correctamente');
-    _setUpUsageAnalytics();
+  } on FirebaseException catch (e) {
+    if (e.code == 'duplicate-app') {
+      // Android inicia la app por defecto por su cuenta (plugin google-services)
+      // antes de que arranque Dart: ya está lista para usarse
+      firebaseReady = true;
+      debugPrint('[Firebase] Ya estaba inicializado por Android');
+    } else {
+      debugPrint('[Firebase] Error al inicializar: $e');
+    }
   } catch (e) {
     debugPrint('[Firebase] Error al inicializar: $e');
     debugPrint('[Firebase] La app continuará, pero funciones de Firebase no estarán disponibles');
     // NOTA: En producción, considera mostrar un error al usuario
   }
+  if (firebaseReady) _setUpUsageAnalytics();
 
   try {
     // Inicializar Hive (base de datos local)
