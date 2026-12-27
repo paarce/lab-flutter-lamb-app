@@ -101,6 +101,7 @@ class HealthReaderProvider extends ChangeNotifier {
   Uint8List? _photo;
   HealthReading? _reading;
   OfflineReading? _offlineReading;
+  OfflineReason _offlineReason = OfflineReason.noInternet;
   bool _announcedOnline = false;
   bool _saved = false;
   bool _saving = false;
@@ -121,6 +122,9 @@ class HealthReaderProvider extends ChangeNotifier {
   Uint8List? get photo => _photo;
   HealthReading? get reading => _reading;
   OfflineReading? get offlineReading => _offlineReading;
+
+  /// ¿La lectura básica es porque no hay internet (y no porque la IA falló)?
+  bool get offlineBecauseNoInternet => _offlineReason == OfflineReason.noInternet;
 
   bool get isOnline => _connectivity?.isOnline ?? true;
 
@@ -179,7 +183,7 @@ class HealthReaderProvider extends ChangeNotifier {
     _lastFailedQuestion = null;
 
     if (!isOnline && _ocr != null) {
-      await _readOffline(photo, token);
+      await _readOffline(photo, token, OfflineReason.noInternet);
       return;
     }
 
@@ -199,10 +203,18 @@ class HealthReaderProvider extends ChangeNotifier {
       if (_disposed || token != _photoToken) return;
       final error = _toAppError(e, stackTrace);
       developer.log('Reading failed: ${error.code}', name: 'HealthReaderProvider', error: error);
-      if (error.category == ErrorCategory.network && _ocr != null) {
-        // Se fue la red a mitad: lectura básica en el teléfono, con su aviso
-        _connectivity?.reportOffline();
-        await _readOffline(photo, token);
+      if (_ocr != null) {
+        // Cualquier fallo de la IA (se fue la red, clave rechazada, país sin
+        // servicio, saturada, sin respuesta...): lectura básica en el teléfono,
+        // con su aviso, en lugar de un error. Solo si no hay red se marca el
+        // botón de voz como sin conexión.
+        final noNetwork = error.category == ErrorCategory.network;
+        if (noNetwork) _connectivity?.reportOffline();
+        await _readOffline(
+          photo,
+          token,
+          noNetwork ? OfflineReason.noInternet : OfflineReason.aiUnavailable,
+        );
         return;
       }
       _status = HealthReaderStatus.failed;
@@ -214,17 +226,18 @@ class HealthReaderProvider extends ChangeNotifier {
   }
 
   /// Sin internet: texto reconocido en el teléfono, con el aviso antes
-  Future<void> _readOffline(Uint8List photo, int token) async {
+  Future<void> _readOffline(Uint8List photo, int token, OfflineReason reason) async {
+    _offlineReason = reason;
     _status = HealthReaderStatus.readingOffline;
     _notify();
     if (_isSpeaking) await stopSpeaking();
 
     OfflineReading offline;
     try {
-      offline = OfflineReading.fromPage(await _ocr!.readJpeg(photo));
+      offline = OfflineReading.fromPage(await _ocr!.readJpeg(photo), reason: reason);
     } catch (e) {
       developer.log('On-device text recognition failed', name: 'HealthReaderProvider', error: e);
-      offline = const OfflineReading([]);
+      offline = OfflineReading(const [], reason: reason);
     }
     if (_disposed || token != _photoToken) return;
 
@@ -264,7 +277,7 @@ class HealthReaderProvider extends ChangeNotifier {
   void _onConnectivityChanged() {
     final offlineShown =
         _status == HealthReaderStatus.offlineDone || _status == HealthReaderStatus.offlineNoText;
-    if (isOnline && offlineShown && !_announcedOnline) {
+    if (isOnline && offlineShown && !_announcedOnline && offlineBecauseNoInternet) {
       _announcedOnline = true;
       unawaited(_speak('Ya hay internet. Toca Leer con internet para una lectura más fiable.'));
     }

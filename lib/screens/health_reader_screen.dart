@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../config/app_colors.dart';
 import '../models/health_reading.dart';
 import '../models/image_chat_turn.dart';
-import '../models/offline_reading.dart';
 import '../providers/health_reader_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/elevenlabs_service.dart';
@@ -215,22 +214,30 @@ class _HealthReaderViewState extends State<_HealthReaderView> {
       case HealthReaderStatus.reading:
         children = [_progress('Leyendo, un momento...')];
       case HealthReaderStatus.readingOffline:
-        children = [_progress('Sin internet. Buscando el texto de la foto...')];
+        children = [_progress(provider.offlineBecauseNoInternet
+            ? 'Sin internet. Buscando el texto de la foto...'
+            : 'Buscando el texto de la foto...')];
       case HealthReaderStatus.offlineDone:
         children = [
-          _header(Icons.wifi_off, 'Lectura sin internet'),
+          _header(
+            provider.offlineBecauseNoInternet ? Icons.wifi_off : Icons.text_snippet,
+            provider.offlineBecauseNoInternet ? 'Lectura sin internet' : 'Lectura básica',
+          ),
           const SizedBox(height: 12),
-          const _OfflineWarning(),
+          _OfflineWarning(text: provider.offlineReading!.warningText),
           const SizedBox(height: 12),
           _body(provider.offlineReading!.displayText),
           const SizedBox(height: 12),
-          _body(OfflineReading.closing),
+          _body(provider.offlineReading!.closingText),
         ];
       case HealthReaderStatus.offlineNoText:
         children = [
-          _header(Icons.wifi_off, 'No reconozco texto'),
+          _header(
+            provider.offlineBecauseNoInternet ? Icons.wifi_off : Icons.text_snippet,
+            'No reconozco texto',
+          ),
           const SizedBox(height: 12),
-          _body(OfflineReading.noText),
+          _body(provider.offlineReading!.noTextText),
         ];
       case HealthReaderStatus.failed:
         children = [_status('No pude leer la foto. Toca Reintentar u Otra foto.')];
@@ -560,7 +567,9 @@ class _NoAdviceNotice extends StatelessWidget {
 
 /// Aviso de poca fiabilidad de la lectura sin internet (también se dice antes de leer)
 class _OfflineWarning extends StatelessWidget {
-  const _OfflineWarning();
+  const _OfflineWarning({required this.text});
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -571,15 +580,15 @@ class _OfflineWarning extends StatelessWidget {
         color: AppColors.voiceOffline,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber, color: AppColors.onVoiceOffline, size: 36),
-          SizedBox(width: 12),
+          const Icon(Icons.warning_amber, color: AppColors.onVoiceOffline, size: 36),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              OfflineReading.warning,
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onVoiceOffline),
+              text,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.onVoiceOffline),
             ),
           ),
         ],

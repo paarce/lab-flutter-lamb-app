@@ -9,6 +9,13 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🩺 Salud: si la IA falla, se lee igualmente con el teléfono (nunca un error)
+- **Antes** solo se pasaba a la lectura del teléfono si no había red; cualquier otro fallo de la IA (clave rechazada, país sin servicio, saturada, tiempo agotado, respuesta vacía) mostraba *"No pude leer la foto"* y un diálogo de error
+- **Ahora, con cualquier fallo de la IA**, Salud lee el texto reconocido en el teléfono, con su aviso de poca fiabilidad, sin diálogo de error. Como **hay internet**, el aviso no dice "no tengo internet": *"Ahora no puedo usar la inteligencia artificial. Voy a leerte solo el texto que reconozco en la foto..."*, y la pantalla titula *Lectura básica*. El botón de voz no pasa a naranja (solo si de verdad no hay red) y no anuncia "Ya hay internet" al cambiar la conexión
+- Sigue el botón **Leer con internet** para reintentar con la IA
+- Los comandos de voz ya eran así: si la IA falla, se queda con el parser local. Las **preguntas** sobre una foto y **Leer mis fotos** no tienen equivalente sin IA: ahí sí se avisa del fallo
+
+
 ### 🤖 IA: Gemini como proveedor por defecto (Anthropic no da servicio en Venezuela)
 - **Problema:** en el teléfono de quien usa la app (Venezuela) Salud, el lector de fotos y los comandos de voz con IA daban *LLM_API_KEY_INVALID*: Anthropic responde 403 ("Request not allowed") desde países sin servicio, aunque la clave sea válida
 - **Ahora el proveedor por defecto es Gemini 3.8 Flash** (`gemini-3.8-flash`) por el endpoint compatible con OpenAI de Google (Venezuela está en su lista de regiones). Key en `Secrets.geminiApiKey` (**con facturación activada**: en el plan gratuito Google puede usar el contenido para mejorar sus productos)
