@@ -229,6 +229,99 @@ void main() {
       expect(ocr.jpegReads, 1);
     });
 
+    for (final failure in <String, AppError>{
+      'clave rechazada (país sin servicio)': AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmApiKeyInvalid,
+        technicalMessage: 'HTTP 403',
+        userMessage: '',
+        canRetry: false,
+      ),
+      'sin clave configurada': AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmApiKeyMissing,
+        technicalMessage: 'missing',
+        userMessage: '',
+        canRetry: false,
+      ),
+      'saturada': AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmRateLimitExceeded,
+        technicalMessage: '429',
+        userMessage: '',
+        canRetry: true,
+      ),
+      'tiempo agotado': AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmTimeout,
+        technicalMessage: 'timeout',
+        userMessage: '',
+        canRetry: true,
+      ),
+      'respuesta vacía': AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.visionEmptyResponse,
+        technicalMessage: 'empty',
+        userMessage: '',
+        canRetry: true,
+      ),
+    }.entries) {
+      test('IA con internet: ${failure.key} → lectura del teléfono, sin error', () async {
+        online = true;
+        await connectivity.check();
+        reader.error = failure.value;
+
+        await provider.readPhoto(photo);
+
+        expect(provider.status, HealthReaderStatus.offlineDone);
+        expect(provider.takePendingError(), isNull, reason: 'no hay diálogo de error');
+        expect(provider.offlineBecauseNoInternet, isFalse);
+        expect(connectivity.isOnline, isTrue, reason: 'hay internet: no se marca como sin conexión');
+        expect(tts.spoken.last, startsWith(OfflineReading.aiWarning));
+        expect(tts.spoken.last, isNot(contains('No tengo internet')));
+        expect(tts.spoken.last, contains('Paracetamol. 500 miligramos.'));
+        expect(provider.canReadOnline, isTrue, reason: 'se puede reintentar con la IA');
+      });
+    }
+
+    test('IA con internet falla y el teléfono no reconoce texto: lo dice sin hablar de internet', () async {
+      online = true;
+      await connectivity.check();
+      reader.error = AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmApiKeyInvalid,
+        technicalMessage: '403',
+        userMessage: '',
+        canRetry: false,
+      );
+      ocr.page = OcrPage.empty;
+
+      await provider.readPhoto(photo);
+
+      expect(provider.status, HealthReaderStatus.offlineNoText);
+      expect(tts.spoken.last, OfflineReading.aiNoText);
+      expect(provider.takePendingError(), isNull);
+    });
+
+    test('con la IA caída y con internet no dice "Ya hay internet" al cambiar la conexión', () async {
+      online = true;
+      await connectivity.check();
+      reader.error = AppError(
+        category: ErrorCategory.llm,
+        code: ErrorCodes.llmApiKeyInvalid,
+        technicalMessage: '403',
+        userMessage: '',
+        canRetry: false,
+      );
+      await provider.readPhoto(photo);
+      online = false;
+      await connectivity.check();
+      online = true;
+      await connectivity.check();
+
+      expect(tts.spoken.where((t) => t.startsWith('Ya hay internet')), isEmpty);
+    });
+
     test('Repetir vuelve a decir el aviso antes del texto', () async {
       await provider.readPhoto(photo);
       await provider.repeat();

@@ -21,6 +21,14 @@ class LLMClientFactory {
     );
 
     switch (config.provider) {
+      case LLMProvider.gemini:
+        return OpenAICompatibleLLMClient(
+          baseUrl: LLMConfig.geminiBaseUrl,
+          apiKey: Secrets.geminiApiKey,
+          model: config.model.isEmpty ? LLMConfig.defaultGeminiModel : config.model,
+          sendReasoningEffort: true,
+          reasoningHeadroomTokens: OpenAICompatibleLLMClient.geminiHeadroomTokens,
+        );
       case LLMProvider.anthropic:
         return AnthropicLLMClient(
           apiKey: Secrets.claudeApiKey,

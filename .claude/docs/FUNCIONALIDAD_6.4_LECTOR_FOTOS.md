@@ -4,6 +4,15 @@
 **Plataforma:** Android 7.0+ (API 24+)
 **Ramas:** `feature/7-gallery-image-reader` (Fase 1), `feature/8-image-reader-phase-2` (Fase 2 + capa de IA unificada)
 
+> **Proveedor de IA (desde el 27 dic 2026): Gemini.** Anthropic no da servicio en Venezuela, donde
+> está quien usa la app, así que el proveedor por defecto es **Gemini 3.8 Flash** (`gemini-3.8-flash`)
+> por el endpoint compatible con OpenAI de Google. La key es `Secrets.geminiApiKey` (con **facturación
+> activada**: en el plan gratuito Google puede usar el contenido para mejorar sus productos, y aquí son
+> fotos de salud). Claude sigue disponible con `--dart-define=VISION_PROVIDER=anthropic` (y
+> `COMMANDS_LLM_PROVIDER=anthropic`). Lo que dice este documento de Anthropic (costes, caché, privacidad)
+> aplica solo con ese proveedor; con Gemini el razonamiento no se puede apagar (se pide `reasoning_effort: low`
+> y se da 1.500 tokens de margen sobre `max_tokens`).
+
 ---
 
 ## 1. Qué hace

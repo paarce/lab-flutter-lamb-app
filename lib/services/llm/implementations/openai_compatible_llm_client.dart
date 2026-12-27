@@ -18,8 +18,10 @@ import '../llm_response.dart';
 /// - OpenRouter
 /// - Ollama local (qwen2.5vl, llama3.2-vision, gemma3...) - sin API key
 ///
-/// `effort` y `cacheBreakpoint` se ignoran: OpenAI cachea prefijos
-/// automáticamente y el resto de proveedores no tiene un equivalente común.
+/// `cacheBreakpoint` se ignora: OpenAI cachea prefijos automáticamente y el
+/// resto de proveedores no tiene un equivalente común. `effort` solo se envía
+/// (como `reasoning_effort`) si [sendReasoningEffort] está activo: Gemini lo
+/// necesita porque sus modelos razonan siempre y no se puede apagar.
 class OpenAICompatibleLLMClient implements LLMClient {
   final http.Client _httpClient;
   final String _baseUrl;
@@ -29,12 +31,26 @@ class OpenAICompatibleLLMClient implements LLMClient {
   /// Ollama y otros servidores locales no requieren API key
   final bool _requiresApiKey;
 
+  /// Envía `reasoning_effort` (Gemini). Sin `effort` en la petición, `low`.
+  final bool _sendReasoningEffort;
+
+  /// Tokens extra sobre `max_tokens`: en Gemini el razonamiento cuenta dentro
+  /// del límite y, si se agota pensando, la respuesta llega vacía.
+  final int _reasoningHeadroom;
+
+  /// Margen que se le da a Gemini para razonar
+  static const int geminiHeadroomTokens = 1500;
+
   OpenAICompatibleLLMClient({
     required String baseUrl,
     required String model,
     String apiKey = '',
+    bool sendReasoningEffort = false,
+    int reasoningHeadroomTokens = 0,
     http.Client? httpClient,
-  })  : _baseUrl = baseUrl.endsWith('/')
+  })  : _sendReasoningEffort = sendReasoningEffort,
+        _reasoningHeadroom = reasoningHeadroomTokens,
+        _baseUrl = baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
         _apiKey = apiKey,
@@ -43,11 +59,13 @@ class OpenAICompatibleLLMClient implements LLMClient {
         _httpClient = httpClient ?? http.Client();
 
   @override
-  String get providerName => 'openai_compatible:$_model';
+  String get providerName =>
+      _sendReasoningEffort ? 'gemini:$_model' : 'openai_compatible:$_model';
 
   @override
   Future<LLMResponse> complete(LLMRequest request) async {
-    if (_model.isEmpty || (_requiresApiKey && _apiKey.isEmpty)) {
+    if (_model.isEmpty ||
+        (_requiresApiKey && (_apiKey.isEmpty || _apiKey.startsWith('YOUR_')))) {
       throw LLMErrors.apiKeyMissing(providerName);
     }
 
@@ -106,7 +124,9 @@ class OpenAICompatibleLLMClient implements LLMClient {
     final system = request.system;
     return {
       'model': _model,
-      'max_tokens': request.maxTokens,
+      'max_tokens': request.maxTokens + _reasoningHeadroom,
+      if (_sendReasoningEffort)
+        'reasoning_effort': (request.effort ?? LLMEffort.low).name,
       'messages': [
         if (system != null && system.isNotEmpty)
           {'role': 'system', 'content': system},

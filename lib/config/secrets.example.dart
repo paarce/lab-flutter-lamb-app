@@ -49,4 +49,10 @@ class Secrets {
   /// Obtener en: https://console.anthropic.com/settings/keys
   /// Nota: Solo se usa como fallback cuando el parser local falla
   static const String claudeApiKey = 'YOUR_CLAUDE_API_KEY_HERE';
+
+  /// API key de Gemini (proveedor de IA por defecto: Anthropic no da servicio
+  /// en Venezuela). Usar una cuenta **con facturación activada**: en el plan
+  /// gratuito Google puede usar el contenido (fotos de salud) para mejorar sus
+  /// productos. Obtener en: https://aistudio.google.com/apikey
+  static const String geminiApiKey = 'YOUR_GEMINI_API_KEY_HERE';
 }
