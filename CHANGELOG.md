@@ -9,6 +9,13 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🐛 Las estadísticas de uso no llegaban a Firebase (verificado en el Samsung)
+- **Causa 1: `duplicate-app`.** Android ya inicia Firebase por su cuenta (plugin *google-services*) y el `Firebase.initializeApp` de Dart fallaba con `[core/duplicate-app]`; las estadísticas se activaban después de esa llamada y nunca llegaban a activarse. Ahora `duplicate-app` se da por bueno (ya está inicializado) y las estadísticas se activan igualmente
+- **Causa 2: R8 quitaba componentes de Firebase en la versión release.** El arranque decía `Could not instantiate ...CrashlyticsRegistrar` (también Installations y Messaging): el constructor vacío de cada `ComponentRegistrar` desaparecía y Crashlytics no funcionaba. Reglas `-keep` en `proguard-rules.pro`
+- **Verificado con el interruptor encendido:** salen `first_open`, `session_start`, `screen_view` (pantalla por nombre de clase) y `phone_health`, y la subida a Google responde 204. Crashlytics arranca (19.4.4)
+- Ver los eventos al momento: `adb shell setprop debug.firebase.analytics.app com.accessibilityapp.lamb` (consola de Firebase → Analytics → DebugView)
+
+
 ### 🩺 Salud: si la IA falla, se lee igualmente con el teléfono (nunca un error)
 - **Antes** solo se pasaba a la lectura del teléfono si no había red; cualquier otro fallo de la IA (clave rechazada, país sin servicio, saturada, tiempo agotado, respuesta vacía) mostraba *"No pude leer la foto"* y un diálogo de error
 - **Ahora, con cualquier fallo de la IA**, Salud lee el texto reconocido en el teléfono, con su aviso de poca fiabilidad, sin diálogo de error. Como **hay internet**, el aviso no dice "no tengo internet": *"Ahora no puedo usar la inteligencia artificial. Voy a leerte solo el texto que reconozco en la foto..."*, y la pantalla titula *Lectura básica*. El botón de voz no pasa a naranja (solo si de verdad no hay red) y no anuncia "Ya hay internet" al cambiar la conexión
