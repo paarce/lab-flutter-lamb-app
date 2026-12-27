@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/phone_check.dart';
 import '../services/phone_status_service.dart';
+import '../services/usage_analytics.dart';
 
 /// Estado de los permisos y ajustes de la app ("Estado del teléfono")
 ///
@@ -46,6 +47,9 @@ class PhoneStatusProvider extends ChangeNotifier {
     }
     _checks = result;
     _loaded = true;
+    UsageAnalytics.instance.phoneHealth({
+      for (final c in result) c.id.name: c.state == PhoneCheckState.granted,
+    });
     notifyListeners();
   }
 

@@ -92,3 +92,4 @@ dependencies {
 // Google Services (debe estar al final del archivo)
 // Se necesita tener google-services.json en android/app/
 apply plugin: 'com.google.gms.google-services'
+apply plugin: 'com.google.firebase.crashlytics'

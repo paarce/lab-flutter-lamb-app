@@ -82,3 +82,24 @@ Pásame las frases y los motivos y ajusto el parser.
 ## Pendiente
 - Exportar los registros a un archivo (CSV) para analizarlos fuera de la consola.
 - Fecha de caducidad automática de los registros (TTL de Firestore) si se mantiene mucho tiempo.
+
+
+## Estadísticas de uso (Firebase Analytics + Crashlytics)
+
+El mismo interruptor del registro de uso enciende también las estadísticas. Se ven en la
+**consola de Firebase → Analytics** (eventos, *DebugView* en directo, *Explorador de usuarios*
+con el identificador de 24 caracteres) y **Crashlytics** (cierres inesperados). No usan
+Firestore.
+
+| Evento | Parámetros | Qué cuenta |
+|---|---|---|
+| `screen_view` | `firebase_screen` | Pantallas abiertas (`HomeScreen`, `HealthReaderScreen`...) |
+| `menu_command` | `command`, `source=button` | Botón del menú pulsado |
+| `voice_result` | `command`, `outcome`, `reason`, `parsed_by`, `online`, `engine` | Petición de voz (sin transcripción) |
+| `app_error` | `category`, `code`, `service` | Error mostrado al usuario |
+| `phone_health` | `accessibility`, `microphone`, `contacts`... (1/0) | Permisos al abrir (una vez por arranque) |
+
+Para ver los parámetros en los informes de la consola hay que registrarlos como *dimensiones
+personalizadas* (Analytics → Definiciones personalizadas); en *DebugView* se ven siempre.
+Ver en directo: `adb shell setprop debug.firebase.analytics.app com.accessibilityapp.lamb`.
+Si el interruptor está apagado, no se envía nada (ni siquiera `first_open`).

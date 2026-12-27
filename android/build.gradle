@@ -6,7 +6,9 @@ buildscript {
 
     dependencies {
         // Google Services plugin para Firebase
-        classpath 'com.google.gms:google-services:4.4.0'
+        classpath 'com.google.gms:google-services:4.4.2'
+        // Crashlytics: informes de cierres inesperados (sube el mapa de R8 al compilar release)
+        classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.2'
     }
 }
 

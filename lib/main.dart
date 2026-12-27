@@ -1,3 +1,8 @@
+import 'dart:io' show Platform;
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -27,6 +32,7 @@ import 'services/system_info_service.dart';
 import 'services/tts/tts_factory.dart';
 import 'services/tts/tts_service.dart';
 import 'services/whatsapp_service.dart';
+import 'services/usage_analytics.dart';
 
 /// Entry point de la aplicación
 /// Inicializa Firebase, Hive y Provider antes de ejecutar la app
@@ -40,6 +46,7 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     debugPrint('[Firebase] Inicializado correctamente');
+    _setUpUsageAnalytics();
   } catch (e) {
     debugPrint('[Firebase] Error al inicializar: $e');
     debugPrint('[Firebase] La app continuará, pero funciones de Firebase no estarán disponibles');
@@ -60,6 +67,21 @@ void main() async {
 
   // Ejecutar la app
   runApp(const MyApp());
+}
+
+/// Estadísticas de uso y cierres inesperados (solo Android). Quedan apagadas
+/// hasta que quien ayuda activa el registro de uso en "Estado del teléfono".
+void _setUpUsageAnalytics() {
+  UsageAnalytics.instance.useFirebase();
+  if (kIsWeb || !Platform.isAndroid) return;
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
 }
 
 /// Widget raíz de la aplicación
@@ -209,6 +231,9 @@ class MyApp extends StatelessWidget {
 
             // Pantalla inicial
             home: const HomeScreen(),
+
+            // Anota cada pantalla que se abre (si las estadísticas están activas)
+            navigatorObservers: [UsageScreenObserver()],
 
             // Builder para MediaQuery (necesario para accesibilidad)
             builder: (context, child) {
