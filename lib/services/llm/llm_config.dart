@@ -5,17 +5,26 @@
 ///
 /// | Uso | Variables | Default |
 /// |---|---|---|
-/// | Lector de fotos | `VISION_PROVIDER`, `VISION_MODEL`, `VISION_BASE_URL`, `VISION_API_KEY` | Claude Haiku 5.5 |
-/// | Comandos de voz | `COMMANDS_LLM_PROVIDER`, `COMMANDS_LLM_MODEL`, `COMMANDS_LLM_BASE_URL`, `COMMANDS_LLM_API_KEY` | Claude Haiku 5.5 |
+/// | Lector de fotos | `VISION_PROVIDER`, `VISION_MODEL`, `VISION_BASE_URL`, `VISION_API_KEY` | Gemini 3.8 Flash |
+/// | Comandos de voz | `COMMANDS_LLM_PROVIDER`, `COMMANDS_LLM_MODEL`, `COMMANDS_LLM_BASE_URL`, `COMMANDS_LLM_API_KEY` | Gemini 3.8 Flash |
 ///
-/// Con proveedor `anthropic` la key es siempre `Secrets.claudeApiKey`.
+/// Proveedores (`*_PROVIDER`): `gemini` (por defecto), `anthropic`, `openai_compatible`.
+///
+/// **Proveedor por defecto: Gemini** (Anthropic no da servicio en Venezuela, donde
+/// está quien usa la app). Con `gemini` la key es `Secrets.geminiApiKey` y con
+/// `anthropic`, `Secrets.claudeApiKey`.
 /// Los nombres `VISION_*` se mantienen para no romper `vision.env.json`.
 /// Ver `.claude/docs/adr/ADR-001-capa-ia-unificada.md`.
 library;
 
 /// Proveedores de IA soportados
 enum LLMProvider {
-  /// Claude (Anthropic) - default. Usa `Secrets.claudeApiKey`.
+  /// Gemini (Google) - default. Usa `Secrets.geminiApiKey` y el endpoint de
+  /// compatibilidad OpenAI de Google.
+  gemini,
+
+  /// Claude (Anthropic). Usa `Secrets.claudeApiKey`. No funciona en países
+  /// donde Anthropic no da servicio (p. ej. Venezuela).
   anthropic,
 
   /// Cualquier API compatible con OpenAI `/chat/completions`:
@@ -57,6 +66,13 @@ class LLMConfig {
   /// Modelo de Claude por defecto (rápido, barato y con visión)
   static const String defaultAnthropicModel = 'claude-haiku-5-5';
 
+  /// Modelo de Gemini por defecto (rápido, barato y con visión)
+  static const String defaultGeminiModel = 'gemini-3.8-flash';
+
+  /// Endpoint de compatibilidad OpenAI de la API de Gemini
+  static const String geminiBaseUrl =
+      'https://generativelanguage.googleapis.com/v1beta/openai';
+
   /// URL base por defecto para `openai_compatible`
   static const String defaultOpenAIBaseUrl = 'https://api.openai.com/v1';
 
@@ -89,8 +105,18 @@ class LLMConfig {
     }
   }
 
-  static LLMProvider _parseProvider(String raw) =>
-      raw == 'openai_compatible'
-          ? LLMProvider.openaiCompatible
-          : LLMProvider.anthropic;
+  static LLMProvider _parseProvider(String raw) => parseProvider(raw);
+
+  /// `anthropic`, `openai_compatible` o cualquier otra cosa (vacío incluido) =
+  /// `gemini`
+  static LLMProvider parseProvider(String raw) {
+    switch (raw) {
+      case 'anthropic':
+        return LLMProvider.anthropic;
+      case 'openai_compatible':
+        return LLMProvider.openaiCompatible;
+      default:
+        return LLMProvider.gemini;
+    }
+  }
 }

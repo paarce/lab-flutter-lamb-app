@@ -115,7 +115,7 @@ lib/
 │   │   ├── llm_config.dart               ✅ Proveedor + modelo POR USO
 │   │   ├── llm_client_factory.dart       ✅ Factory según config
 │   │   ├── llm_errors.dart               ✅ HTTP / timeout / red → AppError
-│   │   └── implementations/              ✅ Anthropic (default) + OpenAI-compatible
+│   │   └── implementations/              ✅ Gemini (default, vía endpoint OpenAI-compatible) + Anthropic + OpenAI-compatible
 │   ├── image_reader_service.dart         ✅ Lector de fotos: describir + preguntas (6.4)
 │   ├── health_reader_service.dart        ✅ Salud: leer con IA diciendo si se lee con seguridad (13)
 │   ├── health_photo_store.dart           ✅ Salud: guardar fotos en álbumes Lamb Informes/Recetas/Medicinas (13.3)
@@ -621,10 +621,10 @@ Salvo el registro de uso descrito arriba, no guardamos tus datos. Para algunas f
 a servicios externos solo en el momento de usarlas:
 - Tu voz (comandos y preguntas) se transcribe con ElevenLabs.
 - En "Leer mis fotos", la foto que estás viendo y tus preguntas
-  sobre ella se envían a un servicio de IA (Anthropic) para
+  sobre ella se envían a un servicio de IA (Google Gemini) para
   describirla. No guardamos tus fotos, preguntas ni respuestas.
 - En "Salud", la foto que haces con la cámara (informe, receta o
-  medicina) y tus preguntas se envían a un servicio de IA (Anthropic)
+  medicina) y tus preguntas se envían a un servicio de IA (Google Gemini)
   para leerla. Son datos de salud: no se guardan en el teléfono ni en
   ningún servidor nuestro. Sin internet, el texto se reconoce en el
   propio teléfono y no sale de él. Solo si el usuario toca "Guardar"

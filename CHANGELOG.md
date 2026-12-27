@@ -9,6 +9,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🤖 IA: Gemini como proveedor por defecto (Anthropic no da servicio en Venezuela)
+- **Problema:** en el teléfono de quien usa la app (Venezuela) Salud, el lector de fotos y los comandos de voz con IA daban *LLM_API_KEY_INVALID*: Anthropic responde 403 ("Request not allowed") desde países sin servicio, aunque la clave sea válida
+- **Ahora el proveedor por defecto es Gemini 3.8 Flash** (`gemini-3.8-flash`) por el endpoint compatible con OpenAI de Google (Venezuela está en su lista de regiones). Key en `Secrets.geminiApiKey` (**con facturación activada**: en el plan gratuito Google puede usar el contenido para mejorar sus productos)
+- Se envía `reasoning_effort` (low por defecto) y 1.500 tokens de margen sobre `max_tokens`, porque los modelos de Gemini razonan siempre y el razonamiento cuenta dentro del límite
+- Claude y OpenAI siguen disponibles: `--dart-define=VISION_PROVIDER=anthropic|openai_compatible` (y `COMMANDS_LLM_PROVIDER` para los comandos). Sin key de ejemplo (`YOUR_...`) dice "no configurada" sin llamar a la red
+- Declaración de privacidad: *"servicio de IA (Google Gemini)"*. **Sin verificar contra la API real** (hace falta la key): ver `gemini_provider_test.dart` para lo que sí se comprueba
+
+
 ### 🍎 iOS vuelve a compilar (Swift Package Manager activado)
 - **Problema:** desde que Salud usa ML Kit (reconocimiento de texto sin internet), `flutter build ios` fallaba: `google_mlkit_commons` y `google_mlkit_text_recognition` **solo** admiten Swift Package Manager y el `pubspec.yaml` lo tenía desactivado. Android no se veía afectado
 - **Arreglo:** `enable-swift-package-manager: true`. Xcode añade la integración al proyecto (`project.pbxproj`, esquema `Runner`, `Package.resolved`). `flutter_tts` y `mic_stream` siguen con CocoaPods y conviven. Compila (`--release`) y **abre** en iPhone 15 Pro (iOS 27); la *debug* se cierra al abrir (Firestore, ver `DISTRIBUCION.md`); la primera compilación descarga ~1.5 GB
