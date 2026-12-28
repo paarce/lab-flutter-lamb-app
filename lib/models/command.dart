@@ -10,6 +10,9 @@ enum CommandType {
   /// Compartir pantalla ya escrito (parámetro `contact`)
   sendSessionCode,
 
+  /// "repite el código" → dice otra vez el código de la sesión de Compartir pantalla
+  repeatSessionCode,
+
   /// "termina la sesión" / "deja de compartir" → termina Compartir pantalla
   endShareSession,
 

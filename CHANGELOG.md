@@ -19,6 +19,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 - **Botón de voz abajo** en la pantalla de Control Remoto (antes estaba "Terminar Sesión"). **Terminar Sesión** pasa al contenido, bajo "Repetir código en altavoz", y también por voz
 - **"Manda el código a Augusto"** ("mándale el código a María", "pásale el código a mi hija", "envía el código por WhatsApp a Juan", "manda a Augusto el código"): abre su chat de WhatsApp con el mensaje **ya escrito**: *"Necesito ayuda con mi teléfono. Entra en https://lamb-dev-36c91.web.app y escribe este código: 238967"*. Solo falta tocar enviar (no se envía solo). Dice *"Abriendo chat de Augusto. El código ya está escrito: solo toca enviar."* Funciona con los recientes y con toda la agenda. Si el contacto tiene varios números o hay varios con ese nombre, se abre la lista para elegir (sin mensaje)
 - **"Abre el chat de Augusto"** sigue funcionando igual (sin mensaje). Sin sesión: *"Todavía no hay un código..."*. Sin nombre: *"¿A quién se lo mando?"*
+- **"Repite el código"** ("dime el código", "cuál es el código", "otra vez el código"): lo dice dígito a dígito, igual que el botón "Repetir código en altavoz" (misma frase en `RemoteSupportConfig.spokenCode`). Funciona también desde los menús mientras haya sesión
 - **"Termina la sesión"** ("cierra la sesión", "deja de compartir la pantalla"): la termina; sin sesión dice que no se está compartiendo
 - El chat se abre con `https://wa.me/<número>?text=...` (`openChatByPhone(..., text:)`); `RemoteSupportConfig` guarda la dirección del visor
 

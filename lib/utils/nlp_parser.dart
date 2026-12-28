@@ -39,6 +39,12 @@ class NLPParser {
     r'(?:\s+(?:a|con|para)\s+(?<after>.+?))?[\s.!?]*$',
   );
 
+  /// "repite el código", "dime el código otra vez", "cuál es el código"
+  static final _repeatSessionCodePattern = RegExp(
+    r'\b(?:rep[ií]t\w*|d[ií]me|d[ií]game|d[ií]ctame|cu[aá]l\s+es|lee\w*|escuchar|otra\s+vez)\b.*\bc[oó]digo\b'
+    r'|\bc[oó]digo\b.*\botra\s+vez\b',
+  );
+
   /// "termina la sesión", "deja de compartir la pantalla"
   static final _endShareSessionPattern = RegExp(
     r'\b(?:termin\w*|cierr\w*|finaliz\w*)\s+(?:la\s+|esta\s+|mi\s+)?sesi[oó]n\b'
@@ -543,6 +549,14 @@ class NLPParser {
         type: CommandType.sendSessionCode,
         originalText: recognizedText,
         parameters: name == null ? null : {'contact': name},
+      );
+    }
+
+    // Prioridad 0a: repetir el código de Compartir pantalla ("repite el código")
+    if (_repeatSessionCodePattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.repeatSessionCode,
+        originalText: recognizedText,
       );
     }
 

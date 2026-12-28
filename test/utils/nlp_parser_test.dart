@@ -660,4 +660,31 @@ void main() {
       expect(NLPParser.parse('compartir pantalla').type, CommandType.shareScreen);
     });
   });
+
+  group('NLPParser - repetir el código de Compartir pantalla', () {
+    for (final phrase in [
+      'repite el código',
+      'repíteme el código',
+      'repite el código de la sesión',
+      'dime el código',
+      'dime el código otra vez',
+      'cuál es el código',
+      'otra vez el código',
+      'el código otra vez',
+      'quiero escuchar el código',
+    ]) {
+      test('"$phrase" → repetir el código', () {
+        expect(NLPParser.parse(phrase).type, CommandType.repeatSessionCode);
+      });
+    }
+
+    test('mandar el código sigue siendo mandarlo (no repetirlo)', () {
+      expect(NLPParser.parse('manda el código a Augusto').type, CommandType.sendSessionCode);
+      expect(NLPParser.parse('dile a Augusto el código').type, CommandType.sendSessionCode);
+    });
+
+    test('otras frases con "repite" no se confunden', () {
+      expect(NLPParser.parse('repite').type, isNot(CommandType.repeatSessionCode));
+    });
+  });
 }

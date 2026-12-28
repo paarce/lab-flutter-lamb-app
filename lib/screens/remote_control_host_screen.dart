@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/remote_support_config.dart';
 import '../providers/remote_control_provider.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/error_handler_service.dart';
@@ -484,13 +485,8 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
     try {
       final ttsService = TTSFactory.getInstance();
 
-      // Format code with spaces between digits for clear pronunciation
-      // Example: "234567" -> "2, 3, 4, 5, 6, 7"
-      final formattedCode = sessionCode.split('').join(', ');
-
-      await ttsService.speak(
-        'Código de sesión: $formattedCode',
-      );
+      // Dígito a dígito: "234567" -> "2, 3, 4, 5, 6, 7" (lo mismo que dice el comando de voz)
+      await ttsService.speak(RemoteSupportConfig.spokenCode(sessionCode));
     } catch (e) {
       // Non-critical feature, continue without logging
     } finally {

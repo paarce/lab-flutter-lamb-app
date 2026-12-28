@@ -1569,6 +1569,18 @@ class VoiceCommandProvider extends ChangeNotifier {
         _resetUnknownCounter();
         break;
 
+      case CommandType.repeatSessionCode:
+        final spoken = _sessionCode?.call();
+        if (spoken == null) {
+          _note(VoiceOutcome.failed, 'no_session');
+          await _say('Todavía no hay un código. Entra en Compartir pantalla primero.', show: true);
+        } else {
+          // Lo mismo que el botón "Repetir código en altavoz"
+          await _ttsService.speak(RemoteSupportConfig.spokenCode(spoken));
+        }
+        _resetUnknownCounter();
+        break;
+
       case CommandType.endShareSession:
         final end = _endShareSession;
         if (_sessionCode?.call() == null || end == null) {

@@ -28,3 +28,4 @@ termina con **Terminar Sesión**, desde el **visor web** o al reiniciarse la app
 | S17 | P1 | Contacto con varios números o repetido | "manda el código a [contacto con 2 móviles]" | Se abre la lista para elegir (el mensaje no se conserva) |
 | S18 | P1 | Terminar por voz | Di **"termina la sesión"** | Termina y dice *"Has dejado de compartir tu pantalla."*; desaparece el aviso |
 | S19 | P1 | Sin sesión | Fuera de Compartir pantalla, di "manda el código a María" | *"Todavía no hay un código. Entra en Compartir pantalla primero."* |
+| S20 | P1 | Repetir el código por voz | En Control Remoto, mantén pulsado y di **"repite el código"** | Dice *"Código de sesión: 2, 3, 8, 9, 6, 7"* (igual que el botón). Funciona también desde un menú con la sesión abierta |

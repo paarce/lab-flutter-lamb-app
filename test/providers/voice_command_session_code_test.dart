@@ -93,6 +93,20 @@ void main() {
     expect(tts.spoken.last, 'Abriendo chat de María López');
   });
 
+  test('"repite el código" dice el código dígito a dígito, igual que el botón', () async {
+    await provider.runCommand(CommandType.repeatSessionCode);
+
+    expect(tts.spoken.last, 'Código de sesión: 2, 3, 8, 9, 6, 7');
+    expect(whatsapp.chatsOpened, isEmpty);
+  });
+
+  test('"repite el código" sin sesión: dice que todavía no hay código', () async {
+    code = null;
+    await provider.runCommand(CommandType.repeatSessionCode);
+
+    expect(tts.spoken.last, contains('Todavía no hay un código'));
+  });
+
   test('"termina la sesión" la termina; sin sesión lo dice', () async {
     await provider.runCommand(CommandType.endShareSession);
     expect(endCalls, 1);
