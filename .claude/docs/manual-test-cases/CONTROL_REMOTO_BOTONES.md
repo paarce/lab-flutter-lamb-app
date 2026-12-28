@@ -20,6 +20,10 @@
 | 15 | **Reemplazar** con otro texto / con el cuadro vacío | Cambia todo el campo / lo borra |
 | 16 | **Intro** en el buscador | Lanza la búsqueda |
 | 17 | **Insertar** sin ningún campo con el cursor | No pasa nada y la sesión sigue |
+| 18 | Conectar el visor a una sesión nueva | El teléfono dice *"Tu familiar se ha conectado y puede ver y manejar tu pantalla. No toques la pantalla hasta que te avise."* |
+| 19 | **Hablar** → "No toques la pantalla, te estoy ayudando." | El teléfono lo dice en voz alta y aparece en letra grande bajo el estado: "Tu familiar dice:" |
+| 20 | **Hablar** → escribir un mensaje propio → **Decir** | Igual; un mensaje nuevo sustituye al anterior (también la voz) |
+| 21 | Terminar la sesión | El recuadro del mensaje desaparece |
 | 11 | Botones con la sesión sin conectar | Aparecen desactivados |
 
 **Accesibilidad del visor:** cada botón anuncia "Atrás del teléfono", etc. (TalkBack/lector del navegador) y mide 56 px de alto con texto de 18.

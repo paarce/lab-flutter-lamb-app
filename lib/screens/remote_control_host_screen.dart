@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/remote_support_config.dart';
 import '../providers/remote_control_provider.dart';
+import '../providers/voice_command_provider.dart';
 import '../services/error_handler_service.dart';
 import '../services/tts/tts_factory.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
 import '../widgets/connection_status_indicator.dart';
 import '../widgets/session_code_display.dart';
+import '../widgets/voice_command_button.dart';
 
 /// Screen for the host (elderly user) to manage remote control sessions
 ///
@@ -33,9 +36,6 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
   late final RemoteControlProvider _provider;
 
-  /// Ya se está terminando la sesión desde esta pantalla (evita hacerlo dos veces)
-  bool _ending = false;
-
   /// ¿Hay una sesión en marcha (o empezando)? Es lo que muestra el botón "Terminar Sesión".
   bool _isActive(RemoteControlProvider p) =>
       p.status != RemoteControlStatus.idle &&
@@ -58,7 +58,9 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
         // Auto-start session whenever user enters this screen
         // DO NOT auto-start if user just manually ended (to avoid loop during navigation)
-        if (!_userManuallyEndedSession) {
+        // NI si ya hay una sesión en marcha: se vuelve a ver tal cual (código, estado
+        // y botón "Terminar Sesión"), sin pedir permisos ni generar otro código
+        if (!_userManuallyEndedSession && !_isActive(provider)) {
           _startSession(provider);
         }
       }
@@ -77,32 +79,26 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
   void dispose() {
     _provider.removeListener(_onSessionStatusChanged);
 
-    // Red de seguridad: si la pantalla desaparece (atrás, otra navegación...) con la
-    // sesión en marcha, se termina. Si no, la pantalla seguiría compartiéndose sin que
-    // quien la usa lo sepa. Fuera del frame actual: notifica a los oyentes.
-    if (!_ending && _isActive(_provider)) {
-      final provider = _provider;
-      scheduleMicrotask(() => unawaited(provider.endRemoteSession()));
-    }
+    // Salir de esta pantalla NO termina la sesión: sigue en marcha (el aviso de los
+    // menús lo recuerda) y se termina con "Terminar Sesión", desde el visor web o
+    // con el aviso de los menús.
     super.dispose();
   }
 
-  /// Salir con la flecha o el gesto de atrás.
-  ///
-  /// - Sin sesión: se cierra la pantalla.
-  /// - Con sesión sin nadie conectado: se termina y se avisa.
-  /// - Con el familiar ya conectado: se pregunta antes (un toque sin querer cortaría la ayuda).
+  /// Salir con la flecha o el gesto de atrás: solo cierra esta pantalla. La sesión
+  /// sigue abierta (se puede usar el resto de la aplicación mientras el familiar
+  /// ayuda) y se termina con "Terminar Sesión" o desde el visor web.
   Future<void> _leave() async {
     final provider = _provider;
-    if (!_isActive(provider)) {
-      if (mounted) Navigator.of(context).pop();
-      return;
+    if (_isActive(provider)) {
+      // Quien casi no ve necesita saber que no se ha cerrado
+      try {
+        unawaited(TTSFactory.getInstance().speak('La sesión sigue abierta.'));
+      } catch (e) {
+        // No bloquear la salida si falla la voz
+      }
     }
-    await _endSession(
-      provider,
-      confirm: provider.status == RemoteControlStatus.connected,
-      goHome: false,
-    );
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// Handles session status changes
@@ -195,6 +191,12 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
             const SizedBox(height: 32),
 
+            // Mensaje de quien ayuda (también se dice en voz alta)
+            if (provider.helperMessage != null) ...[
+              _HelperMessageCard(message: provider.helperMessage!),
+              const SizedBox(height: 24),
+            ],
+
             // Session code display (only when session is active)
             if (provider.sessionCode != null) ...[
               SessionCodeDisplay(sessionCode: provider.sessionCode!),
@@ -211,6 +213,19 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
                     : () => _repeatSessionCode(provider.sessionCode!),
               ),
               const SizedBox(height: 24),
+
+              // Terminar la sesión (antes estaba abajo; abajo va el botón de voz)
+              if (isSessionActive) ...[
+                AccessibleButton(
+                  label: 'Terminar Sesión',
+                  icon: Icons.stop,
+                  semanticHint:
+                      'Toca dos veces para terminar la sesión remota y dejar de compartir tu pantalla',
+                  isDestructive: true,
+                  onPressed: () => _endSession(provider),
+                ),
+                const SizedBox(height: 24),
+              ],
 
               // Instructions for user
               Semantics(
@@ -308,19 +323,10 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
               ),
             ),
           ],
-          // Footer with "End Session" button (only when session is active)
-          footerActions: isSessionActive
-              ? [
-                  AccessibleButton(
-                    label: 'Terminar Sesión',
-                    icon: Icons.stop,
-                    semanticHint:
-                        'Toca dos veces para terminar la sesión remota y dejar de compartir tu pantalla',
-                    isDestructive: true,
-                    onPressed: () => _endSession(provider),
-                  ),
-                ]
-              : [],
+          // Abajo, el botón de voz: con el código ya dicho se puede pedir "manda el código
+          // a María" o "abre el chat de María" sin salir de la aplicación. "Terminar
+          // Sesión" está en el contenido (y por voz: "termina la sesión").
+          footerActions: const [_VoiceFooter()],
           ),
         );
       },
@@ -396,7 +402,6 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
     if (confirmed) {
       // Mark that user manually ended the session to prevent auto-restart
       _userManuallyEndedSession = true;
-      _ending = true;
 
       // Wait for session to fully end before navigating
       await provider.endRemoteSession();
@@ -480,13 +485,8 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
     try {
       final ttsService = TTSFactory.getInstance();
 
-      // Format code with spaces between digits for clear pronunciation
-      // Example: "234567" -> "2, 3, 4, 5, 6, 7"
-      final formattedCode = sessionCode.split('').join(', ');
-
-      await ttsService.speak(
-        'Código de sesión: $formattedCode',
-      );
+      // Dígito a dígito: "234567" -> "2, 3, 4, 5, 6, 7" (lo mismo que dice el comando de voz)
+      await ttsService.speak(RemoteSupportConfig.spokenCode(sessionCode));
     } catch (e) {
       // Non-critical feature, continue without logging
     } finally {
@@ -549,5 +549,111 @@ class _ControlAccessNotice extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Lo que dice quien ayuda, en letra grande (se oye a la vez)
+class _HelperMessageCard extends StatelessWidget {
+  const _HelperMessageCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      label: 'Mensaje de tu familiar: $message',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE65100), width: 3),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.record_voice_over, size: 32, color: Color(0xFFBF360C)),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tu familiar dice:',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFBF360C)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.black),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón de voz del pie. Muestra los errores de los comandos (por ejemplo,
+/// WhatsApp no instalado) como en los menús. Sin el proveedor de voz (pruebas),
+/// no se muestra.
+class _VoiceFooter extends StatefulWidget {
+  const _VoiceFooter();
+
+  @override
+  State<_VoiceFooter> createState() => _VoiceFooterState();
+}
+
+class _VoiceFooterState extends State<_VoiceFooter> {
+  bool _showingError = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final VoiceCommandProvider voice;
+    try {
+      voice = context.watch<VoiceCommandProvider>();
+    } on ProviderNotFoundException {
+      return const SizedBox.shrink();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingError(voice));
+    final response = voice.lastResponse;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (response != null && !voice.isBusy)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              response,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            ),
+          ),
+        const VoiceCommandButton(),
+      ],
+    );
+  }
+
+  Future<void> _showPendingError(VoiceCommandProvider voice) async {
+    if (!mounted || _showingError) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final error = voice.takePendingError();
+    if (error == null) return;
+    _showingError = true;
+    await ErrorHandlerService.handleError(
+      context: context,
+      error: error,
+      service: 'RemoteControlHostScreen',
+      canRetry: false,
+    );
+    _showingError = false;
   }
 }

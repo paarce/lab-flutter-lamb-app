@@ -55,6 +55,10 @@ class WebRTCService {
   static const _platform =
       MethodChannel('com.accessibilityapp/foreground_service');
 
+  /// Mensaje de quien ayuda (`say`): lo recoge el provider para decirlo y
+  /// mostrarlo. Su texto no se escribe en el registro.
+  void Function(String text)? onHelperMessage;
+
   WebRTCService({required FirebaseSignalingService signalingService})
       : _signalingService = signalingService {
     // Initialize the stream controller
@@ -312,6 +316,8 @@ class WebRTCService {
           });
         case RemoteEnter():
           await _platform.invokeMethod('pressRemoteEnter');
+        case RemoteSay(:final text):
+          onHelperMessage?.call(text);
         case RemotePress(:final button):
           await _platform.invokeMethod('performRemoteButton', {
             'name': button.wire,

@@ -101,6 +101,20 @@ void main() {
       expect(RemoteCommand.decode('{"type":"text"}'), isNull);
     });
 
+    test('mensaje de voz para el teléfono', () {
+      final c = RemoteCommand.decode(const RemoteSay('No toques la pantalla').encode());
+      expect(c, isA<RemoteSay>());
+      expect((c as RemoteSay).text, 'No toques la pantalla');
+    });
+
+    test('mensaje de voz: se recorta y rechaza vacío o demasiado largo', () {
+      expect((RemoteCommand.decode('{"type":"say","value":"  hola  "}') as RemoteSay).text, 'hola');
+      expect(RemoteCommand.decode('{"type":"say","value":"   "}'), isNull);
+      expect(RemoteCommand.decode('{"type":"say","value":7}'), isNull);
+      expect(RemoteCommand.decode('{"type":"say"}'), isNull);
+      expect(RemoteCommand.decode(RemoteSay('a' * (RemoteSay.maxLength + 1)).encode()), isNull);
+    });
+
     test('Intro', () {
       expect(
         RemoteCommand.decode(const RemoteEnter().encode()),

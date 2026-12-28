@@ -7,6 +7,9 @@ import 'package:lamb/services/whatsapp_service.dart';
 class FakeWhatsAppService implements WhatsAppService {
   int opened = 0;
   final List<String> chatsOpened = [];
+
+  /// Mensaje prellenado de cada chat abierto (null si se abrió sin mensaje)
+  final List<String?> chatTexts = [];
   AppError? error;
 
   @override
@@ -16,9 +19,10 @@ class FakeWhatsAppService implements WhatsAppService {
   }
 
   @override
-  Future<void> openChatByPhone(String phoneNumber) async {
+  Future<void> openChatByPhone(String phoneNumber, {String? text}) async {
     if (error != null) throw error!;
     chatsOpened.add(phoneNumber);
+    chatTexts.add(text);
   }
 
   @override

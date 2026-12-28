@@ -599,4 +599,92 @@ void main() {
       expect(NLPParser.parse('abrir chat de María').type, CommandType.openWhatsApp);
     });
   });
+
+  group('NLPParser - mandar el código de Compartir pantalla', () {
+    const withContact = {
+      'manda el código a Augusto': 'augusto',
+      'mándale el código a Augusto': 'augusto',
+      'envía el código a María López': 'maría lópez',
+      'envíale el código de la sesión a Juan': 'juan',
+      'pásale el código a mi hija': 'mi hija',
+      'manda el código por WhatsApp a Augusto': 'augusto',
+      'manda el código a Augusto por favor': 'augusto',
+      'manda el código a Augusto.': 'augusto',
+      'manda a Augusto el código': 'augusto',
+      'comparte el código con Augusto': 'augusto',
+    };
+    withContact.forEach((phrase, name) {
+      test('"$phrase" → mandar el código a $name', () {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.sendSessionCode);
+        expect(command.parameters?['contact'], name);
+      });
+    });
+
+    test('sin nombre: se pide después', () {
+      for (final phrase in ['manda el código', 'envía el código.', 'manda el código por whatsapp']) {
+        final command = NLPParser.parse(phrase);
+        expect(command.type, CommandType.sendSessionCode, reason: phrase);
+        expect(command.parameters, isNull, reason: phrase);
+      }
+    });
+
+    test('"abre el chat de Augusto" sigue siendo abrir el chat (sin mensaje)', () {
+      final command = NLPParser.parse('abre el chat de Augusto');
+      expect(command.type, CommandType.openWhatsApp);
+      expect(command.parameters?['contact'], 'augusto');
+    });
+
+    test('mandar un mensaje normal no se confunde con mandar el código', () {
+      final command = NLPParser.parse('manda un mensaje a Augusto');
+      expect(command.type, CommandType.openWhatsApp);
+    });
+  });
+
+  group('NLPParser - terminar Compartir pantalla', () {
+    for (final phrase in [
+      'termina la sesión',
+      'terminar sesión',
+      'cierra la sesión',
+      'deja de compartir',
+      'deja de compartir la pantalla',
+      'para de compartir mi pantalla',
+      'no compartas la pantalla',
+    ]) {
+      test('"$phrase" → terminar', () {
+        expect(NLPParser.parse(phrase).type, CommandType.endShareSession);
+      });
+    }
+
+    test('"compartir pantalla" sigue abriendo Compartir pantalla', () {
+      expect(NLPParser.parse('compartir pantalla').type, CommandType.shareScreen);
+    });
+  });
+
+  group('NLPParser - repetir el código de Compartir pantalla', () {
+    for (final phrase in [
+      'repite el código',
+      'repíteme el código',
+      'repite el código de la sesión',
+      'dime el código',
+      'dime el código otra vez',
+      'cuál es el código',
+      'otra vez el código',
+      'el código otra vez',
+      'quiero escuchar el código',
+    ]) {
+      test('"$phrase" → repetir el código', () {
+        expect(NLPParser.parse(phrase).type, CommandType.repeatSessionCode);
+      });
+    }
+
+    test('mandar el código sigue siendo mandarlo (no repetirlo)', () {
+      expect(NLPParser.parse('manda el código a Augusto').type, CommandType.sendSessionCode);
+      expect(NLPParser.parse('dile a Augusto el código').type, CommandType.sendSessionCode);
+    });
+
+    test('otras frases con "repite" no se confunden', () {
+      expect(NLPParser.parse('repite').type, isNot(CommandType.repeatSessionCode));
+    });
+  });
 }

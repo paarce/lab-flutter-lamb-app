@@ -78,6 +78,12 @@ sealed class RemoteCommand {
         return RemoteText(t, replace: map['replace'] == true);
       case 'enter':
         return const RemoteEnter();
+      case 'say':
+        final said = map['value'];
+        if (said is! String || said.trim().isEmpty || said.length > RemoteSay.maxLength) {
+          return null;
+        }
+        return RemoteSay(said.trim());
       case 'button':
         final button = RemoteButton.fromWire(map['name'] as String?);
         return button == null ? null : RemotePress(button);
@@ -155,6 +161,18 @@ class RemoteText extends RemoteCommand {
   @override
   Map<String, dynamic> toJson() =>
       {'type': 'text', 'value': text, 'replace': replace};
+}
+
+/// Un mensaje de quien ayuda que el teléfono **dice en voz alta** y muestra en
+/// letra grande ("No toques la pantalla, te estoy ayudando").
+class RemoteSay extends RemoteCommand {
+  static const maxLength = 200;
+
+  final String text;
+  const RemoteSay(this.text);
+
+  @override
+  Map<String, dynamic> toJson() => {'type': 'say', 'value': text};
 }
 
 /// La tecla Intro del teclado (buscar, enviar) en el campo con el cursor.

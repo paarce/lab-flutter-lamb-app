@@ -39,6 +39,20 @@ class RemoteControlProvider extends ChangeNotifier {
   /// Current session code (6 digits)
   String? get sessionCode => _currentSession?.sessionCode;
 
+  /// Último mensaje de quien ayuda (se dice en voz alta y se muestra en grande)
+  String? _helperMessage;
+
+  String? get helperMessage => _helperMessage;
+
+  void _onHelperMessage(String text) {
+    _helperMessage = text;
+    notifyListeners();
+    // Sustituye lo que se esté diciendo: el último mensaje es el que vale
+    unawaited(TTSFactory.getInstance().speak(text).catchError((Object e) {
+      developer.log('Could not speak the helper message', name: 'RemoteControlProvider', error: e);
+    }));
+  }
+
   /// Connection status
   RemoteControlStatus _status = RemoteControlStatus.idle;
 
@@ -90,7 +104,8 @@ class RemoteControlProvider extends ChangeNotifier {
     required FirebaseSignalingService signalingService,
   })  : _signalingService = signalingService {
     // Initialize WebRTC service
-    _webrtcService = WebRTCService(signalingService: _signalingService);
+    _webrtcService = WebRTCService(signalingService: _signalingService)
+      ..onHelperMessage = _onHelperMessage;
 
     // Initialize foreground service (required for Android 14+ MediaProjection)
     _foregroundService = ForegroundService();
@@ -406,6 +421,9 @@ class RemoteControlProvider extends ChangeNotifier {
   /// Sets the current status and announces it via TTS
   void _setStatus(RemoteControlStatus status) {
     _status = status;
+    if (status == RemoteControlStatus.ended || status == RemoteControlStatus.idle) {
+      _helperMessage = null;
+    }
     developer.log(
       'Status changed: $status',
       name: 'RemoteControlProvider',
@@ -444,7 +462,8 @@ class RemoteControlProvider extends ChangeNotifier {
       case RemoteControlStatus.connecting:
         return;
       case RemoteControlStatus.connected:
-        message = 'Conectado. Tu familiar ahora puede ver tu pantalla y ayudarte.';
+        message = 'Tu familiar se ha conectado y puede ver y manejar tu pantalla. '
+            'No toques la pantalla hasta que te avise.';
         break;
       case RemoteControlStatus.ended:
         message = 'Sesión remota terminada. Gracias por usar el servicio.';

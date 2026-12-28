@@ -6,6 +6,16 @@ enum CommandType {
   /// "compartir pantalla" → Abre control remoto (compartir pantalla)
   shareScreen,
 
+  /// "manda el código a María" → abre el chat con el código de la sesión de
+  /// Compartir pantalla ya escrito (parámetro `contact`)
+  sendSessionCode,
+
+  /// "repite el código" → dice otra vez el código de la sesión de Compartir pantalla
+  repeatSessionCode,
+
+  /// "termina la sesión" / "deja de compartir" → termina Compartir pantalla
+  endShareSession,
+
   /// "abrir WhatsApp" → Abre WhatsApp
   openWhatsApp,
 
