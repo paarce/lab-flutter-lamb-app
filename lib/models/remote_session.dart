@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Represents a remote control session
@@ -63,7 +65,7 @@ class RemoteSession {
   factory RemoteSession.create({String? hostDeviceId}) {
     final now = DateTime.now();
     return RemoteSession(
-      sessionCode: _generateSessionCode(),
+      sessionCode: generateSessionCode(),
       status: RemoteSessionStatus.waiting,
       createdAt: now,
       expiresAt: now.add(const Duration(minutes: 15)),
@@ -73,20 +75,17 @@ class RemoteSession {
 
   /// Generates a random 6-digit session code
   ///
-  /// Excludes ambiguous characters: O/0 (use only 2-9), I/1 (use only 2-9)
-  static String _generateSessionCode() {
-    final random = DateTime.now().millisecondsSinceEpoch;
+  /// Excludes ambiguous characters: O/0 (use only 2-9), I/1 (use only 2-9).
+  /// Aleatorio de verdad (`Random.secure`): el código es lo único que protege la
+  /// sesión, porque con él se ve y se maneja el teléfono.
+  ///
+  /// (Antes salía de un generador lineal con `seed % 8`: esos bits bajos solo
+  /// dependen de los 3 últimos bits de la hora y había **8 códigos posibles**.)
+  static String generateSessionCode([Random? random]) {
+    final rng = random ?? Random.secure();
     // Use only digits 2-9 to avoid confusion with O/0 and I/1
     const digits = '23456789';
-    String code = '';
-
-    int seed = random;
-    for (int i = 0; i < 6; i++) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      code += digits[seed % digits.length];
-    }
-
-    return code;
+    return List.generate(6, (_) => digits[rng.nextInt(digits.length)]).join();
   }
 
   /// Converts the session to a Firestore document
