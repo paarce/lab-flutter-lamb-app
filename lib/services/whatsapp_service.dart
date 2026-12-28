@@ -97,7 +97,10 @@ class WhatsAppService {
   /// - WhatsApp no está instalado (code: 'NOT_FOUND')
   /// - Número inválido (code: 'INVALID_PHONE')
   /// - Error del platform channel
-  Future<void> openChatByPhone(String phoneNumber) async {
+  ///
+  /// Con [text], el chat se abre con ese mensaje **ya escrito** en la barra
+  /// (hay que tocar enviar: no se envía solo).
+  Future<void> openChatByPhone(String phoneNumber, {String? text}) async {
     // Sanitize phone number: remove spaces, dashes, parentheses
     final sanitized = phoneNumber.replaceAll(RegExp(r'[\s\-\(\)\+]'), '');
 
@@ -109,6 +112,7 @@ class WhatsAppService {
     try {
       await _platform.invokeMethod('openChatByPhone', {
         'phone': sanitized,
+        if (text != null && text.isNotEmpty) 'text': text,
       });
 
       developer.log(

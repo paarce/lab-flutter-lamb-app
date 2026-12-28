@@ -33,6 +33,7 @@ import '../models/app_update.dart';
 import '../services/app_update_service.dart';
 import '../services/whatsapp_unread_service.dart';
 import '../models/whatsapp_unread.dart';
+import '../config/remote_support_config.dart';
 import '../services/usage_analytics.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
@@ -83,6 +84,12 @@ class VoiceCommandProvider extends ChangeNotifier {
   final ThemeProvider _themeProvider;
   final SystemInfoService _systemInfoService;
   final LLMParserService? _llmParserService;
+
+  /// Código de la sesión de Compartir pantalla en marcha (null si no hay)
+  final String? Function()? _sessionCode;
+
+  /// Termina la sesión de Compartir pantalla
+  final Future<void> Function()? _endShareSession;
   final WhatsAppService _whatsAppService;
 
   /// Chats recientes de WhatsApp (los 8 últimos abiertos desde la app)
@@ -245,6 +252,8 @@ class VoiceCommandProvider extends ChangeNotifier {
     MobileDataService? mobileDataService,
     WhatsAppUnreadService? whatsAppUnreadService,
     AppUpdateService? appUpdateService,
+    String? Function()? sessionCode,
+    Future<void> Function()? endShareSession,
     Duration speechWaitMax = const Duration(seconds: 12),
     Duration updatePollEvery = const Duration(seconds: 2),
     Duration updateMaxWait = const Duration(minutes: 8),
@@ -266,6 +275,8 @@ class VoiceCommandProvider extends ChangeNotifier {
         _mobileData = mobileDataService ?? PlatformMobileDataService(),
         _unreadChats = whatsAppUnreadService ?? PlatformWhatsAppUnreadService(),
         _appUpdate = appUpdateService ?? PlatformAppUpdateService(),
+        _sessionCode = sessionCode,
+        _endShareSession = endShareSession,
         _speechWaitMax = speechWaitMax,
         _updatePollEvery = updatePollEvery,
         _updateMaxWait = updateMaxWait,
@@ -385,7 +396,32 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// - Sin resultados → recarga la agenda (por si se guardó con la app abierta) y busca
   ///   otra vez; si sigue sin aparecer, lo dice y lo deja visible.
   /// - Sin permiso → lo explica y lleva a "Mis contactos", que lo pide.
-  Future<void> _openFromDeviceContacts(String name) async {
+  /// Lo que se dice al abrir un chat; con mensaje ya escrito, avisa de que solo falta enviar
+  String _openingChatPhrase(String name, String? prefilled) => prefilled == null
+      ? 'Abriendo chat de $name'
+      : 'Abriendo chat de $name. El código ya está escrito: solo toca enviar.';
+
+  /// "Manda el código a María": abre su chat con el código de la sesión ya escrito
+  Future<void> _sendSessionCode(String? contactName) async {
+    final code = _sessionCode?.call();
+    if (code == null) {
+      _note(VoiceOutcome.failed, 'no_session');
+      await _say('Todavía no hay un código. Entra en Compartir pantalla primero.', show: true);
+      return;
+    }
+    if (contactName == null || contactName.isEmpty) {
+      _note(VoiceOutcome.notUnderstood, 'no_contact');
+      await _say('¿A quién se lo mando? Di, por ejemplo: manda el código a María.', show: true);
+      return;
+    }
+    await _executeCommand(VoiceCommand.now(
+      type: CommandType.openWhatsApp,
+      originalText: 'manda el código a $contactName',
+      parameters: {'contact': contactName, 'message': RemoteSupportConfig.codeMessage(code)},
+    ));
+  }
+
+  Future<void> _openFromDeviceContacts(String name, {String? message}) async {
     final device = _deviceContactsProvider;
     if (device == null) {
       _note(VoiceOutcome.failed, 'contact_not_found');
@@ -431,9 +467,9 @@ class VoiceCommandProvider extends ChangeNotifier {
     final only = matches.length == 1 ? matches.first : null;
     final phone = only?.autoPhone;
     if (only != null && phone != null) {
-      await _ttsService.speak('Abriendo chat de ${only.name}');
+      await _ttsService.speak(_openingChatPhrase(only.name, message));
       final opened = await _runWhatsApp(
-        () => _whatsAppService.openChatByPhone(phone.international),
+        () => _whatsAppService.openChatByPhone(phone.international, text: message),
       );
       if (opened) {
         await _contactsProvider?.recordChatOpened(
@@ -1490,6 +1526,8 @@ class VoiceCommandProvider extends ChangeNotifier {
 
       case CommandType.openWhatsApp:
         final contactName = command.parameters?['contact'] as String?;
+        // Mensaje ya escrito en el chat (p. ej. el código de Compartir pantalla)
+        final prefilled = command.parameters?['message'] as String?;
 
         if (contactName == null || contactName.isEmpty) {
           // Si la última vez quedó un filtro puesto (un fallo a mitad), se arregla al abrirlo
@@ -1502,13 +1540,13 @@ class VoiceCommandProvider extends ChangeNotifier {
         } else {
           final contact = _contactsProvider?.findByName(contactName);
           if (contact != null) {
-            await _ttsService.speak('Abriendo chat de ${contact.name}');
+            await _ttsService.speak(_openingChatPhrase(contact.name, prefilled));
             developer.log(
               'Opening WhatsApp chat for contact: ${contact.name}',
               name: 'VoiceCommandProvider',
             );
             final opened = await _runWhatsApp(
-              () => _whatsAppService.openChatByPhone(contact.phoneNumber),
+              () => _whatsAppService.openChatByPhone(contact.phoneNumber, text: prefilled),
             );
             if (opened) {
               // Sube al principio de los recientes
@@ -1520,8 +1558,24 @@ class VoiceCommandProvider extends ChangeNotifier {
             }
           } else {
             // No está entre los recientes: buscar en toda la agenda del teléfono
-            await _openFromDeviceContacts(contactName);
+            await _openFromDeviceContacts(contactName, message: prefilled);
           }
+        }
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.sendSessionCode:
+        await _sendSessionCode(command.parameters?['contact'] as String?);
+        _resetUnknownCounter();
+        break;
+
+      case CommandType.endShareSession:
+        final end = _endShareSession;
+        if (_sessionCode?.call() == null || end == null) {
+          await _say('No estás compartiendo la pantalla.', show: true);
+        } else {
+          await end();
+          await _say('Has dejado de compartir tu pantalla.', show: true);
         }
         _resetUnknownCounter();
         break;

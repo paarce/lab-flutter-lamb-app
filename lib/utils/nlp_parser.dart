@@ -29,6 +29,24 @@ class NLPParser {
     'acceso remoto',
   ];
 
+  /// "manda el código a María", "mándale el código de la sesión a Juan por
+  /// WhatsApp", "pásale a mi hija el código". Contacto opcional (lo pregunta).
+  static final _sendSessionCodePattern = RegExp(
+    r'\b(?:m[aá]nda|env[ií]a|p[aá]sa|comp[aá]rte|comparte|dale|dile)\w*\s+'
+    r'(?:a\s+(?<before>.+?)\s+)?'
+    r'(?:el|ese|este|mi)\s+c[oó]digo(?:\s+de(?:\s+la)?\s+sesi[oó]n)?'
+    r'(?:\s+por\s+whatsapp)?'
+    r'(?:\s+(?:a|con|para)\s+(?<after>.+?))?[\s.!?]*$',
+  );
+
+  /// "termina la sesión", "deja de compartir la pantalla"
+  static final _endShareSessionPattern = RegExp(
+    r'\b(?:termin\w*|cierr\w*|finaliz\w*)\s+(?:la\s+|esta\s+|mi\s+)?sesi[oó]n\b'
+    r'|\bdej\w*\s+de\s+compartir\b'
+    r'|\bpar\w*\s+de\s+compartir\b'
+    r'|\bno\s+compartas\b',
+  );
+
   static const _whatsappKeywords = [
     'whatsapp',
     'abrir whatsapp',
@@ -516,6 +534,26 @@ class NLPParser {
       );
     }
 
+    // Prioridad 0a: mandar el código de Compartir pantalla a un contacto. Antes que
+    // "WhatsApp" y que los comandos de chat.
+    final sendCode = _sendSessionCodePattern.firstMatch(normalized);
+    if (sendCode != null) {
+      final name = _cleanContactName(sendCode.namedGroup('after') ?? sendCode.namedGroup('before'));
+      return VoiceCommand.now(
+        type: CommandType.sendSessionCode,
+        originalText: recognizedText,
+        parameters: name == null ? null : {'contact': name},
+      );
+    }
+
+    // Prioridad 0a: terminar Compartir pantalla ("termina la sesión")
+    if (_endShareSessionPattern.hasMatch(normalized)) {
+      return VoiceCommand.now(
+        type: CommandType.endShareSession,
+        originalText: recognizedText,
+      );
+    }
+
     // Prioridad 0a: WhatsApp con todos los chats (antes que "WhatsApp" a secas y que "chats sin leer").
     if (_whatsAppAllPattern.hasMatch(normalized)) {
       return VoiceCommand.now(
@@ -855,6 +893,19 @@ class NLPParser {
   /// respaldo no está), así que conviene cubrir aquí las formas naturales.
   ///
   /// Returns the extracted contact name or null if not found
+  /// Quita puntuación y frases de cortesía del nombre dicho tras "a ..."
+  static String? _cleanContactName(String? raw) {
+    if (raw == null) return null;
+    var name = raw
+        .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    for (final trailing in const [' por whatsapp', ' en whatsapp', ' por favor', ' ahora']) {
+      if (name.endsWith(trailing)) name = name.substring(0, name.length - trailing.length).trim();
+    }
+    return name.isEmpty ? null : name;
+  }
+
   static String? _extractContactName(String text) {
     // List of patterns that precede a contact name
     // Order matters: longer/more specific patterns first

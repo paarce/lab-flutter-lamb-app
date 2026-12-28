@@ -33,6 +33,7 @@ import 'services/tts/tts_factory.dart';
 import 'services/tts/tts_service.dart';
 import 'services/whatsapp_service.dart';
 import 'services/usage_analytics.dart';
+import 'widgets/sharing_banner.dart';
 
 /// Entry point de la aplicación
 /// Inicializa Firebase, Hive y Provider antes de ejecutar la app
@@ -220,6 +221,12 @@ class MyApp extends StatelessWidget {
             sttService: context.read<ElevenLabsService>(),
             ttsService: context.read<TTSService>(),
             themeProvider: context.read<ThemeProvider>(),
+            // "manda el código a María" / "termina la sesión" (Compartir pantalla)
+            sessionCode: () {
+              final remote = context.read<RemoteControlProvider>();
+              return SharingBanner.isActive(remote.status) ? remote.sessionCode : null;
+            },
+            endShareSession: () => context.read<RemoteControlProvider>().endRemoteSession(),
             systemInfoService: context.read<SystemInfoService>(),
             whatsAppService: context.read<WhatsAppService>(),
             llmParserService: context.read<LLMParserService>(),

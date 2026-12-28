@@ -9,10 +9,18 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💬 Compartir pantalla: mandar el código por WhatsApp con la voz
+- **Botón de voz abajo** en la pantalla de Control Remoto (antes estaba "Terminar Sesión"). **Terminar Sesión** pasa al contenido, bajo "Repetir código en altavoz", y también por voz
+- **"Manda el código a Augusto"** ("mándale el código a María", "pásale el código a mi hija", "envía el código por WhatsApp a Juan", "manda a Augusto el código"): abre su chat de WhatsApp con el mensaje **ya escrito**: *"Necesito ayuda con mi teléfono. Entra en https://lamb-dev-36c91.web.app y escribe este código: 238967"*. Solo falta tocar enviar (no se envía solo). Dice *"Abriendo chat de Augusto. El código ya está escrito: solo toca enviar."* Funciona con los recientes y con toda la agenda. Si el contacto tiene varios números o hay varios con ese nombre, se abre la lista para elegir (sin mensaje)
+- **"Abre el chat de Augusto"** sigue funcionando igual (sin mensaje). Sin sesión: *"Todavía no hay un código..."*. Sin nombre: *"¿A quién se lo mando?"*
+- **"Termina la sesión"** ("cierra la sesión", "deja de compartir la pantalla"): la termina; sin sesión dice que no se está compartiendo
+- El chat se abre con `https://wa.me/<número>?text=...` (`openChatByPhone(..., text:)`); `RemoteSupportConfig` guarda la dirección del visor
+
+
 ### 🖥️ Compartir pantalla: salir de la pantalla ya NO cierra la sesión
 - **Cambio respecto a #28:** antes, la flecha o el gesto de atrás terminaban la sesión (había que evitar que quedara abierta sin que lo supieras). Eso impedía **usar el resto de la aplicación mientras un familiar ayuda** (ir a Configuración, probar otras funciones, completar un inicio de sesión...). Ahora **atrás solo sale de la pantalla** y la voz dice *"La sesión sigue abierta."*
 - **Volver a entrar** en Compartir pantalla (por el menú, por voz o con el botón **Ver**) muestra la sesión tal cual: mismo código, mismo estado y el botón **Terminar Sesión**. No pide permisos ni genera otro código
-- **Aviso en todos los menús** mientras haya sesión (`SharingBanner`): *"Compartir pantalla: esperando a tu familiar"* o *"Tu familiar puede ver tu pantalla"*, con botón **Ver**. Así quien usa la app nunca comparte sin saberlo
+- **Aviso en todos los menús** mientras haya sesión (`SharingBanner`): **una sola línea roja** (como el indicador de Android) que dice *"Compartiendo pantalla"*. **Sin botón aparte: todo el aviso es el botón** y al tocarlo abre la sesión. Pensado para quien ve poco: poco texto, mucho contraste
 - **Se termina** con **Terminar Sesión** (pantalla de la sesión), desde el **visor web** (botón de desconectar) o cuando la app se reinicia (por ejemplo al actualizar). Se quitó la "red de seguridad" que terminaba la sesión al desaparecer la pantalla y la pregunta de confirmación al salir con el familiar conectado
 - Con esto, quien ayuda puede salir de Control Remoto con el botón **Atrás** del visor y moverse por los menús: Configuración → Actualizar la app → Buscar
 

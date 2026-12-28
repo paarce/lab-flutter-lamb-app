@@ -173,7 +173,7 @@ void main() {
 
     expect(provider.startCalls, 1, reason: 'no se vuelve a iniciar nada');
     expect(find.byType(SessionCodeDisplay), findsOneWidget);
-    expect(find.bySemanticsLabel('Terminar Sesión'), findsOneWidget);
+    expect(find.text('Terminar Sesión'), findsOneWidget);
   });
 
   testWidgets('desde la pantalla vuelta a abrir se puede terminar la sesión', (tester) async {
@@ -184,7 +184,8 @@ void main() {
     await tester.tap(find.text('abrir'));
     await settle(tester);
 
-    await tester.tap(find.bySemanticsLabel('Terminar Sesión'));
+    await tester.ensureVisible(find.text('Terminar Sesión'));
+    await tester.tap(find.text('Terminar Sesión'));
     await settle(tester);
     await tester.tap(find.text('Terminar'));
     await settle(tester);
@@ -245,28 +246,54 @@ void main() {
 
     testWidgets('sin sesión no se ve', (tester) async {
       await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.idle));
+      expect(find.text('Compartiendo pantalla'), findsNothing);
+    });
+
+    testWidgets('esperando al familiar: solo dice "Compartiendo pantalla", sin botón aparte', (tester) async {
+      await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.waitingForClient));
+      expect(find.text('Compartiendo pantalla'), findsOneWidget);
+      expect(find.byType(ElevatedButton), findsNothing, reason: 'todo el aviso es el botón');
       expect(find.text('Ver'), findsNothing);
     });
 
-    testWidgets('esperando al familiar', (tester) async {
-      await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.waitingForClient));
-      expect(find.text('Compartir pantalla: esperando a tu familiar'), findsOneWidget);
-      expect(find.text('Ver'), findsOneWidget);
-    });
-
-    testWidgets('con el familiar conectado lo dice claro y desaparece al terminar', (tester) async {
+    testWidgets('con el familiar conectado dice lo mismo y desaparece al terminar', (tester) async {
       final provider = FakeRemoteControlProvider()..setStatus(RemoteControlStatus.connected);
       await pumpBanner(tester, provider);
-      expect(find.text('Tu familiar puede ver tu pantalla'), findsOneWidget);
+      expect(find.text('Compartiendo pantalla'), findsOneWidget);
 
       provider.setStatus(RemoteControlStatus.ended);
       await tester.pump();
-      expect(find.text('Ver'), findsNothing);
+      expect(find.text('Compartiendo pantalla'), findsNothing);
+    });
+
+    testWidgets('tocar el aviso abre la sesión: mismo código y Terminar Sesión', (tester) async {
+      final provider = FakeRemoteControlProvider(startStatus: RemoteControlStatus.connected)
+        ..setStatus(RemoteControlStatus.connected);
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 1.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ChangeNotifierProvider<RemoteControlProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: Scaffold(body: Column(children: [SharingBanner()]))),
+        ),
+      );
+
+      await tester.tap(find.text('Compartiendo pantalla'));
+      await settle(tester);
+
+      expect(find.byType(SessionCodeDisplay), findsOneWidget);
+      expect(provider.startCalls, 0, reason: 'no se inicia otra sesión');
+    });
+
+    testWidgets('mide poco: una sola línea', (tester) async {
+      await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.connected));
+      expect(tester.getSize(find.byType(SharingBanner)).height, lessThan(100));
     });
 
     testWidgets('sin proveedor de sesión (pruebas, pantallas sueltas) no falla', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SharingBanner())));
-      expect(find.text('Ver'), findsNothing);
+      expect(find.text('Compartiendo pantalla'), findsNothing);
     });
   });
 
@@ -274,7 +301,8 @@ void main() {
     final provider = FakeRemoteControlProvider();
     await openScreen(tester, provider);
 
-    await tester.tap(find.bySemanticsLabel('Terminar Sesión'));
+    await tester.ensureVisible(find.text('Terminar Sesión'));
+    await tester.tap(find.text('Terminar Sesión'));
     await settle(tester);
     await tester.tap(find.text('Terminar'));
     await settle(tester);

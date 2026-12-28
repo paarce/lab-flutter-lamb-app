@@ -8,7 +8,9 @@ import '../screens/remote_control_host_screen.dart';
 /// Aviso fijo, en todos los menús, mientras hay una sesión de "Compartir
 /// pantalla" en marcha: así quien usa la aplicación nunca comparte sin saberlo.
 ///
-/// "Ver" abre la pantalla de la sesión (código, estado y "Terminar Sesión").
+/// Una sola línea, rojo (como el indicador de Android) y **todo el aviso es el
+/// botón**: tocarlo abre la pantalla de la sesión (código y "Terminar Sesión").
+/// Sin botón aparte ni más texto: quien ve poco no lo necesita.
 class SharingBanner extends StatelessWidget {
   const SharingBanner({super.key});
 
@@ -28,50 +30,41 @@ class SharingBanner extends StatelessWidget {
     }
     if (!isActive(provider.status)) return const SizedBox.shrink();
 
-    final connected = provider.status == RemoteControlStatus.connected;
-    final text = connected
-        ? 'Tu familiar puede ver tu pantalla'
-        : 'Compartir pantalla: esperando a tu familiar';
-
     return Semantics(
+      button: true,
       container: true,
-      label: '$text. Botón Ver, para ver o terminar la sesión',
-      child: Container(
-        width: double.infinity,
-        color: AppColors.voiceOffline,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Row(
-          children: [
-            const Icon(Icons.screen_share, size: 32, color: AppColors.onVoiceOffline),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.onVoiceOffline,
+      label: 'Compartiendo pantalla. Toca dos veces para ver la sesión o terminarla',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.error,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const RemoteControlHostScreen()),
+          ),
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.screen_share, size: 32, color: AppColors.onError),
+                SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    'Compartiendo pantalla',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.onError,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Semantics(
-              button: true,
-              label: 'Ver la sesión de compartir pantalla',
-              excludeSemantics: true,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(88, 64),
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.voiceOffline,
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const RemoteControlHostScreen()),
-                ),
-                child: const Text('Ver', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

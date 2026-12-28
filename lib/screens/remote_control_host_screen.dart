@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/remote_control_provider.dart';
+import '../providers/voice_command_provider.dart';
 import '../services/error_handler_service.dart';
 import '../services/tts/tts_factory.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/base_screen_layout.dart';
 import '../widgets/connection_status_indicator.dart';
 import '../widgets/session_code_display.dart';
+import '../widgets/voice_command_button.dart';
 
 /// Screen for the host (elderly user) to manage remote control sessions
 ///
@@ -211,6 +213,19 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
               ),
               const SizedBox(height: 24),
 
+              // Terminar la sesión (antes estaba abajo; abajo va el botón de voz)
+              if (isSessionActive) ...[
+                AccessibleButton(
+                  label: 'Terminar Sesión',
+                  icon: Icons.stop,
+                  semanticHint:
+                      'Toca dos veces para terminar la sesión remota y dejar de compartir tu pantalla',
+                  isDestructive: true,
+                  onPressed: () => _endSession(provider),
+                ),
+                const SizedBox(height: 24),
+              ],
+
               // Instructions for user
               Semantics(
                 label:
@@ -307,19 +322,10 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
               ),
             ),
           ],
-          // Footer with "End Session" button (only when session is active)
-          footerActions: isSessionActive
-              ? [
-                  AccessibleButton(
-                    label: 'Terminar Sesión',
-                    icon: Icons.stop,
-                    semanticHint:
-                        'Toca dos veces para terminar la sesión remota y dejar de compartir tu pantalla',
-                    isDestructive: true,
-                    onPressed: () => _endSession(provider),
-                  ),
-                ]
-              : [],
+          // Abajo, el botón de voz: con el código ya dicho se puede pedir "manda el código
+          // a María" o "abre el chat de María" sin salir de la aplicación. "Terminar
+          // Sesión" está en el contenido (y por voz: "termina la sesión").
+          footerActions: const [_VoiceFooter()],
           ),
         );
       },
@@ -595,5 +601,63 @@ class _HelperMessageCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Botón de voz del pie. Muestra los errores de los comandos (por ejemplo,
+/// WhatsApp no instalado) como en los menús. Sin el proveedor de voz (pruebas),
+/// no se muestra.
+class _VoiceFooter extends StatefulWidget {
+  const _VoiceFooter();
+
+  @override
+  State<_VoiceFooter> createState() => _VoiceFooterState();
+}
+
+class _VoiceFooterState extends State<_VoiceFooter> {
+  bool _showingError = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final VoiceCommandProvider voice;
+    try {
+      voice = context.watch<VoiceCommandProvider>();
+    } on ProviderNotFoundException {
+      return const SizedBox.shrink();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingError(voice));
+    final response = voice.lastResponse;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (response != null && !voice.isBusy)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              response,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            ),
+          ),
+        const VoiceCommandButton(),
+      ],
+    );
+  }
+
+  Future<void> _showPendingError(VoiceCommandProvider voice) async {
+    if (!mounted || _showingError) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final error = voice.takePendingError();
+    if (error == null) return;
+    _showingError = true;
+    await ErrorHandlerService.handleError(
+      context: context,
+      error: error,
+      service: 'RemoteControlHostScreen',
+      canRetry: false,
+    );
+    _showingError = false;
   }
 }

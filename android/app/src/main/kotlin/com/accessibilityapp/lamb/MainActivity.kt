@@ -408,7 +408,12 @@ class MainActivity : FlutterActivity() {
                         Log.d(TAG, "Opening WhatsApp chat for phone: $phone")
 
                         // Use wa.me deep link to open chat
-                        val uri = android.net.Uri.parse("https://wa.me/$phone")
+                        // Con "text", el chat se abre con el mensaje ya escrito
+                        val text = call.argument<String>("text")
+                        val uri = android.net.Uri.parse(
+                            if (text.isNullOrBlank()) "https://wa.me/$phone"
+                            else "https://wa.me/$phone?text=" + android.net.Uri.encode(text)
+                        )
                         val intent = Intent(Intent.ACTION_VIEW, uri)
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         // Directo a WhatsApp: sin esto el enlace https podría abrirse
