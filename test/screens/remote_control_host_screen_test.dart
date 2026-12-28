@@ -8,6 +8,7 @@ import 'package:lamb/errors/app_error.dart';
 import 'package:lamb/providers/remote_control_provider.dart';
 import 'package:lamb/screens/remote_control_host_screen.dart';
 import 'package:lamb/services/tts/tts_factory.dart';
+import 'package:lamb/widgets/sharing_banner.dart';
 import 'package:lamb/widgets/session_code_display.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +23,7 @@ class FakeRemoteControlProvider extends ChangeNotifier implements RemoteControlP
 
   RemoteControlStatus _status = RemoteControlStatus.idle;
   int endCalls = 0;
+  int startCalls = 0;
 
   @override
   RemoteControlStatus get status => _status;
@@ -56,6 +58,7 @@ class FakeRemoteControlProvider extends ChangeNotifier implements RemoteControlP
 
   @override
   Future<String?> startRemoteSession() async {
+    startCalls++;
     setStatus(startStatus);
     return '123456';
   }
@@ -120,7 +123,7 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('con el código ya generado, la flecha de volver termina la sesión', (tester) async {
+  testWidgets('con el código ya generado, la flecha de volver NO termina la sesión', (tester) async {
     final provider = FakeRemoteControlProvider();
     await openScreen(tester, provider);
     expect(find.byType(SessionCodeDisplay), findsOneWidget, reason: 'ya hay un código para compartir');
@@ -128,44 +131,66 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Volver'));
     await settle(tester);
 
-    expect(provider.endCalls, 1);
+    expect(provider.endCalls, 0, reason: 'la sesión sigue abierta');
+    expect(provider.status, RemoteControlStatus.waitingForClient);
     expect(find.text('abrir'), findsOneWidget, reason: 'vuelve a la pantalla anterior');
-    expect(tts.spoken.last, 'Has dejado de compartir tu pantalla.');
+    expect(tts.spoken.last, 'La sesión sigue abierta.');
   });
 
-  testWidgets('el gesto de atrás del sistema también la termina', (tester) async {
+  testWidgets('el gesto de atrás del sistema tampoco la termina', (tester) async {
     final provider = FakeRemoteControlProvider();
     await openScreen(tester, provider);
 
     await tester.binding.handlePopRoute();
     await settle(tester);
 
-    expect(provider.endCalls, 1);
+    expect(provider.endCalls, 0);
     expect(find.text('abrir'), findsOneWidget);
   });
 
-  testWidgets('con el familiar ya conectado, antes pregunta (un toque sin querer cortaría la ayuda)', (tester) async {
+  testWidgets('con el familiar conectado, atrás sale sin preguntar y la sesión sigue', (tester) async {
     final provider = FakeRemoteControlProvider(startStatus: RemoteControlStatus.connected);
     await openScreen(tester, provider);
 
     await tester.tap(find.bySemanticsLabel('Volver'));
     await settle(tester);
-    expect(find.text('¿Terminar sesión?'), findsOneWidget);
-    expect(provider.endCalls, 0);
 
-    // Cancelar: sigue compartiendo
-    await tester.tap(find.text('Cancelar'));
+    expect(find.text('¿Terminar sesión?'), findsNothing);
+    expect(provider.endCalls, 0);
+    expect(provider.status, RemoteControlStatus.connected);
+    expect(find.text('abrir'), findsOneWidget);
+  });
+
+  testWidgets('al volver a entrar con la sesión en marcha, se ve tal cual y no se genera otro código', (tester) async {
+    final provider = FakeRemoteControlProvider(startStatus: RemoteControlStatus.connected);
+    await openScreen(tester, provider);
+    expect(provider.startCalls, 1);
+
+    await tester.tap(find.bySemanticsLabel('Volver'));
     await settle(tester);
-    expect(provider.endCalls, 0);
-    expect(find.text('abrir'), findsNothing);
+    await tester.tap(find.text('abrir'));
+    await settle(tester);
 
-    // Otra vez, y esta vez termina
-    await tester.binding.handlePopRoute();
+    expect(provider.startCalls, 1, reason: 'no se vuelve a iniciar nada');
+    expect(find.byType(SessionCodeDisplay), findsOneWidget);
+    expect(find.bySemanticsLabel('Terminar Sesión'), findsOneWidget);
+  });
+
+  testWidgets('desde la pantalla vuelta a abrir se puede terminar la sesión', (tester) async {
+    final provider = FakeRemoteControlProvider(startStatus: RemoteControlStatus.connected);
+    await openScreen(tester, provider);
+    await tester.tap(find.bySemanticsLabel('Volver'));
+    await settle(tester);
+    await tester.tap(find.text('abrir'));
+    await settle(tester);
+
+    await tester.tap(find.bySemanticsLabel('Terminar Sesión'));
     await settle(tester);
     await tester.tap(find.text('Terminar'));
     await settle(tester);
+
     expect(provider.endCalls, 1);
-    expect(find.text('abrir'), findsOneWidget);
+    expect(provider.status, RemoteControlStatus.ended);
   });
 
   testWidgets('el mensaje de quien ayuda se muestra en grande mientras dura la sesión', (tester) async {
@@ -197,16 +222,52 @@ void main() {
     expect(find.text('abrir'), findsOneWidget);
   });
 
-  testWidgets('red de seguridad: si la pantalla desaparece por otro camino, la sesión se termina', (tester) async {
+  testWidgets('si la pantalla desaparece por otro camino, la sesión sigue en marcha', (tester) async {
     final provider = FakeRemoteControlProvider();
     await openScreen(tester, provider);
 
-    // pop directo (como una navegación por voz o un popUntil): no pasa por el gesto de atrás
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await settle(tester);
 
-    expect(provider.endCalls, 1);
-    expect(provider.status, RemoteControlStatus.ended);
+    expect(provider.endCalls, 0);
+    expect(provider.status, RemoteControlStatus.waitingForClient);
+  });
+
+  group('aviso de los menús (SharingBanner)', () {
+    Future<void> pumpBanner(WidgetTester tester, FakeRemoteControlProvider provider) async {
+      await tester.pumpWidget(
+        ChangeNotifierProvider<RemoteControlProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: Scaffold(body: Column(children: [SharingBanner()]))),
+        ),
+      );
+    }
+
+    testWidgets('sin sesión no se ve', (tester) async {
+      await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.idle));
+      expect(find.text('Ver'), findsNothing);
+    });
+
+    testWidgets('esperando al familiar', (tester) async {
+      await pumpBanner(tester, FakeRemoteControlProvider()..setStatus(RemoteControlStatus.waitingForClient));
+      expect(find.text('Compartir pantalla: esperando a tu familiar'), findsOneWidget);
+      expect(find.text('Ver'), findsOneWidget);
+    });
+
+    testWidgets('con el familiar conectado lo dice claro y desaparece al terminar', (tester) async {
+      final provider = FakeRemoteControlProvider()..setStatus(RemoteControlStatus.connected);
+      await pumpBanner(tester, provider);
+      expect(find.text('Tu familiar puede ver tu pantalla'), findsOneWidget);
+
+      provider.setStatus(RemoteControlStatus.ended);
+      await tester.pump();
+      expect(find.text('Ver'), findsNothing);
+    });
+
+    testWidgets('sin proveedor de sesión (pruebas, pantallas sueltas) no falla', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SharingBanner())));
+      expect(find.text('Ver'), findsNothing);
+    });
   });
 
   testWidgets('el botón "Terminar Sesión" sigue funcionando y no termina dos veces', (tester) async {
@@ -218,7 +279,7 @@ void main() {
     await tester.tap(find.text('Terminar'));
     await settle(tester);
 
-    expect(provider.endCalls, 1, reason: 'la red de seguridad no repite lo que ya se hizo');
+    expect(provider.endCalls, 1);
     expect(find.text('abrir'), findsOneWidget);
   });
 }

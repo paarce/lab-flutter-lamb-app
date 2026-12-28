@@ -33,9 +33,6 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
   late final RemoteControlProvider _provider;
 
-  /// Ya se está terminando la sesión desde esta pantalla (evita hacerlo dos veces)
-  bool _ending = false;
-
   /// ¿Hay una sesión en marcha (o empezando)? Es lo que muestra el botón "Terminar Sesión".
   bool _isActive(RemoteControlProvider p) =>
       p.status != RemoteControlStatus.idle &&
@@ -58,7 +55,9 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
         // Auto-start session whenever user enters this screen
         // DO NOT auto-start if user just manually ended (to avoid loop during navigation)
-        if (!_userManuallyEndedSession) {
+        // NI si ya hay una sesión en marcha: se vuelve a ver tal cual (código, estado
+        // y botón "Terminar Sesión"), sin pedir permisos ni generar otro código
+        if (!_userManuallyEndedSession && !_isActive(provider)) {
           _startSession(provider);
         }
       }
@@ -77,32 +76,26 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
   void dispose() {
     _provider.removeListener(_onSessionStatusChanged);
 
-    // Red de seguridad: si la pantalla desaparece (atrás, otra navegación...) con la
-    // sesión en marcha, se termina. Si no, la pantalla seguiría compartiéndose sin que
-    // quien la usa lo sepa. Fuera del frame actual: notifica a los oyentes.
-    if (!_ending && _isActive(_provider)) {
-      final provider = _provider;
-      scheduleMicrotask(() => unawaited(provider.endRemoteSession()));
-    }
+    // Salir de esta pantalla NO termina la sesión: sigue en marcha (el aviso de los
+    // menús lo recuerda) y se termina con "Terminar Sesión", desde el visor web o
+    // con el aviso de los menús.
     super.dispose();
   }
 
-  /// Salir con la flecha o el gesto de atrás.
-  ///
-  /// - Sin sesión: se cierra la pantalla.
-  /// - Con sesión sin nadie conectado: se termina y se avisa.
-  /// - Con el familiar ya conectado: se pregunta antes (un toque sin querer cortaría la ayuda).
+  /// Salir con la flecha o el gesto de atrás: solo cierra esta pantalla. La sesión
+  /// sigue abierta (se puede usar el resto de la aplicación mientras el familiar
+  /// ayuda) y se termina con "Terminar Sesión" o desde el visor web.
   Future<void> _leave() async {
     final provider = _provider;
-    if (!_isActive(provider)) {
-      if (mounted) Navigator.of(context).pop();
-      return;
+    if (_isActive(provider)) {
+      // Quien casi no ve necesita saber que no se ha cerrado
+      try {
+        unawaited(TTSFactory.getInstance().speak('La sesión sigue abierta.'));
+      } catch (e) {
+        // No bloquear la salida si falla la voz
+      }
     }
-    await _endSession(
-      provider,
-      confirm: provider.status == RemoteControlStatus.connected,
-      goHome: false,
-    );
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// Handles session status changes
@@ -402,7 +395,6 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
     if (confirmed) {
       // Mark that user manually ended the session to prevent auto-restart
       _userManuallyEndedSession = true;
-      _ending = true;
 
       // Wait for session to fully end before navigating
       await provider.endRemoteSession();

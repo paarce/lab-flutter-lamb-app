@@ -9,6 +9,14 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🖥️ Compartir pantalla: salir de la pantalla ya NO cierra la sesión
+- **Cambio respecto a #28:** antes, la flecha o el gesto de atrás terminaban la sesión (había que evitar que quedara abierta sin que lo supieras). Eso impedía **usar el resto de la aplicación mientras un familiar ayuda** (ir a Configuración, probar otras funciones, completar un inicio de sesión...). Ahora **atrás solo sale de la pantalla** y la voz dice *"La sesión sigue abierta."*
+- **Volver a entrar** en Compartir pantalla (por el menú, por voz o con el botón **Ver**) muestra la sesión tal cual: mismo código, mismo estado y el botón **Terminar Sesión**. No pide permisos ni genera otro código
+- **Aviso en todos los menús** mientras haya sesión (`SharingBanner`): *"Compartir pantalla: esperando a tu familiar"* o *"Tu familiar puede ver tu pantalla"*, con botón **Ver**. Así quien usa la app nunca comparte sin saberlo
+- **Se termina** con **Terminar Sesión** (pantalla de la sesión), desde el **visor web** (botón de desconectar) o cuando la app se reinicia (por ejemplo al actualizar). Se quitó la "red de seguridad" que terminaba la sesión al desaparecer la pantalla y la pregunta de confirmación al salir con el familiar conectado
+- Con esto, quien ayuda puede salir de Control Remoto con el botón **Atrás** del visor y moverse por los menús: Configuración → Actualizar la app → Buscar
+
+
 ### 🗣️ Control remoto: quien ayuda puede decirle algo al usuario en voz alta
 - **Botón "Hablar" en el visor web:** frases hechas (*"No toques la pantalla, te estoy ayudando."*, *"No atiendas la llamada ahora."*, *"Un momento, ya casi termino."*, *"Ya terminé. Puedes usar el teléfono."*) y un cuadro para escribir lo que quieras (hasta 200 caracteres). El teléfono **lo dice en voz alta** y **lo muestra en letra grande** en la pantalla de Control Remoto ("Tu familiar dice: ..."). Un mensaje nuevo sustituye al anterior; el recuadro desaparece al terminar la sesión
 - **Aviso automático al conectarse**, sin hacer nada: *"Tu familiar se ha conectado y puede ver y manejar tu pantalla. No toques la pantalla hasta que te avise."* (antes: *"Conectado. Tu familiar ahora puede ver tu pantalla y ayudarte."*, que no decía que no tocara)

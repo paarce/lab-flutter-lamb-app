@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../config/menu_layout.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/error_handler_service.dart';
+import 'sharing_banner.dart';
 import 'voice_command_button.dart';
 
 /// Estructura común de la pantalla principal y de los submenús
@@ -47,6 +48,7 @@ class _MenuScaffoldState extends State<MenuScaffold> {
       body: SafeArea(
         child: Column(
           children: [
+            const SharingBanner(),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
