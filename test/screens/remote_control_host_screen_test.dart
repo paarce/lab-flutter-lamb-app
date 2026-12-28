@@ -37,6 +37,11 @@ class FakeRemoteControlProvider extends ChangeNotifier implements RemoteControlP
   @override
   String? get errorMessage => null;
 
+  String? message;
+
+  @override
+  String? get helperMessage => message;
+
   @override
   AppError? get lastError => null;
 
@@ -161,6 +166,24 @@ void main() {
     await settle(tester);
     expect(provider.endCalls, 1);
     expect(find.text('abrir'), findsOneWidget);
+  });
+
+  testWidgets('el mensaje de quien ayuda se muestra en grande mientras dura la sesión', (tester) async {
+    final provider = FakeRemoteControlProvider(startStatus: RemoteControlStatus.connected);
+    await openScreen(tester, provider);
+    expect(find.text('Tu familiar dice:'), findsNothing);
+
+    provider.message = 'No toques la pantalla, te estoy ayudando.';
+    provider.notifyListeners();
+    await settle(tester);
+
+    expect(find.text('Tu familiar dice:'), findsOneWidget);
+    expect(find.text('No toques la pantalla, te estoy ayudando.'), findsOneWidget);
+
+    provider.message = null;
+    provider.notifyListeners();
+    await settle(tester);
+    expect(find.text('Tu familiar dice:'), findsNothing);
   });
 
   testWidgets('sin sesión en marcha, volver solo cierra la pantalla', (tester) async {

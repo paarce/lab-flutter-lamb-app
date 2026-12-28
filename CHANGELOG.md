@@ -9,6 +9,13 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🗣️ Control remoto: quien ayuda puede decirle algo al usuario en voz alta
+- **Botón "Hablar" en el visor web:** frases hechas (*"No toques la pantalla, te estoy ayudando."*, *"No atiendas la llamada ahora."*, *"Un momento, ya casi termino."*, *"Ya terminé. Puedes usar el teléfono."*) y un cuadro para escribir lo que quieras (hasta 200 caracteres). El teléfono **lo dice en voz alta** y **lo muestra en letra grande** en la pantalla de Control Remoto ("Tu familiar dice: ..."). Un mensaje nuevo sustituye al anterior; el recuadro desaparece al terminar la sesión
+- **Aviso automático al conectarse**, sin hacer nada: *"Tu familiar se ha conectado y puede ver y manejar tu pantalla. No toques la pantalla hasta que te avise."* (antes: *"Conectado. Tu familiar ahora puede ver tu pantalla y ayudarte."*, que no decía que no tocara)
+- Nuevo tipo de mensaje `say` en `RemoteCommand` (solo texto, 1-200 caracteres, sin guardar en registros). Necesita la app nueva en el teléfono y el web desplegado
+- Si el usuario no oye, se sube el volumen con los botones del visor. Casos: `manual-test-cases/CONTROL_REMOTO_BOTONES.md` (18-21)
+
+
 ### 🐛 Las estadísticas de uso no llegaban a Firebase (verificado en el Samsung)
 - **Causa 1: `duplicate-app`.** Android ya inicia Firebase por su cuenta (plugin *google-services*) y el `Firebase.initializeApp` de Dart fallaba con `[core/duplicate-app]`; las estadísticas se activaban después de esa llamada y nunca llegaban a activarse. Ahora `duplicate-app` se da por bueno (ya está inicializado) y las estadísticas se activan igualmente
 - **Causa 2: R8 quitaba componentes de Firebase en la versión release.** El arranque decía `Could not instantiate ...CrashlyticsRegistrar` (también Installations y Messaging): el constructor vacío de cada `ComponentRegistrar` desaparecía y Crashlytics no funcionaba. Reglas `-keep` en `proguard-rules.pro`

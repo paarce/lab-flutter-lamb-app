@@ -195,6 +195,12 @@ class _RemoteControlHostScreenState extends State<RemoteControlHostScreen> {
 
             const SizedBox(height: 32),
 
+            // Mensaje de quien ayuda (también se dice en voz alta)
+            if (provider.helperMessage != null) ...[
+              _HelperMessageCard(message: provider.helperMessage!),
+              const SizedBox(height: 24),
+            ],
+
             // Session code display (only when session is active)
             if (provider.sessionCode != null) ...[
               SessionCodeDisplay(sessionCode: provider.sessionCode!),
@@ -544,6 +550,54 @@ class _ControlAccessNotice extends StatelessWidget {
               'Ajustes → Accesibilidad → Aplicaciones instaladas → lamb → Activar.\n'
               'Sin ella solo se puede ver la pantalla.',
               style: TextStyle(fontSize: 18, color: scheme.onSurface),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lo que dice quien ayuda, en letra grande (se oye a la vez)
+class _HelperMessageCard extends StatelessWidget {
+  const _HelperMessageCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      label: 'Mensaje de tu familiar: $message',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE65100), width: 3),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.record_voice_over, size: 32, color: Color(0xFFBF360C)),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tu familiar dice:',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFBF360C)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.black),
             ),
           ],
         ),

@@ -365,13 +365,30 @@ class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
     RemoteButton.volumeUp: Icons.volume_up,
   };
 
+  /// Frases hechas para decir en el teléfono sin escribir
+  static const _quickMessages = [
+    'No toques la pantalla, te estoy ayudando.',
+    'No atiendas la llamada ahora.',
+    'Un momento, ya casi termino.',
+    'Ya terminé. Puedes usar el teléfono.',
+  ];
+
   final TextEditingController _text = TextEditingController();
+  final TextEditingController _say = TextEditingController();
   bool _typing = false;
+  bool _talking = false;
 
   @override
   void dispose() {
     _text.dispose();
+    _say.dispose();
     super.dispose();
+  }
+
+  void _speak(String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    widget.onCommand(RemoteSay(clean));
   }
 
   void _write({required bool replace}) {
@@ -389,6 +406,7 @@ class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (_talking) _talkRow(),
           if (_typing) _textRow(),
           Wrap(
             alignment: WrapAlignment.center,
@@ -411,9 +429,82 @@ class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
                 hint: 'Abre un cuadro para escribir texto en el teléfono',
                 icon: Icons.keyboard,
                 selected: _typing,
-                onPressed: () => setState(() => _typing = !_typing),
+                onPressed: () => setState(() {
+                  _typing = !_typing;
+                  if (_typing) _talking = false;
+                }),
+              ),
+              _barButton(
+                label: 'Hablar',
+                semantics: _talking
+                    ? 'Cerrar los mensajes de voz para el teléfono'
+                    : 'Mandar un mensaje de voz al teléfono',
+                hint: 'El teléfono lo dice en voz alta y lo muestra en letra grande',
+                icon: Icons.record_voice_over,
+                selected: _talking,
+                onPressed: () => setState(() {
+                  _talking = !_talking;
+                  if (_talking) _typing = false;
+                }),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mensajes que el teléfono dice en voz alta (y muestra en letra grande)
+  Widget _talkRow() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final message in _quickMessages)
+            _barButton(
+              label: message,
+              semantics: 'Decir en el teléfono: $message',
+              hint: 'El teléfono lo dice en voz alta',
+              icon: Icons.campaign,
+              onPressed: () => _speak(message),
+            ),
+          SizedBox(
+            width: 360,
+            child: Semantics(
+              label: 'Mensaje para decir en el teléfono',
+              textField: true,
+              child: TextField(
+                controller: _say,
+                enabled: widget.enabled,
+                maxLength: RemoteSay.maxLength,
+                style: const TextStyle(fontSize: 20, color: Colors.white),
+                onSubmitted: (_) {
+                  _speak(_say.text);
+                  _say.clear();
+                },
+                decoration: InputDecoration(
+                  hintText: 'Escribe lo que quieres decirle',
+                  hintStyle: TextStyle(fontSize: 20, color: Colors.grey[400]),
+                  counterText: '',
+                  filled: true,
+                  fillColor: Colors.grey[850],
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ),
+          _barButton(
+            label: 'Decir',
+            semantics: 'Decir el mensaje en el teléfono',
+            hint: 'El teléfono lo dice en voz alta y lo muestra en letra grande',
+            icon: Icons.send,
+            onPressed: () {
+              _speak(_say.text);
+              _say.clear();
+            },
           ),
         ],
       ),
@@ -497,7 +588,7 @@ class _PhoneButtonsBarState extends State<_PhoneButtonsBar> {
         child: ElevatedButton.icon(
           onPressed: widget.enabled ? onPressed : null,
           icon: Icon(icon, size: 28),
-          label: Text(label, style: const TextStyle(fontSize: 18)),
+          label: Text(label, style: const TextStyle(fontSize: 18), textAlign: TextAlign.center),
           style: ElevatedButton.styleFrom(
             minimumSize: const Size(0, 56),
             backgroundColor:
