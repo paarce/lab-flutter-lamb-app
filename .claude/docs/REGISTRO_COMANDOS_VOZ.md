@@ -29,6 +29,8 @@ Solo la **voz**: las pulsaciones de los botones del menú no se registran.
   `offline_no_voice` (sin internet y sin voz del teléfono), `exception`, y los de datos
   móviles (`tileNotFound`, `toggleFailed`, `serviceOff`, `leftOff`…).
 - **No entendido:** `unknown`, `conversation_rejected`, `no_transcript` (soltó sin decir nada).
+- **Contactos por sonido:** `first_name_only` (no estaba el apellido: se ofreció el nombre de pila), `unsure_match` (se parecía pero no sonaba igual: preguntó), `ambiguous`, `multiple_numbers`.
+- **Voz del teléfono (sin internet), con detalle tras los dos puntos:** `on_device_unavailable:error_language_unavailable`, `on_device_unavailable:error_audio`, `offline_no_voice:no_spanish_locale`, `offline_no_voice:init_failed`... `no_spanish_locale` o `*language*` = falta el paquete de español sin conexión.
 - **Éxito con dato:** `ambiguous` (varios contactos: se le llevó a elegir), `multiple_numbers`.
 
 ## Dónde se guarda
@@ -103,3 +105,9 @@ Para ver los parámetros en los informes de la consola hay que registrarlos como
 personalizadas* (Analytics → Definiciones personalizadas); en *DebugView* se ven siempre.
 Ver en directo: `adb shell setprop debug.firebase.analytics.app com.accessibilityapp.lamb`.
 Si el interruptor está apagado, no se envía nada (ni siquiera `first_open`).
+
+
+## Analizar los registros de un usuario
+La app no puede leer `voice_logs` (las reglas lo impiden): se leen con una cuenta de administrador. Con la sesión de la CLI de Firebase se puede pedir a la API de Firestore (`runQuery` filtrando por `installId`, el código de 24 caracteres del usuario) y volcar a un JSON local. Es solo lectura.
+
+**Privacidad:** los registros contienen lo que se dijo, incluidos **nombres reales de los contactos de esa persona**. El volcado se analiza en local y **no se sube al repositorio**: ni los JSON, ni frases reales con nombres en tests, documentos o PR. Para los tests se usan nombres inventados con los mismos sonidos (Gilbert/Gilberd, Laura 10/Laura Diez, Beatriz Ahumada...).

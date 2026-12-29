@@ -7,6 +7,7 @@ import 'package:lamb/providers/device_contacts_provider.dart';
 import 'package:lamb/providers/theme_provider.dart';
 import 'package:lamb/providers/voice_command_provider.dart';
 import 'package:lamb/services/connectivity_service.dart';
+import 'package:lamb/services/elevenlabs_service.dart';
 import 'package:lamb/services/on_device_speech_service.dart';
 import 'package:lamb/services/system_info_service.dart';
 import 'package:lamb/services/voice_command_log.dart';
@@ -18,8 +19,17 @@ import '../helpers/whatsapp_fakes.dart';
 class _FakeOnDevice implements OnDeviceSpeechService {
   StreamController<String>? _controller;
 
+  bool available = true;
+  String? failure;
+
   @override
-  Future<bool> isAvailable() async => true;
+  String? get lastFailure => failure;
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  /// El motor del teléfono falla con este motivo (como `error_language_unavailable`)
+  void fail(Object cause) => _controller?.addError(SpeechUnavailableException(cause));
 
   @override
   Stream<String> startListening() {
@@ -212,5 +222,43 @@ void main() {
 
     expect(store.saved, isEmpty);
     expect(plain.state, VoiceCommandState.idle);
+  });
+
+  group('sin internet y sin voz del teléfono: el registro dice por qué', () {
+    test('falta el español: se anota y se le dice a quien lo usa', () async {
+      connectivity.reportOffline();
+      onDevice.available = false;
+      onDevice.failure = 'no_spanish_locale';
+
+      await provider.startListening();
+      await settle();
+
+      expect(store.saved.single.reason, 'offline_no_voice:no_spanish_locale');
+      expect(tts.spoken.last, contains('falta el español en este teléfono'));
+    });
+
+    test('el motor falla al escuchar con un error de idioma: motivo en el registro y aviso', () async {
+      connectivity.reportOffline();
+
+      await provider.startListening();
+      await settle();
+      onDevice.fail('error_language_unavailable');
+      await settle();
+
+      expect(store.saved.single.reason, 'on_device_unavailable:error_language_unavailable');
+      expect(tts.spoken.last, contains('falta el español en este teléfono'));
+    });
+
+    test('otro fallo del motor: motivo en el registro, mensaje de siempre', () async {
+      connectivity.reportOffline();
+
+      await provider.startListening();
+      await settle();
+      onDevice.fail('error_audio');
+      await settle();
+
+      expect(store.saved.single.reason, 'on_device_unavailable:error_audio');
+      expect(tts.spoken.last, 'No puedo entenderte sin internet. Usa los botones con números.');
+    });
   });
 }

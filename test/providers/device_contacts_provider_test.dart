@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamb/models/device_contact.dart';
 import 'package:lamb/providers/device_contacts_provider.dart';
 import 'package:lamb/services/device_contacts_service.dart';
 
@@ -116,6 +117,60 @@ void main() {
 
     test('no match gives an empty list', () {
       expect(provider.search('pedro'), isEmpty);
+    });
+  });
+
+  group('searchSmart: por letras primero, por sonido si no', () {
+    DeviceContact c(String id, String name) => DeviceContact(
+          id: id,
+          name: name,
+          phones: [DevicePhone(raw: '600 00 00 0$id', international: '+3460000000$id', isMobile: true, label: 'Móvil')],
+        );
+
+    setUp(() async {
+      service = FakeDeviceContactsService(
+        contacts: [c('1', 'Gilbert'), c('2', 'Carla'), c('3', 'Laura 10'), c('4', 'Beatriz Ferrer')],
+      );
+      provider = DeviceContactsProvider(service: service);
+      await provider.requestAccess();
+    });
+
+    test('lo escrito tal cual sigue funcionando (por letras)', () {
+      final r = provider.searchSmart('carl');
+      expect(r.kind, ContactMatchKind.exact);
+      expect(r.contacts.map((x) => x.name), ['Carla']);
+      expect(provider.searchSmart('maria').kind, ContactMatchKind.none);
+    });
+
+    test('suena igual: se encuentra y es seguro', () {
+      for (final q in ['Gilberd', 'gilberdd']) {
+        final r = provider.searchSmart(q);
+        expect(r.kind, ContactMatchKind.sound, reason: q);
+        expect(r.sure, isTrue);
+        expect(r.contacts.single.name, 'Gilbert');
+      }
+      expect(provider.searchSmart('Laura Diez').contacts.single.name, 'Laura 10');
+    });
+
+    test('se parece pero no suena igual: aparece, pero no es seguro (se deja elegir)', () {
+      final r = provider.searchSmart('Gilberde');
+      expect(r.kind, ContactMatchKind.approximate);
+      expect(r.sure, isFalse);
+      expect(r.contacts.first.name, 'Gilbert');
+    });
+
+    test('search() (la pantalla de buscar) también encuentra por sonido', () {
+      expect(provider.search('Gilberd').single.name, 'Gilbert');
+    });
+
+    test('nada se parece: vacío', () {
+      expect(provider.searchSmart('Zacarías').isEmpty, isTrue);
+    });
+
+    test('findInSentence en la frase entera, con y sin nombre completo', () {
+      expect(provider.findInSentence('Averéchate de Beatriz Ferrer en WhatsApp').contacts.single.name, 'Beatriz Ferrer');
+      expect(provider.findInSentence('el chat de Beatriz Ahumada').contacts.single.name, 'Beatriz Ferrer');
+      expect(provider.findInSentence('el chat de Beatriz Ahumada', fullName: true).isEmpty, isTrue);
     });
   });
 }

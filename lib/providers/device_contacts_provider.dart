@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/contact.dart';
 import '../models/device_contact.dart';
 import '../services/device_contacts_service.dart';
+import '../utils/name_matcher.dart';
 
 /// Estado y búsqueda de los contactos de la agenda del teléfono
 ///
@@ -111,7 +112,41 @@ class DeviceContactsProvider extends ChangeNotifier {
   /// Busca por nombre, sin importar mayúsculas ni acentos ("maria" encuentra
   /// "María López"). Cada palabra de la búsqueda debe aparecer en el nombre.
   /// Primero los nombres que empiezan por lo escrito.
-  List<DeviceContact> search(String query) {
+  ///
+  /// Si así no sale nada, busca **por cómo suena** ("Gilberd" encuentra "Gilbert",
+  /// "Laura Diez" encuentra "Laura 10"): ver [searchSmart].
+  List<DeviceContact> search(String query) => searchSmart(query).contacts;
+
+  /// Como [search], diciendo además **cómo** se encontró: eso decide si se abre
+  /// el chat sin preguntar o se deja elegir.
+  ContactSearch searchSmart(String query) {
+    final exact = _searchExact(query);
+    if (exact.isNotEmpty || NameMatcher.tokens(query).isEmpty) {
+      return ContactSearch(exact, ContactMatchKind.exact);
+    }
+    return _bySound(NameMatcher.rank(query, _contacts, (c) => c.name));
+  }
+
+  /// Qué contacto se nombra dentro de una frase entera, aunque el reconocimiento
+  /// la haya torcido ("Averéchate de Beatriz Ferrer en WhatsApp")
+  ///
+  /// Con [fullName], solo contactos cuyo nombre entero aparece en la frase.
+  ContactSearch findInSentence(String sentence, {bool fullName = false}) => _bySound(
+        NameMatcher.findInSentence(sentence, _contacts, (c) => c.name, fullName: fullName),
+      );
+
+  ContactSearch _bySound(List<NameMatch<DeviceContact>> ranked) {
+    if (ranked.isEmpty) return const ContactSearch([], ContactMatchKind.none);
+    final strong = ranked.where((m) => m.strong).toList();
+    if (strong.isNotEmpty) {
+      return ContactSearch([for (final m in strong) m.item], ContactMatchKind.sound);
+    }
+    // Solo "suena igual" se abre sin preguntar. Una letra de diferencia puede ser otra
+    // persona (Carlos / Carla, Mario / María): se deja elegir.
+    return ContactSearch([for (final m in ranked) m.item], ContactMatchKind.approximate);
+  }
+
+  List<DeviceContact> _searchExact(String query) {
     final tokens = Contact.normalizeString(query)
         .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
         .split(RegExp(r'\s+'))
@@ -128,4 +163,32 @@ class DeviceContactsProvider extends ChangeNotifier {
     }
     return [...startsWith, ...matches];
   }
+}
+
+/// Cómo se encontraron los contactos de una búsqueda
+enum ContactMatchKind {
+  /// Las palabras escritas aparecen en el nombre
+  exact,
+
+  /// No aparecen, pero suenan igual (o casi): "Gilberd" → "Gilbert"
+  sound,
+
+  /// Se parecen algo, sin seguridad: se deja elegir
+  approximate,
+
+  /// Nada
+  none,
+}
+
+/// Resultado de buscar un contacto por nombre
+class ContactSearch {
+  const ContactSearch(this.contacts, this.kind);
+
+  final List<DeviceContact> contacts;
+  final ContactMatchKind kind;
+
+  bool get isEmpty => contacts.isEmpty;
+
+  /// ¿Es seguro abrir su chat sin preguntar? (se encontró de verdad, no "algo parecido")
+  bool get sure => kind == ContactMatchKind.exact || kind == ContactMatchKind.sound;
 }

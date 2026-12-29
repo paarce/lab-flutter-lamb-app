@@ -17,6 +17,11 @@ class OnDeviceSpeechService implements SpeechRecognizer {
   final SpeechToText _speech;
 
   bool _initialized = false;
+
+  /// Por qué falló la última vez (`init_failed`, `no_spanish_locale`, `error_language_unavailable`...).
+  /// Se anota en el registro de voz: sin esto solo se sabía "no disponible".
+  String? _lastFailure;
+  String? get lastFailure => _lastFailure;
   String? _localeId;
   StreamController<String>? _controller;
 
@@ -35,6 +40,8 @@ class OnDeviceSpeechService implements SpeechRecognizer {
           ),
         );
         if (_initialized) _localeId = await _pickSpanishLocale();
+        if (!_initialized) _lastFailure = 'init_failed';
+        if (_initialized && _localeId == null) _lastFailure = 'no_spanish_locale';
       }
       return _initialized && _localeId != null;
     } catch (e, stackTrace) {
@@ -44,6 +51,7 @@ class OnDeviceSpeechService implements SpeechRecognizer {
         error: e,
         stackTrace: stackTrace,
       );
+      _lastFailure = 'init_exception';
       return false;
     }
   }
@@ -68,6 +76,7 @@ class OnDeviceSpeechService implements SpeechRecognizer {
     final message = error.errorMsg;
     developer.log('Error: $message', name: 'OnDeviceSpeechService');
     if (_benignErrors.contains(message)) return;
+    _lastFailure = message;
     _controller?.addError(SpeechUnavailableException(message));
   }
 
@@ -79,7 +88,7 @@ class OnDeviceSpeechService implements SpeechRecognizer {
 
     () async {
       if (!await isAvailable()) {
-        controller.addError(const SpeechUnavailableException('on-device no disponible'));
+        controller.addError(SpeechUnavailableException(_lastFailure ?? 'on_device_unavailable'));
         return;
       }
       try {
@@ -98,6 +107,7 @@ class OnDeviceSpeechService implements SpeechRecognizer {
           pauseFor: const Duration(seconds: 5),
         );
       } catch (e) {
+        _lastFailure = 'listen_exception';
         if (!controller.isClosed) controller.addError(SpeechUnavailableException(e));
       }
     }();
