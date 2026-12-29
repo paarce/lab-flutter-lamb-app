@@ -97,13 +97,30 @@ class NLPParser {
     'cambiar contraste',
   ];
 
-  static const _cancelKeywords = [
-    'cancelar',
-    'detener',
-    'para',
-    'parar',
-    'cancela',
-  ];
+  static const _cancelWords = {
+    'cancelar', 'cancela', 'cancele', 'detener', 'detente', 'detén', 'parar', 'para', 'pare', 'basta',
+  };
+
+  /// "cancela", "detente", "para". Palabras enteras: antes se buscaba dentro de
+  /// cada palabra ("reparar" o "preparar" contienen "parar"). Y "para" también es
+  /// la preposición de "para compartir pantalla": solo cancela si casi no hay más
+  /// ("para", "para ya").
+  static bool _isCancel(String normalized) {
+    final words = normalized
+        .replaceAll(RegExp(r'[^\p{L}\s]', unicode: true), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    for (final word in words) {
+      if (!_cancelWords.contains(word)) continue;
+      if (word == 'para') {
+        if (words.length <= 2) return true;
+        continue;
+      }
+      return true;
+    }
+    return false;
+  }
 
   /// Velocidad de la voz de la app (no el volumen)
   static const _speechSlowerKeywords = [
@@ -295,7 +312,7 @@ class NLPParser {
   /// otras fórmulas de saludo (hola, buenas tardes/noches) siguen siendo un saludo
   /// amable que enseña la frase estándar.
   static final _startTheDayPattern = RegExp(
-    r'pon(?:me|nos)\s+al\s+d[ií]a|buenos\s+d[ií]as|buen\s+d[ií]a'
+    r'pon(?:me|nos)\s+(?:al|el)\s+d[ií]a|buenos\s+d[ií]as|buen\s+d[ií]a'
     r'|(?:empe\w*|empie\w*|comenz\w*|comien\w*|inici\w*)\s+(?:el|mi)\s+d[ií]a'
     r'|resumen\s+del\s+d[ií]a|qu[eé]\s+hay\s+de\s+nuevo',
   );
@@ -373,17 +390,29 @@ class NLPParser {
     r'qui[eé]n(?:es)?\s+me\s+(?:ha|han)\s+escrito'
     r'|alguien\s+me\s+(?:ha\s+)?escrito'
     r'|tengo\s+(?:algún\s+)?mensaje'
+    // "qué me han escrito", "quién me escribió", "de quién son las notificaciones pendientes"
+    r'|qu[eé]\s+me\s+(?:han|ha)\s+(?:escrito|mandado|enviado)'
+    r'|qui[eé]n(?:es)?\s+me\s+(?:escribi[oó]|escribe|mand[oó]|ha\s+mandado)'
+    r'|notificaci[oó]n(?:es)?\s+(?:pendientes?\s+)?(?:de|del|en)\s+(?:mi\s+)?(?:whats?app|wasap|g[uü]asap)'
+    r'|notificaci[oó]n(?:es)?(?:\s+\S+){0,3}\s+pendientes?'
+    r'|mensajes?(?:\s+\S+){0,2}\s+pendientes?'
+    r'|mensajes?\s+nuevos?'
+    r'|algo\s+nuevo\s+en\s+(?:mi\s+)?(?:whats?app|wasap|g[uü]asap)'
     r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)'
     // "revisa mis whatsapps", "mira los chats", "comprueba mis mensajes"
     r'|(?:revisa|revisar|mira|mirar|comprueba|comprobar|chequea|chequear)\w*\s+'
-    r'(?:mis\s+|los\s+|las\s+|el\s+)?(?:whats?apps?|wasaps?|guasaps?|g[uü]asaps?|mensajes|chats|conversaciones)',
+    r'(?:mis\s+|los\s+|las\s+|el\s+|mi\s+)?(?:whats?apps?|wasaps?|guasaps?|g[uü]asaps?|mensajes|chats|conversaciones)',
   );
 
   /// "sin leer" / "no leídos" / "por leer": junto a cualquier palabra de WhatsApp, en el orden que sea
   /// ("revisa mis WhatsApps sin leer", "qué chats tengo sin leer", "los no leídos de whatsapp")
-  static final _unreadWord = RegExp(r'sin\s+leer|no\s+le[ií]d[oa]s?|por\s+leer|pendientes?\s+de\s+leer');
+  static final _unreadWord = RegExp(
+      r'sin\s+leer|no\s+(?:(?:he|hemos|tengo)\s+)?le[ií]d[oa]s?|por\s+leer|pendientes?\s+de\s+leer');
   static final _whatsAppContext =
       RegExp(r'whats?app|wasap|g[uü]asap|watsap|mensajes?|chats?|conversaci|grupos?');
+
+  /// Palabras que indican que se pide un chat o una llamada (no un comando del sistema)
+  static final _chatWord = RegExp(r'\b(?:chat|mensaje|whats?app|wasap|llam\w*|ubic\w*|ubíc\w*|conversaci\w*)');
 
   static bool _isWhatsAppUnread(String normalized) =>
       (_unreadWord.hasMatch(normalized) && _whatsAppContext.hasMatch(normalized)) ||
@@ -622,11 +651,26 @@ class NLPParser {
     }
 
     // Prioridad 1: Comando cancelar (puede interrumpir otros comandos)
-    if (_matchesAny(normalized, _cancelKeywords)) {
+    if (_isCancel(normalized)) {
       return VoiceCommand.now(
         type: CommandType.cancel,
         originalText: recognizedText,
       );
+    }
+
+    // Prioridad 1a: pedir un chat o una llamada por el nombre ("abre el chat de Pilar",
+    // "ubícame a Pilar", "llama a Pilar por WhatsApp"). Antes que los comandos del
+    // sistema, que buscan palabras sueltas dentro de otras: "Pilar" contiene "pila"
+    // (batería) y dejaba a ese contacto inalcanzable.
+    if (_chatWord.hasMatch(normalized)) {
+      final chatContact = _extractContactName(normalized);
+      if (chatContact != null) {
+        return VoiceCommand.now(
+          type: CommandType.openWhatsApp,
+          originalText: recognizedText,
+          parameters: {'contact': chatContact},
+        );
+      }
     }
 
     // Prioridad 1a: "ponme al día" / "buenos días". Va antes que hora y fecha: la
@@ -889,7 +933,14 @@ class NLPParser {
   ///
   /// Usa coincidencia parcial (contains) para flexibilidad
   static bool _matchesAny(String text, List<String> keywords) {
-    return keywords.any((keyword) => text.contains(keyword));
+    return keywords.any((keyword) {
+      if (!text.contains(keyword)) return false;
+      // Las palabras cortas sueltas ("pila", "hora", "hola") se buscaban dentro de otras:
+      // "Pilar" contiene "pila" y "ahora" contiene "hora". Esas deben ser palabra entera
+      // (con plural). Las frases y las palabras largas siguen buscándose como antes.
+      if (keyword.contains(' ') || keyword.length > 5) return true;
+      return RegExp('(?<![\\p{L}])${RegExp.escape(keyword)}(?:s|es)?(?![\\p{L}])', unicode: true).hasMatch(text);
+    });
   }
 
   /// Extracts a contact name from chat-related commands
@@ -921,9 +972,97 @@ class NLPParser {
   }
 
   static String? _extractContactName(String text) {
+    // El reconocimiento a veces pone comillas ("el "chat" de Gilberd") y frases de
+    // WhatsApp en medio ("llama a través de WhatsApp a Laura"): se quitan antes.
+    text = text
+        .replaceAll(RegExp(r'["“”«»]'), '')
+        .replaceAll(
+          RegExp(r'\b(?:a\s+trav[eé]s\s+de|utilizando|usando|mediante|por|en|con|desde|de)\s+whats?app\b'),
+          ' ',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ');
     // List of patterns that precede a contact name
     // Order matters: longer/more specific patterns first
     final patterns = [
+      // --- "ubícame a María" es lo mismo que "mándale un mensaje a María" (lo dice así
+      // el usuario); y otras formas naturales de pedir un chat ---
+      'ubícame el chat de ',
+      'ubicame el chat de ',
+      'ubícame el chat con ',
+      'ubicame el chat con ',
+      'ubica el chat de ',
+      'ubicar el chat de ',
+      'ubícame la conversación de ',
+      'ubícame la conversación con ',
+      'ubícame a ',
+      'ubicame a ',
+      'ubícame al ',
+      'ubica a ',
+      'ubicar a ',
+      'ubícalo a ',
+      'ubícala a ',
+      'ábreme el chat de ',
+      'abreme el chat de ',
+      'ábreme el chat con ',
+      'abreme el chat con ',
+      'abre mi chat de ',
+      'abre mi chat con ',
+      'abre mi chat ',
+      'ábreme la conversación de ',
+      'ábreme la conversación con ',
+      'abre la conversación de ',
+      'abre la conversación con ',
+      'abrir la conversación de ',
+      'abrir la conversación con ',
+      'la conversación de ',
+      'la conversación con ',
+      'conversación de ',
+      'conversación con ',
+      'abre el whatsapp de ',
+      'abrir el whatsapp de ',
+      'abre whatsapp de ',
+      'el whatsapp de ',
+      'ponme el chat de ',
+      'pon el chat de ',
+      'ponme el chat con ',
+      'checa el chat de ',
+      'checa el chat con ',
+      'revisa el chat de ',
+      've al chat de ',
+      'ir al chat de ',
+      'muéstrame el chat de ',
+      'muestrame el chat de ',
+      'muestra el chat de ',
+      'enviar un whatsapp a ',
+      'enviarle un whatsapp a ',
+      'mandarle un whatsapp a ',
+      'mándale un whatsapp a ',
+      'mandale un whatsapp a ',
+      'mandarle un mensaje a ',
+      'enviarle un mensaje a ',
+      'háblale a ',
+      'hablale a ',
+      'hablarle a ',
+      'llámame a ',
+      'llamame a ',
+      'llámale a ',
+      'llamale a ',
+      'llame a ',
+      'ábreme a ',
+      'abreme a ',
+      'abre a ',
+      'abrir a ',
+      'pon a ',
+      'ponme a ',
+      'contacta con ',
+      'contacta a ',
+      'contactar con ',
+      'busca a ',
+      'búscame a ',
+      'buscame a ',
+      'buscar a ',
+      'localiza a ',
+      'localizar a ',
       'enviar un mensaje a ',
       'enviar mensaje a ',
       'enviale un mensaje a ',
@@ -964,38 +1103,48 @@ class NLPParser {
       'abre chat ',
       'el chat ',
       'chat ',
+      'ubícame ',
+      'ubicame ',
+      'ubica ',
+      'ubicar ',
     ];
 
     for (final pattern in patterns) {
       if (text.contains(pattern)) {
         final startIndex = text.indexOf(pattern) + pattern.length;
-        var contactName = text
-            .substring(startIndex)
+        // Solo la primera frase tras la orden: "abre el chat de Alberto. Solo Alberto, el primero"
+        var rest = text.substring(startIndex);
+        final firstSentence = rest.split(RegExp(r'[.!?]')).first;
+        if (firstSentence.trim().isNotEmpty) rest = firstSentence;
+        var contactName = rest
             .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
             .replaceAll(RegExp(r'\s+'), ' ')
             .trim();
 
         // Remove trailing common words that aren't part of the name
-        final trailingWords = [
+        const trailingWords = [
           ' por whatsapp',
           ' en whatsapp',
+          ' con whatsapp',
           ' por favor',
           ' ahora',
+          ' ya',
+          ' otra vez',
         ];
-
-        for (final trailing in trailingWords) {
-          if (contactName.endsWith(trailing)) {
-            contactName =
-                contactName.substring(0, contactName.length - trailing.length);
+        var trimmed = true;
+        while (trimmed) {
+          trimmed = false;
+          for (final trailing in trailingWords) {
+            if (contactName.endsWith(trailing)) {
+              contactName = contactName.substring(0, contactName.length - trailing.length).trim();
+              trimmed = true;
+            }
           }
         }
 
-        // La transcripción añade puntuación ("ángela cordero.") que no es
-        // parte del nombre y rompería la búsqueda en la agenda.
-        contactName = contactName
-            .replaceAll(RegExp(r'[.,;:!?¿¡"“”«»]+'), ' ')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
+        // "el chat de WhatsApp" no nombra a nadie: es abrir WhatsApp
+        const notNames = {'whatsapp', 'whats', 'wasap', 'el whatsapp', 'mi whatsapp'};
+        if (notNames.contains(contactName)) return null;
 
         // Only return if we have a meaningful name (at least 2 chars)
         if (contactName.length >= 2) {

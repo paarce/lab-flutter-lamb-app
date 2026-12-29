@@ -687,4 +687,129 @@ void main() {
       expect(NLPParser.parse('repite').type, isNot(CommandType.repeatSessionCode));
     });
   });
+
+  group('NLPParser - frases reales del usuario (registros de voz 27-28 dic)', () {
+    String? contactOf(String phrase) => NLPParser.parse(phrase).parameters?['contact'] as String?;
+
+    test('"ubícame a X" es lo mismo que "mándale un mensaje a X"', () {
+      for (final phrase in [
+        'Ubícame a Fernando',
+        'Ubícame a Fernando.',
+        'Ubica a Fernando',
+        'Ubicar a Fernando en WhatsApp.',
+        'Ubícame el chat de Fernando',
+        'Ubícame el "chat" de Fernando en WhatsApp.',
+        'ubícame la conversación de Fernando',
+        'ubícame Fernando',
+        'mándale un mensaje a Fernando',
+      ]) {
+        final c = NLPParser.parse(phrase);
+        expect(c.type, CommandType.openWhatsApp, reason: phrase);
+        expect(c.parameters?['contact'], 'fernando', reason: phrase);
+      }
+    });
+
+    test('nombres que antes no se sacaban de la frase', () {
+      const cases = {
+        'Abre el WhatsApp de Gilberd.': 'gilberd',
+        'Abre el WhatsApp de Gilberde.': 'gilberde',
+        'Ubícame el "chat" de Gilberd en WhatsApp.': 'gilberd',
+        'Ubicar a Beatriz en WhatsApp.': 'beatriz',
+        'Llame a Julia 2 en WhatsApp.': 'julia 2',
+        'Sí, quiero enviar un mensaje de WhatsApp a Julia Dos.': 'julia dos',
+        'Llama a través de WhatsApp a Laura 10.': 'laura 10',
+        'A través de WhatsApp, llama a Laura 10.': 'laura 10',
+        'Utilizando WhatsApp, llama a Laura Díaz.': 'laura díaz',
+        'Llamar a Laur a 10 con WhatsApp.': 'laur a 10',
+        'Abre el chat de Alberto en WhatsApp. Solo Alberto, el primero.': 'alberto',
+        'Abre mi chat de Gilberd': 'gilberd',
+        'Ábreme el chat de Fernando.': 'fernando',
+        'Ábreme a Fernando': 'fernando',
+        'Háblale a Fernando': 'fernando',
+        'Pon a Fernando': 'fernando',
+        'Busca a Fernando': 'fernando',
+        'Contacta con Fernando': 'fernando',
+        'Abre la conversación con Fernando': 'fernando',
+        'Mándale un WhatsApp a Fernando': 'fernando',
+      };
+      cases.forEach((phrase, name) {
+        final c = NLPParser.parse(phrase);
+        expect(c.type, CommandType.openWhatsApp, reason: phrase);
+        expect(contactOf(phrase), name, reason: phrase);
+      });
+    });
+
+    test('un contacto cuyo nombre contiene una palabra clave sigue siendo un contacto ("Pilar" y la pila)', () {
+      for (final phrase in [
+        'Abre el chat de Pilar',
+        'Ubícame a Pilar',
+        'Llama a Pilar por WhatsApp',
+        'A ver, checa de Pilar Montero, en WhatsApp.',
+      ]) {
+        final c = NLPParser.parse(phrase);
+        expect(c.type, CommandType.openWhatsApp, reason: phrase);
+      }
+      expect(NLPParser.parse('cuánta pila tengo').type, CommandType.getBatteryLevel);
+    });
+
+    test('"el chat de WhatsApp" no es un contacto llamado WhatsApp', () {
+      for (final phrase in ['El chat de WhatsApp.', 'Abrir el contacto de WhatsApp.', 'abre whatsapp']) {
+        final c = NLPParser.parse(phrase);
+        expect(c.type, CommandType.openWhatsApp, reason: phrase);
+        expect(c.parameters, isNull, reason: phrase);
+      }
+    });
+
+    test('una frase con el nombre torcido sigue siendo abrir un chat (el nombre se busca después)', () {
+      final c = NLPParser.parse('Averéchate de Beatriz Ferrer en WhatsApp.');
+      expect(c.type, CommandType.openWhatsApp);
+    });
+
+    test('mensajes y notificaciones sin leer, dichos de muchas formas', () {
+      for (final phrase in [
+        'Tengo alguna notificación pendiente de WhatsApp.',
+        '¿De quién son las notificaciones que están pendientes en WhatsApp?',
+        'notificaciones pendientes',
+        'mensajes que no he leído',
+        'Revisa los mensajes que no tengo leídos',
+        'dime los mensajes que no he leído',
+        'quién me escribió',
+        'qué me han escrito',
+        'mensajes pendientes',
+        'qué mensajes tengo pendientes',
+        'de quién son los mensajes pendientes',
+        'hay algo nuevo en WhatsApp',
+        'revisa mi WhatsApp',
+        'mira mi whatsapp',
+        'hay mensajes nuevos',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.whatsAppUnread, reason: phrase);
+      }
+    });
+
+    test('abrir WhatsApp a secas NO es leer los sin leer', () {
+      expect(NLPParser.parse('abre whatsapp').type, CommandType.openWhatsApp);
+      expect(NLPParser.parse('abrir whatsapp').type, CommandType.openWhatsApp);
+    });
+
+    test('"para compartir pantalla" no cancela (el reconocimiento añade "para")', () {
+      for (final phrase in ['Para compartir pantalla.', '¿Para compartir pantalla?', 'para compartir mi pantalla']) {
+        expect(NLPParser.parse(phrase).type, CommandType.shareScreen, reason: phrase);
+      }
+    });
+
+    test('cancelar sigue funcionando, con palabras enteras', () {
+      for (final phrase in ['para', 'Para.', 'para ya', 'cancela', 'cancelar', 'detente', 'por favor cancela']) {
+        expect(NLPParser.parse(phrase).type, CommandType.cancel, reason: phrase);
+      }
+      for (final phrase in ['prepara el café', 'repara whatsapp']) {
+        expect(NLPParser.parse(phrase).type, isNot(CommandType.cancel), reason: phrase);
+      }
+    });
+
+    test('"ponme el día" (como lo oye el reconocimiento) es ponme al día', () {
+      expect(NLPParser.parse('Ponme el día.').type, CommandType.startTheDay);
+      expect(NLPParser.parse('Ponme al día.').type, CommandType.startTheDay);
+    });
+  });
 }

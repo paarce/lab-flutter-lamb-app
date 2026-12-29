@@ -20,6 +20,9 @@ class FakeOnDeviceSpeech implements OnDeviceSpeechService {
   StreamController<String>? _controller;
 
   @override
+  String? get lastFailure => null;
+
+  @override
   Future<bool> isAvailable() async => available;
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -35,6 +36,7 @@ import '../services/whatsapp_unread_service.dart';
 import '../models/whatsapp_unread.dart';
 import '../config/remote_support_config.dart';
 import '../services/usage_analytics.dart';
+import '../utils/name_matcher.dart';
 import '../services/voice_command_log.dart';
 import '../services/system_info_service.dart';
 import '../services/tts/tts_config.dart';
@@ -421,7 +423,29 @@ class VoiceCommandProvider extends ChangeNotifier {
     ));
   }
 
-  Future<void> _openFromDeviceContacts(String name, {String? message}) async {
+  /// Nombre del contacto que se menciona en [sentence] aunque el reconocimiento la
+  /// haya torcido; null si ninguno, o si aún no se puede leer la agenda.
+  /// Con varios que empatan ("Beatriz" y hay dos), devuelve lo que comparten
+  /// (el nombre de pila) para que se elija de la lista.
+  Future<String?> _contactNamedIn(String sentence) async {
+    final device = _deviceContactsProvider;
+    if (device == null) return null;
+    await device.ensureLoaded(); // comprueba el permiso sin preguntar
+    if (!device.hasAccess || device.contacts.isEmpty) return null;
+    final found = device.findInSentence(sentence);
+    if (found.isEmpty) return null;
+    if (found.contacts.length == 1) return found.contacts.first.name;
+    final first = NameMatcher.tokens(found.contacts.first.name);
+    for (final token in first) {
+      final inAll = found.contacts.skip(1).every(
+            (c) => NameMatcher.tokens(c.name).any((t) => NameMatcher.wordSimilarity(t, token) >= 1.0),
+          );
+      if (inAll) return token;
+    }
+    return found.contacts.first.name;
+  }
+
+  Future<void> _openFromDeviceContacts(String name, {String? message, String? sentence}) async {
     final device = _deviceContactsProvider;
     if (device == null) {
       _note(VoiceOutcome.failed, 'contact_not_found');
@@ -440,31 +464,63 @@ class VoiceCommandProvider extends ChangeNotifier {
       return;
     }
 
-    var matches = device.search(name);
+    // Primero por las letras; si no, por cómo suena ("Gilberd" → "Gilbert", "Laura
+    // Diez" → "Laura 10"); ver NameMatcher
+    var found = device.searchSmart(name);
     developer.log(
-      'Device contacts matching "$name": ${matches.length}',
+      'Device contacts matching "$name": ${found.contacts.length} (${found.kind.name})',
       name: 'VoiceCommandProvider',
     );
 
     // La agenda se carga una vez y queda en memoria: si el usuario guardó el
     // contacto con la app abierta, no aparece. Antes de decir que no existe,
     // se vuelve a leer la agenda del teléfono y se busca de nuevo.
-    if (matches.isEmpty) {
+    if (found.isEmpty) {
       await device.reload();
-      matches = device.search(name);
+      found = device.searchSmart(name);
       developer.log(
-        'Device contacts matching "$name" after reloading the agenda: ${matches.length}',
+        'Device contacts matching "$name" after reloading the agenda: ${found.contacts.length}',
         name: 'VoiceCommandProvider',
       );
     }
 
-    if (matches.isEmpty) {
+    // El nombre sacado de la frase no sirve ("beatriz montero ... en pilar montero"):
+    // se busca en la frase entera
+    if (found.isEmpty && sentence != null) {
+      found = device.findInSentence(sentence, fullName: true);
+    }
+
+    // Si falla el apellido, se ofrece el nombre de pila ("Beatriz Ahumada" → las Beatriz)
+    if (found.isEmpty) {
+      final words = NameMatcher.tokens(name);
+      final byFirstName = words.length >= 2 ? device.searchSmart(words.first) : null;
+      if (byFirstName != null && !byFirstName.isEmpty) {
+        _note(VoiceOutcome.success, 'first_name_only');
+        final count = byFirstName.contacts.length;
+        await _ttsService.speak(
+          count == 1
+              ? 'No encontré a $name. Tengo a ${byFirstName.contacts.first.name}. Elígelo si es esa persona.'
+              : 'No encontré a $name. Encontré $count con el nombre ${words.first}. Elige uno.',
+        );
+        _navigate(ContactSearchScreen(initialQuery: words.first));
+        return;
+      }
       _note(VoiceOutcome.failed, 'contact_not_found');
       await _say('No encontré a $name en tus contactos.', show: true);
       return;
     }
 
+    final matches = found.contacts;
     final only = matches.length == 1 ? matches.first : null;
+
+    // Se parece pero no es seguro: se deja elegir en vez de abrir el chat equivocado
+    if (only != null && !found.sure) {
+      _note(VoiceOutcome.success, 'unsure_match');
+      await _ttsService.speak('No encontré a $name. ¿Es ${only.name}? Elígelo en la lista.');
+      _navigate(ContactSearchScreen(initialQuery: only.name));
+      return;
+    }
+
     final phone = only?.autoPhone;
     if (only != null && phone != null) {
       await _ttsService.speak(_openingChatPhrase(only.name, message));
@@ -487,7 +543,12 @@ class VoiceCommandProvider extends ChangeNotifier {
           ? '${only.name} tiene varios números. Elige cuál usar.'
           : 'Encontré ${matches.length} contactos. Elige uno.',
     );
-    _navigate(ContactSearchScreen(initialQuery: name));
+    // Lo que se busca en la lista: lo dicho si las letras coinciden; si no, el
+    // nombre de pila del contacto (así aparecen los que suenan parecido)
+    final listQuery = found.kind == ContactMatchKind.exact
+        ? name
+        : NameMatcher.tokens(matches.first.name).first;
+    _navigate(ContactSearchScreen(initialQuery: listQuery));
   }
 
   void _navigate(Widget screen) {
@@ -1154,7 +1215,7 @@ class VoiceCommandProvider extends ChangeNotifier {
           error: error,
         );
         if (error is SpeechUnavailableException) {
-          _onRecognizerUnavailable(recognizer);
+          _onRecognizerUnavailable(recognizer, detail: error.cause?.toString());
         } else {
           _handleError('Error en reconocimiento de voz');
         }
@@ -1183,14 +1244,14 @@ class VoiceCommandProvider extends ChangeNotifier {
   }
 
   /// ElevenLabs (o el motor del teléfono) no está disponible
-  Future<void> _onRecognizerUnavailable(SpeechRecognizer recognizer) async {
+  Future<void> _onRecognizerUnavailable(SpeechRecognizer recognizer, {String? detail}) async {
     final cloud = identical(recognizer, _sttService);
     _record(
       transcript: '',
       command: 'none',
       parsedBy: 'none',
       outcome: VoiceOutcome.failed,
-      reason: cloud ? 'stt_unavailable' : 'on_device_unavailable',
+      reason: _withDetail(cloud ? 'stt_unavailable' : 'on_device_unavailable', detail),
       online: false,
       engine: cloud ? 'elevenlabs' : 'on_device',
     );
@@ -1202,10 +1263,27 @@ class VoiceCommandProvider extends ChangeNotifier {
       await _announceOffline();
     } else {
       _abortListening(
-        'No puedo entenderte sin internet. Usa los botones con números.',
+        _missingSpanishPack(detail)
+            ? _offlineNoSpanish
+            : 'No puedo entenderte sin internet. Usa los botones con números.',
       );
     }
   }
+
+  /// El motivo y, si se sabe, el detalle del fallo (recortado): "on_device_unavailable:error_language_unavailable"
+  static String _withDetail(String reason, String? detail) {
+    if (detail == null || detail.isEmpty) return reason;
+    final short = detail.length > 50 ? detail.substring(0, 50) : detail;
+    return '$reason:$short';
+  }
+
+  /// ¿Falta el paquete de español para reconocer sin internet?
+  static bool _missingSpanishPack(String? detail) =>
+      detail != null && (detail.contains('language') || detail.contains('no_spanish_locale'));
+
+  static const _offlineNoSpanish =
+      'Para hablarme sin internet falta el español en este teléfono. '
+      'Pídele ayuda a tu familiar. Mientras tanto, usa los botones con números.';
 
   /// Sin internet: se escucha enseguida con el motor del teléfono (frases
   /// sencillas). Antes, la primera pulsación solo explicaba que no había
@@ -1221,7 +1299,7 @@ class VoiceCommandProvider extends ChangeNotifier {
         command: 'none',
         parsedBy: 'none',
         outcome: VoiceOutcome.failed,
-        reason: 'offline_no_voice',
+        reason: _withDetail('offline_no_voice', onDevice?.lastFailure),
         online: false,
         engine: 'on_device',
       );
@@ -1229,7 +1307,11 @@ class VoiceCommandProvider extends ChangeNotifier {
       _offlineNoticeGiven = true;
       _setState(VoiceCommandState.processing);
       await _ttsService.speak(
-        first ? _offlineNoticeNoVoice : 'Sin internet. Usa los botones con números.',
+        _missingSpanishPack(onDevice?.lastFailure)
+            ? _offlineNoSpanish
+            : first
+                ? _offlineNoticeNoVoice
+                : 'Sin internet. Usa los botones con números.',
       );
       _setState(VoiceCommandState.idle);
       return;
@@ -1351,6 +1433,10 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Flujo de parsing híbrido:
   /// 1. Parser local de keywords (rápido, <50ms)
   /// 2. Si unknown, intentar LLM fallback (<3s timeout)
+  /// Para las pruebas: procesa una frase como si se acabara de decir
+  @visibleForTesting
+  Future<void> processTranscriptForTesting(String transcript) => _processTranscript(transcript);
+
   Future<void> _processTranscript(String transcript) async {
     developer.log(
       'Processing transcript: $transcript',
@@ -1525,9 +1611,16 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.openWhatsApp:
-        final contactName = command.parameters?['contact'] as String?;
+        var contactName = command.parameters?['contact'] as String?;
         // Mensaje ya escrito en el chat (p. ej. el código de Compartir pantalla)
         final prefilled = command.parameters?['message'] as String?;
+
+        // La orden no trae un nombre que se entienda ("Averéchate de Beatriz Ferrer en
+        // WhatsApp"): se mira si algún contacto suena como algo de la frase. Solo si
+        // ya hay permiso de contactos: "abre WhatsApp" no debe pedirlo.
+        if (contactName == null || contactName.isEmpty) {
+          contactName = await _contactNamedIn(command.originalText);
+        }
 
         if (contactName == null || contactName.isEmpty) {
           // Si la última vez quedó un filtro puesto (un fallo a mitad), se arregla al abrirlo
@@ -1558,7 +1651,7 @@ class VoiceCommandProvider extends ChangeNotifier {
             }
           } else {
             // No está entre los recientes: buscar en toda la agenda del teléfono
-            await _openFromDeviceContacts(contactName, message: prefilled);
+            await _openFromDeviceContacts(contactName, message: prefilled, sentence: command.originalText);
           }
         }
         _resetUnknownCounter();
