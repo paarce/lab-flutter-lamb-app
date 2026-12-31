@@ -19,6 +19,7 @@ naturales al usuario.
 | `durationMs` | ms | Desde que suelta el botón hasta que termina |
 | `at` | fecha UTC | Cuándo |
 | `installId` | 24 caracteres al azar | Separa a cada tester. No identifica a nadie |
+| `appVersion` | `1.0.0+13` | Con qué versión de la app pasó (desde la +13). Opcional: sin ella el registro llega igual |
 
 Solo la **voz**: las pulsaciones de los botones del menú no se registran.
 
@@ -51,8 +52,11 @@ Firebase (la consola no pasa por las reglas):
 match /voice_logs/{logId} {
   allow create: if request.resource.data.keys().hasOnly([
         'at', 'transcript', 'online', 'engine', 'parsedBy', 'command',
-        'outcome', 'reason', 'durationMs', 'installId', 'receivedAt'
+        'outcome', 'reason', 'durationMs', 'installId', 'receivedAt', 'appVersion'
       ])
+      && (!('appVersion' in request.resource.data)
+          || (request.resource.data.appVersion is string
+              && request.resource.data.appVersion.size() <= 20))
       && request.resource.data.transcript is string
       && request.resource.data.transcript.size() <= 300
       && request.resource.data.installId is string
@@ -99,6 +103,7 @@ Firestore.
 | `menu_command` | `command`, `source=button` | Botón del menú pulsado |
 | `voice_result` | `command`, `outcome`, `reason`, `parsed_by`, `online`, `engine` | Petición de voz (sin transcripción) |
 | `app_error` | `category`, `code`, `service` | Error mostrado al usuario |
+| `llm_call` | `use` (voice / vision), `model`, `input_tokens`, `output_tokens`, `ok` (1/0), `error` | Cada llamada a la IA (Gemini): consumo sin entrar en AI Studio. Sin contenido |
 | `phone_health` | `accessibility`, `microphone`, `contacts`... (1/0) | Permisos al abrir (una vez por arranque) |
 
 Para ver los parámetros en los informes de la consola hay que registrarlos como *dimensiones

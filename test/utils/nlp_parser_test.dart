@@ -812,4 +812,34 @@ void main() {
       expect(NLPParser.parse('Ponme al día.').type, CommandType.startTheDay);
     });
   });
+
+  group('NLPParser - chats pendientes y lo que NO es un nombre', () {
+    test('"léeme los chats que tengo pendientes", también como lo escribe el reconocimiento', () {
+      for (final phrase in [
+        'Leme los chat que tengo pendiente.',
+        'Leme lo chat que tengo pendiente.',
+        'Léeme los chats que tengo pendientes',
+        'los chats pendientes',
+        'chats nuevos',
+        'cuántos chats tengo',
+        'Dime lo chat no leídos.',
+        '¿Cuántos chats sin leer tengo?',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.whatsAppUnread, reason: phrase);
+      }
+    });
+
+    test('lo que sigue a "chat" y no es un nombre no se toma por contacto', () {
+      for (final phrase in ['abre el chat que tengo pendiente', 'chat sin leer', 'chat tengo nuevo']) {
+        final c = NLPParser.parse(phrase);
+        expect(c.parameters?['contact'], isNull, reason: phrase);
+      }
+    });
+
+    test('pero un chat con un nombre normal sigue funcionando', () {
+      expect(NLPParser.parse('abre el chat de Jubi Álvarez').parameters?['contact'], 'jubi álvarez');
+      expect(NLPParser.parse('abre el chat de Hobby Pérez').parameters?['contact'], 'hobby pérez');
+      expect(NLPParser.parse('abre el chat de los primos').parameters?['contact'], 'los primos');
+    });
+  });
 }

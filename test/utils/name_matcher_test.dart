@@ -166,4 +166,82 @@ void main() {
       expect(inSentence('Abre el chat de Norto'), isEmpty);
     });
   });
+
+  /// El usuario guarda a varios contactos como "Jubilado Pérez", "Jubilado Álvarez"... y
+  /// les dice "Jubi Álvarez". El reconocimiento lo escribe Jubi, Hubi, Yubi, Jovi, Jupi, Hobby...
+  group('"Jubi" por "Jubilado" (apodo cortado, con las variantes del reconocimiento)', () {
+    const jubis = ['Jubilado Pérez', 'Jubilado Álvarez', 'Jubilado Martínez', 'Jubilado Lorena', 'Beatriz Ferrer', 'Gilbert'];
+    List<NameMatch<String>> rank(String q) => NameMatcher.rank(q, jubis, (s) => s);
+
+    test('palabras: el principio de "jubilado" suena igual con h/y/j iniciales', () {
+      for (final w in ['Jubi', 'Hubi', 'Yubi', 'jubi.']) {
+        expect(NameMatcher.wordSimilarity(w, 'Jubilado'), 1.0, reason: w);
+      }
+    });
+
+    test('palabras: una letra distinta (Jovi, Jupi, Hobby) se parece, sin seguridad', () {
+      for (final w in ['Jovi', 'Jupi', 'Hobby', 'Hobi', 'Gubi']) {
+        expect(NameMatcher.wordSimilarity(w, 'Jubilado'), 0.8, reason: w);
+      }
+    });
+
+    test('palabras: lo que no tiene que ver no se parece', () {
+      for (final w in ['Jugo', 'Julio', 'Hoja', 'Juana']) {
+        expect(NameMatcher.wordSimilarity(w, 'Jubilado'), lessThan(0.8), reason: w);
+      }
+    });
+
+    test('con apellido: Jubi / Hubi / Yubi encuentran al jubilado exacto, con seguridad', () {
+      const cases = {
+        'Jubi Álvarez': 'Jubilado Álvarez',
+        'Hubi Álvarez': 'Jubilado Álvarez',
+        'Yubi Martínez': 'Jubilado Martínez',
+        'Jubi Martinez': 'Jubilado Martínez',
+        'Hubi Lorena': 'Jubilado Lorena',
+        'Jubi Perez': 'Jubilado Pérez',
+      };
+      cases.forEach((q, name) {
+        final m = rank(q);
+        expect(m.length, 1, reason: q);
+        expect(m.single.item, name, reason: q);
+        expect(m.single.strong, isTrue, reason: q);
+      });
+    });
+
+    test('con apellido: Jovi / Jupi / Hobby encuentran al mismo, pero preguntando (no es seguro)', () {
+      const cases = {
+        'Jovi Álvarez': 'Jubilado Álvarez',
+        'Hobby Álvarez': 'Jubilado Álvarez',
+        'Jupi Martínez': 'Jubilado Martínez',
+        'Hobby Pérez': 'Jubilado Pérez',
+      };
+      cases.forEach((q, name) {
+        final m = rank(q);
+        expect(m.length, 1, reason: q);
+        expect(m.single.item, name, reason: q);
+        expect(m.single.strong, isFalse, reason: q);
+        expect(m.single.confident, isTrue, reason: q);
+      });
+    });
+
+    test('sin apellido: todos los jubilados (para elegir)', () {
+      for (final q in ['Jubi', 'Hubi', 'Hobby']) {
+        expect(rank(q).map((m) => m.item),
+            unorderedEquals(['Jubilado Pérez', 'Jubilado Álvarez', 'Jubilado Martínez', 'Jubilado Lorena']),
+            reason: q);
+      }
+    });
+
+    test('un apellido de otra persona no se da por Jubi', () {
+      expect(rank('Jubi Ferrer'), isEmpty);
+      expect(rank('Jugo Álvarez'), isEmpty);
+    });
+
+    test('en la frase entera', () {
+      List<NameMatch<String>> inSentence(String s) => NameMatcher.findInSentence(s, jubis, (s) => s);
+      expect(inSentence('Abril Elchat de Hubi Martínez').map((m) => m.item), ['Jubilado Martínez']);
+      expect(inSentence('Llama a Hobby Lorena por WhatsApp').map((m) => m.item), ['Jubilado Lorena']);
+      expect(inSentence('Abre el chat de Jubi Álvarez').map((m) => m.item), ['Jubilado Álvarez']);
+    });
+  });
 }

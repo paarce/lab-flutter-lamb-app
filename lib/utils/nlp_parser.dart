@@ -397,6 +397,11 @@ class NLPParser {
     r'|notificaci[oó]n(?:es)?(?:\s+\S+){0,3}\s+pendientes?'
     r'|mensajes?(?:\s+\S+){0,2}\s+pendientes?'
     r'|mensajes?\s+nuevos?'
+    // "léeme los chats que tengo pendientes" (el reconocimiento a veces quita la "s":
+    // "leme los chat que tengo pendiente"), "los chats nuevos", "cuántos chats tengo"
+    r'|chats?(?:\s+\S+){0,3}\s+pendientes?'
+    r'|chats?\s+nuevos?'
+    r'|cu[aá]ntos\s+(?:chats|mensajes)\s+tengo'
     r'|algo\s+nuevo\s+en\s+(?:mi\s+)?(?:whats?app|wasap|g[uü]asap)'
     r'|(?:me\s+)?(?:han|ha)\s+escrito\s+(?:hoy|por\s+whatsapp)'
     // "revisa mis whatsapps", "mira los chats", "comprueba mis mensajes"
@@ -1145,6 +1150,12 @@ class NLPParser {
         // "el chat de WhatsApp" no nombra a nadie: es abrir WhatsApp
         const notNames = {'whatsapp', 'whats', 'wasap', 'el whatsapp', 'mi whatsapp'};
         if (notNames.contains(contactName)) return null;
+
+        // Lo que sigue a "chat" no siempre es un nombre: "chat que tengo pendiente"
+        final nameWords = contactName.split(' ');
+        const questionStarts = {'que', 'cuantos', 'cuántos', 'cuantas', 'cuántas', 'sin', 'tengo', 'hay'};
+        const notNameWords = {'tengo', 'pendiente', 'pendientes', 'leer', 'leído', 'leídos', 'nuevos', 'nuevas'};
+        if (questionStarts.contains(nameWords.first) || nameWords.any(notNameWords.contains)) return null;
 
         // Only return if we have a meaningful name (at least 2 chars)
         if (contactName.length >= 2) {

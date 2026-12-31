@@ -9,6 +9,17 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🎙️ Voz (2): "Jubi" por "Jubilado", chats pendientes, frases con un contacto y consumo de la IA
+- **Origen:** los registros del 30-31 dic (primeros con Gemini y con la +12). El usuario guarda a varios contactos como *Jubilado Pérez, Jubilado Álvarez…* y los llama **"Jubi"**; el reconocimiento lo escribe *Jubi, Hubi, Yubi, Jovi, Jupi, Hobby…*
+- **Apodo cortado + variantes del reconocimiento** (`NameMatcher`): una palabra que es el **principio** de otra suena igual (*Jubi* → *Jubilado*), con la h / y / j iniciales igualadas. *Jubi / Hubi / Yubi + apellido* abre el chat del jubilado exacto; *Jovi / Jupi / Hobby + apellido* se le parece pero no es seguro, así que pregunta *"¿Es Jubilado Álvarez?"*; solo *Jubi* deja elegir entre todos. Exige 4+ sonidos y que la otra palabra sea 2 letras más larga
+- **"Léeme los chats que tengo pendientes"** (el reconocimiento lo escribía *"leme los chat que tengo pendiente"*) ahora son los chats sin leer; también *chats pendientes, chats nuevos, cuántos chats tengo*. Antes se tomaba "que tengo pendiente" por el nombre de un contacto y fallaba dos veces
+- **Lo que sigue a "chat" y no es un nombre** (*que tengo…, cuántos…, sin leer, nuevos*) ya no se busca como contacto
+- **Una frase que no es una orden pero nombra con claridad a un contacto** (*"A ver, me llamo de Julia Dos"*) abre su chat. Exige el nombre entero y que suene igual (un nombre de pila suelto solo vale si la frase habla de chat, mensaje o llamar)
+- **Versión de la app en cada registro de voz** (`appVersion`, p. ej. `1.0.0+13`) para saber qué versión causó qué. ⚠️ **Hay que actualizar las reglas de Firestore** (ver `REGISTRO_COMANDOS_VOZ.md`): si aún no admiten el campo, la app reintenta sin él y el registro llega igual
+- **Consumo de la IA en Analytics:** evento `llm_call` (uso `voice`/`vision`, modelo, tokens de entrada y salida, si salió bien y el código de error). **Sin el contenido.** Se ve en Firebase → Analytics sin entrar en AI Studio; solo si el interruptor del registro de uso está encendido
+- Tests: `name_matcher_test`, `voice_command_contact_matching_test`, `nlp_parser_test`, `firestore_voice_log_uploader_test`, `usage_tracking_llm_client_test`
+
+
 ### 🎙️ Voz: contactos por sonido, más frases y sin internet explicado (a partir de 98 registros reales)
 - **Origen:** los registros de voz de dos días de un usuario real. De 54 chats pedidos por nombre, **25 terminaron en "contacto no encontrado"** (46 %) y **12 "éxitos" solo abrieron WhatsApp sin el chat** (no se sacó el nombre). Solo ~10 abrieron de verdad el chat pedido. (Los ejemplos de abajo son nombres inventados con los mismos sonidos: los contactos reales no se guardan en el repositorio.)
 - **Buscar contactos por cómo suenan** (`NameMatcher`, todo en el teléfono, nada sale de él): *Gilberd / Gilberdd* encuentran a **Gilbert** (d y t finales), *Laura Diez* a **Laura 10**, *Julia Dos* a **Julia 2**, *Aumadas / Haumadaz / Ahumadaz* son el mismo apellido que *Ahumada* (h muda, s/z final). Se igualan b/v, h muda, c/z/s, qu/k, ll/y, g/j, letras dobles, "s" final y los números (diez = 10). Funciona también sin internet y en la pantalla de buscar contactos

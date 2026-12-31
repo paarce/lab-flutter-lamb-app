@@ -130,6 +130,25 @@ class UsageAnalytics {
         'engine': engine,
       });
 
+  /// Una llamada a la IA (Gemini): cuántos tokens gastó, para ver el consumo en la
+  /// consola de Firebase sin entrar en otra plataforma. **Sin el contenido.**
+  void llmCall({
+    required String use,
+    required String model,
+    required int inputTokens,
+    required int outputTokens,
+    required bool ok,
+    String? error,
+  }) =>
+      _event('llm_call', {
+        'use': use,
+        'model': model,
+        'input_tokens': inputTokens,
+        'output_tokens': outputTokens,
+        'ok': ok ? 1 : 0,
+        if (error != null) 'error': error,
+      });
+
   /// Se le mostró un error al usuario
   void appError({
     required String category,

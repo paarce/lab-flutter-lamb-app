@@ -52,6 +52,10 @@ void main() {
       person('8', 'Alberto Soto', '+584140000008'),
       person('9', 'Fernando', '+584140000009'),
       person('10', 'Norma', '+584140000010'),
+      person('11', 'Jubilado Pérez', '+584140000011'),
+      person('12', 'Jubilado Álvarez', '+584140000012'),
+      person('13', 'Jubilado Martínez', '+584140000013'),
+      person('14', 'Jubilado Lorena', '+584140000014'),
     ]);
     final favorites = ContactsProvider(storageService: FakeContactStorageService());
     await favorites.init();
@@ -184,6 +188,62 @@ void main() {
       await say('Abre el chat de Zacarías.');
       expect(whatsapp.chatsOpened, isEmpty);
       expect(tts.spoken.last, contains('No encontré a zacarías'));
+    });
+  });
+
+  group('"Jubi" por "Jubilado" (el usuario abrevia así a varios contactos)', () {
+    test('Jubi / Hubi / Yubi + apellido: abre directamente al jubilado exacto', () async {
+      const cases = {
+        'Abre el chat de Jubi Álvarez': '+584140000012',
+        'Abre el chat de Hubi Martínez': '+584140000013',
+        'Abre el chat de Yubi Lorena.': '+584140000014',
+        'Ubícame a Jubi Pérez': '+584140000011',
+        'Abre mi chat con Jubi Perez en WhatsApp': '+584140000011',
+      };
+      for (final entry in cases.entries) {
+        await say(entry.key);
+        expect(whatsapp.chatsOpened, [entry.value], reason: entry.key);
+      }
+    });
+
+    test('Jovi / Hobby + apellido: se parece pero no es seguro, pregunta', () async {
+      await say('Abre el chat de Hobby Lorena en WhatsApp.');
+      expect(whatsapp.chatsOpened, isEmpty);
+      expect(tts.spoken.last, contains('¿Es Jubilado Lorena?'));
+      expect(navigated, hasLength(1));
+
+      await say('Muéstrame el chat de Jovi Álvarez');
+      expect(whatsapp.chatsOpened, isEmpty);
+      expect(tts.spoken.last, contains('¿Es Jubilado Álvarez?'));
+    });
+
+    test('solo "Jubi" (o "Hobby"): deja elegir entre todos los jubilados', () async {
+      await say('Abre el chat de Jubi');
+      expect(whatsapp.chatsOpened, isEmpty);
+      expect(tts.spoken.last, 'Encontré 4 contactos. Elige uno.');
+
+      await say('Abre el chat de Hobby');
+      expect(tts.spoken.last, 'Encontré 4 contactos. Elige uno.');
+    });
+  });
+
+  group('una frase que no es una orden pero nombra a un contacto', () {
+    test('"A ver, me llamo de Julia Dos" abre el chat de Julia 2', () async {
+      await say('A ver, me llamo de Julia Dos.');
+      expect(whatsapp.chatsOpened, ['+584140000004']);
+      expect(tts.spoken.last, 'Abriendo chat de Julia 2');
+    });
+
+    test('un solo nombre de pila no basta si no habla de chat ni de llamar', () async {
+      await say('Fernando es muy simpático.');
+      expect(whatsapp.chatsOpened, isEmpty);
+      expect(tts.spoken.last, 'No entendí el comando. Intenta de nuevo.');
+    });
+
+    test('sin ningún nombre, sigue siendo "no entendí"', () async {
+      await say('Bucarest del oeste');
+      expect(whatsapp.chatsOpened, isEmpty);
+      expect(tts.spoken.last, 'No entendí el comando. Intenta de nuevo.');
     });
   });
 }

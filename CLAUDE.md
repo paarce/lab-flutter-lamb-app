@@ -615,7 +615,8 @@ Permisos:
 - Estadísticas de uso: solo si quien ayuda lo activa (mismo interruptor del
   registro de uso), la app envía a Google (Firebase Analytics y Crashlytics)
   qué pantallas y botones se usan, los errores que salen, qué permisos tiene
-  el teléfono y si la app se cierra sola. Sin identificador de publicidad y
+  el teléfono, cuántas veces se usa la IA (solo el número de tokens) y si la app
+  se cierra sola. Sin identificador de publicidad y
   sin mensajes, contactos, fotos ni lo que se lee o se dice.
 - Chats sin leer: cuando el usuario lo pide, la app abre WhatsApp, pulsa el
   filtro "No leídos" y lee de cada chat solo el nombre, la hora y el número de

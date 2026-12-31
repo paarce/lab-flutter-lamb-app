@@ -101,11 +101,44 @@ class NameMatcher {
     if (pa == pb) return 1.0;
     final shortest = pa.length < pb.length ? pa.length : pb.length;
     final longest = pa.length > pb.length ? pa.length : pb.length;
-    if (shortest < 4) return 0.0;
-    final d = _distance(pa, pb);
-    if (d <= 1) return 0.8;
-    if (d == 2 && longest >= 7) return 0.6;
+    var best = 0.0;
+    if (shortest >= 4) {
+      final d = _distance(pa, pb);
+      if (d <= 1) {
+        best = 0.8;
+      } else if (d == 2 && longest >= 7) {
+        best = 0.6;
+      }
+    }
+    final prefix = _prefixSimilarity(a, b);
+    return prefix > best ? prefix : best;
+  }
+
+  /// La palabra dicha es el **principio** de una más larga, o se le parece mucho:
+  /// el usuario llama "Jubi" a sus contactos guardados como "Jubilado Pérez", y el
+  /// reconocimiento lo escribe *Jubi, Hubi, Yubi, Jovi, Jupi, Hobby*...
+  ///
+  /// - Al principio de la palabra, h / j / y suenan parecido para el reconocimiento
+  ///   (la h muda, el "hobby" inglés): se igualan.
+  /// - Mismo principio → 1.0; una letra de diferencia ("Jovi", "Hobby") → 0.8.
+  /// - Exige 4+ sonidos y que la otra palabra sea al menos 2 más larga.
+  static double _prefixSimilarity(String a, String b) {
+    final ka = _startKey(a), kb = _startKey(b);
+    final short = ka.length <= kb.length ? ka : kb;
+    final long = ka.length <= kb.length ? kb : ka;
+    if (short.length < 4 || long.length < short.length + 2) return 0.0;
+    final d = _distance(short, long.substring(0, short.length));
+    if (d == 0) return 1.0;
+    if (d == 1) return 0.8;
     return 0.0;
+  }
+
+  /// Clave fonética para comparar principios de palabra: como [phoneticKey], con
+  /// la h / y / j inicial igualadas
+  static String _startKey(String token) {
+    var t = token;
+    if (t.startsWith('h') || t.startsWith('y')) t = 'j${t.substring(1)}';
+    return phoneticKey(t);
   }
 
   /// Contactos que se parecen a [query] (lo que se dijo o escribió), del más al
