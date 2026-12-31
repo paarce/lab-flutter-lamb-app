@@ -842,4 +842,107 @@ void main() {
       expect(NLPParser.parse('abre el chat de los primos').parameters?['contact'], 'los primos');
     });
   });
+
+  group('NLPParser - Salud dicho de muchas formas', () {
+    test('medicinas: identificar, fotografiar, no leo bien, ayúdame, para qué sirve', () {
+      for (final phrase in [
+        'quiero identificar una medicina',
+        'identifícame esta pastilla',
+        'reconoce esta medicina',
+        'quiero tomarle la foto a mi medicina',
+        'quiero tomarle una foto a la pastilla',
+        'toma una foto a mi medicamento',
+        'hazle una foto a la medicina',
+        'tómale una foto al frasco',
+        'fotografía mi medicamento',
+        'quiero sacarle una foto al remedio',
+        'no leo bien la medicina, ayúdame',
+        'no puedo leer la letra de la pastilla',
+        'no veo bien el frasco',
+        'ayúdame con mi medicina',
+        'ayúdame a leer la medicina',
+        'qué dice la caja de la medicina',
+        'qué dice el frasco',
+        'qué es esta pastilla',
+        'qué remedio es este',
+        'para qué sirve esta medicina',
+        'cómo se toma esta pastilla',
+        'cuántas pastillas debo tomar de esta caja',
+        'dime qué dice el jarabe',
+        'léeme el jarabe',
+        'lee la medicina',
+        'no sé qué pastilla es esta',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.readMedicine, reason: phrase);
+      }
+    });
+
+    test('informes y recetas: leer, explicar, entender, fotografiar, récipe, análisis', () {
+      for (final phrase in [
+        'quiero que me expliques un informe médico',
+        'explícame el informe',
+        'no entiendo el informe',
+        'qué dice mi informe',
+        'qué dice la receta',
+        'léeme la receta',
+        'lee el informe',
+        'quiero tomarle la foto al informe',
+        'tómale una foto a la receta',
+        'ayúdame a leer el récipe',
+        'no leo bien el récipe',
+        'qué dicen mis análisis',
+        'qué me puso el médico en el papel',
+        'qué me ha puesto el doctor',
+        'ayúdame con el resultado de laboratorio',
+        'quiero entender mis análisis',
+        'qué significa este informe',
+        'interpreta mis exámenes de sangre',
+        'quiero saber qué dice el informe médico',
+        'lee mis resultados',
+      ]) {
+        expect(NLPParser.parse(phrase).type, CommandType.readHealthDocument, reason: phrase);
+      }
+    });
+
+    test('si piden que se les explique, se marca (se lee tal cual, sin consejos médicos)', () {
+      for (final phrase in [
+        'quiero que me expliques un informe médico',
+        'explícame el informe',
+        'interpreta mis exámenes de sangre',
+        'quiero entender mis análisis',
+        'qué significa este informe',
+      ]) {
+        expect(NLPParser.parse(phrase).parameters?['explain'], isTrue, reason: phrase);
+      }
+      expect(NLPParser.parse('explícame esta medicina').parameters?['explain'], isTrue);
+      expect(NLPParser.parse('lee el informe').parameters, isNull);
+      expect(NLPParser.parse('qué es esta pastilla').parameters, isNull);
+    });
+
+    test('cosas con las mismas palabras que NO son leer una medicina ni un informe', () {
+      for (final phrase in [
+        'a qué hora tomo la medicina',
+        'tengo que tomar mi medicina',
+        'qué hora es',
+        'tomar una foto',
+        'ayúdame',
+        'quiero tomar agua',
+        'el informe del tiempo',
+      ]) {
+        final type = NLPParser.parse(phrase).type;
+        expect(type, isNot(CommandType.readMedicine), reason: phrase);
+        expect(type, isNot(CommandType.readHealthDocument), reason: phrase);
+      }
+    });
+
+    test('"mis medicinas" y "mis recetas" siguen siendo las fotos guardadas', () {
+      for (final phrase in ['mis medicinas', 'mis recetas', 'mis fotos de salud', 'lee mis fotos de salud']) {
+        expect(NLPParser.parse(phrase).type, CommandType.openHealthPhotos, reason: phrase);
+      }
+    });
+
+    test('"ayúdame" sigue siendo pedir ayuda', () {
+      expect(NLPParser.parse('ayúdame').type, CommandType.requestHelp);
+    });
+  });
 }

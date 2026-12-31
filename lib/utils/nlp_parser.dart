@@ -445,22 +445,85 @@ class NLPParser {
     r'|medicinas|medicamentos|informes|recetas|an[aá]lisis)\b',
   );
 
-  /// "qué medicina es esta", "lee la caja de pastillas", "para qué sirve esta pastilla"
-  /// (Salud, 13.2). Abre la cámara guiada; la lectura solo dice lo que pone el envase.
-  static final _readMedicinePattern = RegExp(
-    r'\b(?:l[eé]e\w*|lea|leer)\s+(?:(?:el|la|los|las|este|esta|estos|estas|ese|esa|mi|mis|un|una)\s+)?'
-    r'(?:medicinas?|medicamentos?|pastillas?|c[aá]psulas?|jarabes?|gotas|frascos?|bl[ií]ster\w*|caja\s+de\s+\w+)'
-    r'|qu[eé]\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?)\s+(?:es|son)\b'
-    r'|qu[eé]\s+(?:es|son)\s+(?:est[ae]s?|es[ae]s?)\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?|frascos?|cajas?)'
-    r'|para\s+qu[eé]\s+(?:sirve|sirven|es|son)\s+(?:est[ae]s?|es[ae]s?|la|el|las|los)\s+(?:medicinas?|medicamentos?|pastillas?|jarabes?|gotas|c[aá]psulas?)'
-    r'|(?:foto|fotograf\w*)\s+(?:a|al|a\s+la|de|del|de\s+la)\s+(?:medicina|medicamento|pastilla|caja|frasco)',
+  // ---- Salud: medicinas e informes dichos de muchas formas (13.1 / 13.2) ----
+  //
+  // No hay registros de voz de Salud todavía: las frases salen de cómo se habla
+  // (el usuario es de Venezuela: "remedio", "récipe") y de pedidos como "quiero identificar
+  // una medicina", "no leo bien la medicina, ayúdame" o "quiero que me expliques un informe".
+
+  /// Lo que se puede fotografiar para leer: caja, frasco, pastilla...
+  static const _medNoun =
+      r'(?:medicinas?|medicamentos?|medicaci[oó]n|remedios?|pastill\S*|p[ií]ldoras?|tabletas?|comprimidos?|'
+      r'c[aá]psulas?|jarabes?|gotas|gotitas|frasc\S*|bl[ií]ster\S*|ampollas?|pomadas?|inyecci\S+|caja\s+de\s+\S+|(?:la\s+)?caja)';
+
+  /// Artículo o posesivo opcional ("la", "mi", "esta", "un"...)
+  static const _det = r'(?:(?:el|la|los|las|un|una|este|esta|estos|estas|ese|esa|mi|mis|tu|su)\s+)?';
+
+  /// Informes, recetas, análisis...
+  static const _docNoun =
+      r'(?:informes?(?:\s+m[eé]dic\S*)?|recetas?(?:\s+m[eé]dica)?|r[eé]cipes?|an[aá]lisis(?:\s+de\s+\S+)?|'
+      r'resultados?\s+de\s+(?:laboratorio|an[aá]lisis|ex[aá]menes?)|ex[aá]menes\s+(?:m[eé]dicos|de\s+\S+)|'
+      r'[oó]rdenes?\s+m[eé]dicas?|documentos?\s+m[eé]dicos?|historia\s+cl[ií]nica|diagn[oó]stico|'
+      r'papel(?:es)?\s+(?:del|de\s+la|que\s+me\s+(?:dio|dieron|mand\S+|puso\S*))\s*(?:m[eé]dic\S*|doctor\S*|hospital|cl[ií]nica|laboratorio)?)';
+
+  /// Verbo de hacer una foto: "tomarle una foto a", "hazle una foto", "fotografía"
+  static const _photoOf =
+      r'(?:(?:tom\S*|hac\S*|sac\S*|tir\S*|echa\S*)\s+(?:una\s+|la\s+|otra\s+)?(?:foto|fotograf\S*)'
+      r'|(?:foto|fotograf\S*))(?:\s+\S+){0,2}?\s+(?:a|al|de|del|para)\s+';
+
+  /// "no leo bien", "no puedo leer", "no veo bien la letra de", "no entiendo"
+  static const _cantRead =
+      r'no\s+(?:leo|veo|alcanzo\s+a\s+leer|puedo\s+leer|logro\s+leer|entiendo|se\s+lee)(?:\s+(?:bien|nada|casi\s+nada|muy\s+bien))?'
+      r'(?:\s+(?:la\s+letra|lo\s+que\s+(?:dice|pone)))?(?:\s+(?:de|del|en))?\s+';
+
+  /// "ayúdame con / a leer / a entender"
+  static const _helpWith = r'ay[uú]d\S*(?:\s+\S+){0,2}?\s+(?:con|a\s+leer|a\s+entender|a\s+identificar|a\s+reconocer|en)\s+';
+
+  /// Pedir que se explique o se entienda lo que dice. Se lee tal cual; el comando lo marca
+  /// para avisar de que no se puede explicar (regla de oro de Salud: no se dan consejos).
+  static final _explainWord = RegExp(
+    r'\bexpl\S*|\binterpret\S*|\btraduc\S*|\bentender\b|\bsignific\S*|\bquiere\s+decir\b',
   );
 
-  /// "lee el informe", "léeme la receta", "lee los análisis" (Salud, 13.1)
+  /// "qué dicen mis análisis", "quiero entender mis análisis", "no entiendo mis recetas": con
+  /// "mis" y un plural, pero es leer lo que se tiene delante, no abrir las fotos guardadas
+  static final _wantsToReadOrUnderstand = RegExp(
+    r'qu[eé]\s+(?:dice|dicen|pone|ponen|significa|significan)|\bexpl\S*|\bentender\b|\binterpret\S*|\bno\s+(?:leo|veo|entiendo)\b',
+  );
+
+  /// "qué medicina es esta", "lee la caja de pastillas", "identifícame esta pastilla",
+  /// "quiero tomarle la foto a mi medicina", "no leo bien la medicina, ayúdame",
+  /// "para qué sirve esta pastilla", "cómo se toma esta medicina" (Salud, 13.2). Abre la
+  /// cámara guiada; la lectura solo dice lo que pone el envase.
+  static final _readMedicinePattern = RegExp(
+    // leer / identificar / reconocer / explicar / decir qué es: + la medicina
+    r'\b(?:l[eé]e\S*|lea|leer|identif[ií]c\S*|reconoc\S*|expl\S*|descifr\S*)\s+' + _det + _medNoun +
+    r'|qu[eé]\s+(?:' + _medNoun + r')\s+(?:es|son)\b'
+    r'|qu[eé]\s+(?:es|son|dice|dicen|pone|ponen)\s+' + _det + _medNoun +
+    r'|(?:dime|d[ií]game|cu[eé]ntame)\s+qu[eé]\s+(?:es|dice|pone)\s+' + _det + _medNoun +
+    r'|para\s+qu[eé]\s+(?:sirve|sirven|es|son)\s+' + _det + _medNoun +
+    r'|(?:c[oó]mo|cu[aá]ndo|cu[aá]nto|cu[aá]ntas?|cu[aá]ntos?)\s+(?:se\s+)?(?:toma|tomo|tomar|debo\s+tomar|tengo\s+que\s+tomar)\S*\s+' + _det + _medNoun +
+    r'|(?:cu[aá]ntas?|cu[aá]ntos?)\s+' + _medNoun + r'\s+(?:debo|tengo\s+que|puedo|se\s+toman|se\s+deben)\b'
+    r'|quiero\s+(?:identificar|reconocer|saber\s+qu[eé]\s+es)\s+' + _det + _medNoun +
+    r'|\bfotograf\S*\s+' + _det + _medNoun +
+    r'|' + _photoOf + _det + _medNoun +
+    r'|' + _cantRead + _det + _medNoun +
+    r'|' + _helpWith + _det + _medNoun,
+  );
+
+  /// "lee el informe", "léeme la receta", "quiero que me expliques un informe médico",
+  /// "no entiendo mis análisis", "qué me puso el médico en el papel" (Salud, 13.1)
   static final _readHealthDocumentPattern = RegExp(
-    r'\b(?:l[eé]e\w*|lea|leer)\s+(?:(?:el|la|los|las|este|esta|estos|estas|ese|esa|mi|mis|un|una)\s+)?'
-    r'(?:informes?|recetas?|an[aá]lisis|resultados)'
-    r'|(?:foto|fotograf\w*)\s+(?:a|al|a\s+la|de|del|de\s+la)\s+(?:informe|receta|an[aá]lisis)',
+    r'\b(?:l[eé]e\S*|lea|leer|expl\S*|interpret\S*|traduc\S*|descifr\S*)\s+' + _det + _docNoun +
+    r'|\b(?:l[eé]e\S*|lea|leer)\s+' + _det + r'resultados?\b' +
+    r'|qu[eé]\s+(?:dice|dicen|pone|ponen|significa|significan|quiere\s+decir)\s+' + _det + _docNoun +
+    r'|(?:dime|d[ií]game|cu[eé]ntame)\s+qu[eé]\s+(?:dice|dicen|pone|ponen)\s+' + _det + _docNoun +
+    r'|qu[eé]\s+me\s+(?:ha\s+|han\s+)?(?:puesto|puso|mandado|mand[oó]|recetado|recet[oó]|escrito|escribi[oó]|dicho|dijo)\s+(?:el\s+|la\s+)?(?:m[eé]dic\S*|doctor\S*)'
+    r'|quiero\s+(?:saber|ver|entender|que\s+me\s+(?:leas|expliques|digas|ayudes\s+a\s+entender))\s+(?:qu[eé]\s+(?:dice|pone)\s+)?' + _det + _docNoun +
+    r'|\bfotograf\S*\s+' + _det + _docNoun +
+    r'|' + _photoOf + _det + _docNoun +
+    r'|' + _cantRead + _det + _docNoun +
+    r'|' + _helpWith + _det + _docNoun,
   );
 
   /// "reinicia / resetea / reconecta los datos (móviles) / el internet / la señal",
@@ -636,22 +699,26 @@ class NLPParser {
     // Prioridad 0b: Salud ("qué medicina es esta", "lee la receta"). Antes de
     // cancelar ("para qué sirve esta pastilla" contiene "para") y del lector de
     // fotos: aquí se hace la foto en el momento con la cámara guiada.
-    if (_healthPhotosPattern.hasMatch(normalized)) {
+    if (_healthPhotosPattern.hasMatch(normalized) && !_wantsToReadOrUnderstand.hasMatch(normalized)) {
       return VoiceCommand.now(
         type: CommandType.openHealthPhotos,
         originalText: recognizedText,
       );
     }
+    // "Explícame...": se lee tal cual y se avisa de que no se puede explicar (`explain`)
+    final wantsExplanation = _explainWord.hasMatch(normalized);
     if (_readMedicinePattern.hasMatch(normalized)) {
       return VoiceCommand.now(
         type: CommandType.readMedicine,
         originalText: recognizedText,
+        parameters: wantsExplanation ? {'explain': true} : null,
       );
     }
     if (_readHealthDocumentPattern.hasMatch(normalized)) {
       return VoiceCommand.now(
         type: CommandType.readHealthDocument,
         originalText: recognizedText,
+        parameters: wantsExplanation ? {'explain': true} : null,
       );
     }
 

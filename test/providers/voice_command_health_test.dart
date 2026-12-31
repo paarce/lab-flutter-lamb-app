@@ -83,4 +83,52 @@ void main() {
     expect(screen.title, 'Mis fotos de salud');
     expect(tts.spoken.last, startsWith('Abriendo tus fotos de salud.'));
   });
+
+  group('dicho con las palabras de cada día', () {
+    test('"quiero identificar una medicina" abre la cámara de medicinas', () async {
+      await provider.processTranscriptForTesting('quiero identificar una medicina');
+
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+      expect(tts.spoken.last, 'Vamos a hacer una foto a la medicina.', reason: 'sin aviso de explicar: no lo pidió');
+    });
+
+    test('"no leo bien la medicina, ayúdame" también', () async {
+      await provider.processTranscriptForTesting('no leo bien la medicina, ayúdame');
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+    });
+
+    test('"quiero tomarle la foto a mi medicina"', () async {
+      await provider.processTranscriptForTesting('quiero tomarle la foto a mi medicina');
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+    });
+
+    test('"quiero que me expliques un informe médico": abre la cámara de papeles y dice lo que sí puede hacer', () async {
+      await provider.processTranscriptForTesting('quiero que me expliques un informe médico');
+
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.document);
+      expect(tts.spoken.last, contains('Te lo leeré tal como está escrito'));
+      expect(tts.spoken.last, contains('No puedo explicar lo que significa'));
+      expect(tts.spoken.last, contains('Vamos a hacer una foto al informe o la receta'), reason: 'en una sola frase: dos seguidas se cortan');
+    });
+
+    test('"explícame esta medicina" avisa igual', () async {
+      await provider.processTranscriptForTesting('explícame esta medicina');
+
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+      expect(tts.spoken.last, contains('No puedo explicar lo que significa'));
+    });
+
+    test('sin internet también', () async {
+      online = false;
+      await connectivity.check();
+
+      await provider.processTranscriptForTesting('quiero identificar una medicina');
+      expect((opened.single as HealthReaderScreen).subject, HealthSubject.medicine);
+    });
+
+    test('"a qué hora tomo la medicina" NO abre la cámara', () async {
+      await provider.processTranscriptForTesting('a qué hora tomo la medicina');
+      expect(opened, isEmpty);
+    });
+  });
 }

@@ -9,6 +9,15 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 💊 Voz: Salud dicha con las palabras de cada día
+- **Sin datos todavía:** en los registros de voz no hay ninguna petición de Salud, así que las frases salen de cómo se habla (el usuario es de Venezuela: *remedio, récipe*) y de lo que pidió: *"quiero identificar una medicina"*, *"quiero que me expliques un informe médico"*, *"quiero tomarle la foto a mi medicina"*, *"no leo bien la medicina, ayúdame"*. Cuando haya registros reales se afinan
+- **Medicinas** (abre la cámara de medicinas): identificar / reconocer / fotografiar / tomarle una foto a la medicina, pastilla, remedio, jarabe, gotas, frasco o caja; *no leo bien / no veo bien / no puedo leer la letra de…*; *ayúdame con / a leer…*; *qué dice la caja*, *qué es esta pastilla*, *para qué sirve*, *cómo se toma / cuántas debo tomar*
+- **Informes y recetas** (cámara de papeles): leer, explicar, interpretar, entender, fotografiar el informe, la receta, el **récipe**, los análisis, resultados o exámenes de laboratorio, la orden médica, *qué me puso el médico en el papel*; *no entiendo / no leo bien…*; *ayúdame con…*; *qué significa este informe*
+- **Si piden que se les explique** (*explícame, interpreta, quiero entender, qué significa*), la app **lee lo que pone pero avisa de que no puede explicarlo** (regla de oro de Salud: nada de consejos médicos), en una sola frase: *"Te lo leeré tal como está escrito. No puedo explicar lo que significa: para eso, pregúntale a tu médico o farmacéutico. Vamos a hacer una foto…"*
+- Lo que **no** abre la cámara: *"a qué hora tomo la medicina"*, *"tengo que tomar mi medicina"*, *"tomar una foto"* a secas. *"Mis medicinas / mis recetas"* siguen siendo las fotos guardadas, salvo si piden leer o entender (*"qué dicen mis análisis"*)
+- La IA de respaldo (Gemini, solo con internet) recibe más ejemplos de estas frases. Tests: `nlp_parser_test` (46 frases) y `voice_command_health_test`
+
+
 ### 🎙️ Voz (2): "Jubi" por "Jubilado", chats pendientes, frases con un contacto y consumo de la IA
 - **Origen:** los registros del 30-31 dic (primeros con Gemini y con la +12). El usuario guarda a varios contactos como *Jubilado Pérez, Jubilado Álvarez…* y los llama **"Jubi"**; el reconocimiento lo escribe *Jubi, Hubi, Yubi, Jovi, Jupi, Hobby…*
 - **Apodo cortado + variantes del reconocimiento** (`NameMatcher`): una palabra que es el **principio** de otra suena igual (*Jubi* → *Jubilado*), con la h / y / j iniciales igualadas. *Jubi / Hubi / Yubi + apellido* abre el chat del jubilado exacto; *Jovi / Jupi / Hobby + apellido* se le parece pero no es seguro, así que pregunta *"¿Es Jubilado Álvarez?"*; solo *Jubi* deja elegir entre todos. Exige 4+ sonidos y que la otra palabra sea 2 letras más larga
