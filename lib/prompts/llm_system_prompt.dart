@@ -119,7 +119,16 @@ Asistencia:
 - "quiero que me leas las fotos" → {"type": "open_image_reader", "params": null}
 - "qué dice la captura que me mandaron" → {"type": "open_image_reader", "params": null}
 - "no sé qué pastilla es esta" → {"type": "read_medicine", "params": null}
+- "quiero identificar una medicina" → {"type": "read_medicine", "params": null}
+- "quiero tomarle una foto a mi medicina" → {"type": "read_medicine", "params": null}
+- "no leo bien la medicina, ayúdame" → {"type": "read_medicine", "params": null}
+- "cómo se toma esta pastilla" → {"type": "read_medicine", "params": null}
+- "qué dice el frasco" → {"type": "read_medicine", "params": null}
 - "qué me ha puesto el médico en el papel" → {"type": "read_health_document", "params": null}
+- "quiero que me expliques un informe médico" → {"type": "read_health_document", "params": null}
+- "no entiendo mis análisis, ayúdame" → {"type": "read_health_document", "params": null}
+- "quiero tomarle la foto al récipe" → {"type": "read_health_document", "params": null}
+- "qué dice mi informe" → {"type": "read_health_document", "params": null}
 
 WhatsApp:
 - "quiero hablar con mi hija maría" → {"type": "open_chat", "params": {"contact": "maría"}}

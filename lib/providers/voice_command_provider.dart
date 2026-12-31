@@ -590,9 +590,15 @@ class VoiceCommandProvider extends ChangeNotifier {
   ///
   /// También sin internet: la cámara funciona y la pantalla lee el texto con el
   /// reconocimiento del teléfono, con un aviso de poca fiabilidad (13.5).
-  Future<void> _openHealthReader(HealthSubject subject) async {
+  /// Se dice cuando piden que se les explique algo médico: se lee lo que pone, pero
+  /// no se puede explicar (regla de oro de Salud: nada de consejos médicos)
+  static const _cannotExplain =
+      'Te lo leeré tal como está escrito. No puedo explicar lo que significa: para eso, pregúntale a tu médico o farmacéutico.';
+
+  Future<void> _openHealthReader(HealthSubject subject, {bool explain = false}) async {
     if (isOffline) _note(VoiceOutcome.success, 'offline_reading');
-    await _say(subject.openingMessage);
+    // Una sola frase: dos seguidas se cortan
+    await _say(explain ? '$_cannotExplain ${subject.openingMessage}' : subject.openingMessage);
     _navigate(HealthReaderScreen(subject: subject));
   }
 
@@ -1603,12 +1609,12 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.readHealthDocument:
-        await _openHealthReader(HealthSubject.document);
+        await _openHealthReader(HealthSubject.document, explain: command.parameters?['explain'] == true);
         _resetUnknownCounter();
         break;
 
       case CommandType.readMedicine:
-        await _openHealthReader(HealthSubject.medicine);
+        await _openHealthReader(HealthSubject.medicine, explain: command.parameters?['explain'] == true);
         _resetUnknownCounter();
         break;
 
