@@ -9,6 +9,15 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 📊 Estadísticas: qué funciones se usan y cómo salen las lecturas de Salud
+- **Para contestar "¿se usan los ajustes del teléfono? ¿se leen medicinas?"** (el informe de Analytics solo mostraba nombres de evento: `screen_view`, `voice_result`, `menu_command`…, sin desglose por función)
+- **`feature_used`** (`area`, `feature`, `source`): cada función que se usa, por **botón o por voz**, con un nombre estable (`volumen_subir`, `volumen_bajar`, `datos_moviles_reiniciar`, `salud_medicina`, `salud_informe`, `whatsapp_sin_leer`…). Cuenta una vez aunque un comando lance otro (*"manda el código a María"* abre un chat). Sustituye a `menu_command`. Un test obliga a clasificar todo comando nuevo (`FeatureCatalog`)
+- **`health_read`**: resultado de cada lectura de Salud (`ok`, `unreadable` + motivo, `basic_ai_failed`, `basic_no_internet`, `no_text`, `failed`) y **`health_action`** (guardar, preguntar, "leer con internet"). **Sin el texto leído ni lo preguntado**
+- **Cada submenú con su nombre** en `screen_view`: `Menu_Asistencia`, `Menu_Informacion`, `Menu_WhatsApp`, `Menu_Configuracion`, `Menu_Salud` (antes todos eran `MenuCategoryScreen`)
+- **Hay que registrar los parámetros como dimensiones personalizadas** en Analytics para desglosarlos (lista y pasos en `REGISTRO_COMANDOS_VOZ.md`), o vincular **BigQuery** para consultarlo todo con SQL
+- Hasta ahora, del informe del 3 al 30 dic: 2 usuarios, 104 `screen_view`, 23 `voice_result`, 12 `menu_command` (de un solo usuario). Los 10 `app_exception` incluyen las pruebas con cierres provocados del 27 dic
+
+
 ### 🎙️ Voz (2): "Jubi" por "Jubilado", chats pendientes, frases con un contacto y consumo de la IA
 - **Origen:** los registros del 30-31 dic (primeros con Gemini y con la +12). El usuario guarda a varios contactos como *Jubilado Pérez, Jubilado Álvarez…* y los llama **"Jubi"**; el reconocimiento lo escribe *Jubi, Hubi, Yubi, Jovi, Jupi, Hobby…*
 - **Apodo cortado + variantes del reconocimiento** (`NameMatcher`): una palabra que es el **principio** de otra suena igual (*Jubi* → *Jubilado*), con la h / y / j iniciales igualadas. *Jubi / Hubi / Yubi + apellido* abre el chat del jubilado exacto; *Jovi / Jupi / Hobby + apellido* se le parece pero no es seguro, así que pregunta *"¿Es Jubilado Álvarez?"*; solo *Jubi* deja elegir entre todos. Exige 4+ sonidos y que la otra palabra sea 2 letras más larga

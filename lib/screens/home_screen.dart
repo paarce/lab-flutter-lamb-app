@@ -157,6 +157,8 @@ class _HomeScreenState extends State<HomeScreen> implements MenuHost {
     context.read<VoiceCommandProvider>().clearLastResponse();
     Navigator.of(context).push(
       MaterialPageRoute(
+        // Con nombre propio, para distinguir los menús en las estadísticas ("Menu_Salud")
+        settings: RouteSettings(name: category.analyticsScreenName),
         builder: (_) => MenuCategoryScreen(number: number, category: category),
       ),
     );

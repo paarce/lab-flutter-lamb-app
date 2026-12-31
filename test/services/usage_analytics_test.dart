@@ -39,7 +39,7 @@ void main() {
   });
 
   test('apagado por defecto: no envía nada', () async {
-    analytics.menuCommand('openWhatsApp');
+    analytics.featureUsed(area: 'whatsapp', feature: 'whatsapp_abrir_o_chat', source: 'button');
     analytics.screen('HomeScreen');
     analytics.appError(category: 'network', code: 'E1', service: 'X');
     analytics.phoneHealth({'accessibility': true});
@@ -65,10 +65,11 @@ void main() {
 
   test('botón del menú y pantalla', () async {
     await analytics.setEnabled(true, installId: 'id');
-    analytics.menuCommand('openWhatsApp');
+    analytics.featureUsed(area: 'whatsapp', feature: 'whatsapp_abrir_o_chat', source: 'button');
     analytics.screen('HomeScreen');
     await Future<void>.delayed(Duration.zero);
-    expect(backend.events['menu_command'], {'command': 'openWhatsApp', 'source': 'button'});
+    expect(backend.events['feature_used'],
+        {'area': 'whatsapp', 'feature': 'whatsapp_abrir_o_chat', 'source': 'button'});
     expect(backend.screens, ['HomeScreen']);
   });
 
@@ -117,5 +118,42 @@ void main() {
         reason: 'desde dentro de la pantalla no hay otra más abajo');
     final route = ModalRoute.of(context)!;
     expect(UsageScreenObserver.screenNameOf(route.subtreeContext), 'HomeScreen');
+  });
+
+  test('función usada: área, función y de dónde vino', () async {
+    await analytics.setEnabled(true, installId: 'id');
+    analytics.featureUsed(area: 'telefono', feature: 'volumen_subir', source: 'button');
+    await Future<void>.delayed(Duration.zero);
+    expect(backend.events['feature_used'], {'area': 'telefono', 'feature': 'volumen_subir', 'source': 'button'});
+  });
+
+  test('lectura de Salud y lo que se hace después', () async {
+    await analytics.setEnabled(true, installId: 'id');
+    analytics.healthRead(subject: 'medicine', result: 'unreadable', detail: 'blurry');
+    analytics.healthAction(subject: 'medicine', action: 'save', ok: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(backend.events['health_read'], {'subject': 'medicine', 'result': 'unreadable', 'detail': 'blurry'});
+    expect(backend.events['health_action'], {'subject': 'medicine', 'action': 'save', 'ok': 1});
+  });
+
+  testWidgets('un menú con nombre propio se anota con ese nombre', (tester) async {
+    await analytics.setEnabled(true, installId: 'id');
+    await tester.pumpWidget(MaterialApp(
+      navigatorObservers: [UsageScreenObserver(analytics: analytics)],
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: 'Menu_Salud'),
+              builder: (_) => const Scaffold(body: Text('salud')),
+            ),
+          ),
+          child: const Text('ir'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('ir'));
+    await tester.pumpAndSettle();
+    expect(backend.screens, contains('Menu_Salud'));
   });
 }
