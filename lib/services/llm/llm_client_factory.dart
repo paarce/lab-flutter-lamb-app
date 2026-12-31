@@ -5,13 +5,16 @@ import 'implementations/anthropic_llm_client.dart';
 import 'implementations/openai_compatible_llm_client.dart';
 import 'llm_client.dart';
 import 'llm_config.dart';
+import 'usage_tracking_llm_client.dart';
 
 /// Crea el [LLMClient] configurado para cada uso (patrón `TTSFactory`)
 ///
 /// Cambiar de proveedor NO requiere tocar código, solo `--dart-define`.
 /// Ver `LLMConfig`.
 class LLMClientFactory {
-  static LLMClient create(LLMUse use) => fromConfig(LLMConfig.forUse(use));
+  /// Cada cliente anota sus llamadas en las estadísticas (tokens y resultado, sin contenido)
+  static LLMClient create(LLMUse use) =>
+      UsageTrackingLLMClient(fromConfig(LLMConfig.forUse(use)), use);
 
   static LLMClient fromConfig(LLMUseConfig config) {
     developer.log(

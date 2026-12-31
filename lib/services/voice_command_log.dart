@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../models/voice_log_entry.dart';
+import 'app_version.dart';
 import 'usage_analytics.dart';
 
 /// Dónde se guarda el registro en el teléfono
@@ -67,16 +68,43 @@ class HiveVoiceLogStore implements VoiceLogStore {
 }
 
 class FirestoreVoiceLogUploader implements VoiceLogUploader {
+  FirestoreVoiceLogUploader({
+    Future<void> Function(Map<String, Object?> data)? add,
+    Future<String?> Function()? appVersion,
+  })  : _add = add ?? _addToFirestore,
+        _appVersion = appVersion ?? AppVersion.label;
+
   static const collection = 'voice_logs';
 
+  final Future<void> Function(Map<String, Object?> data) _add;
+  final Future<String?> Function() _appVersion;
+
+  /// Si las reglas de Firestore todavía no admiten `appVersion`, se deja de enviar
+  /// (el registro sigue llegando, solo sin la versión)
+  bool _versionRejected = false;
+
+  static Future<void> _addToFirestore(Map<String, Object?> data) =>
+      FirebaseFirestore.instance.collection(collection).add(data);
+
   @override
-  Future<void> upload(VoiceLogEntry entry, {required String installId}) {
-    return FirebaseFirestore.instance.collection(collection).add({
+  Future<void> upload(VoiceLogEntry entry, {required String installId}) async {
+    final base = <String, Object?>{
       ...entry.toJson(),
       'at': Timestamp.fromDate(entry.at),
       'installId': installId,
       'receivedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    final version = _versionRejected ? null : await _appVersion();
+    if (version != null) {
+      try {
+        await _add({...base, 'appVersion': version});
+        return;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+        _versionRejected = true;
+      }
+    }
+    await _add(base);
   }
 }
 

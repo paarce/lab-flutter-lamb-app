@@ -445,6 +445,23 @@ class VoiceCommandProvider extends ChangeNotifier {
     return found.contacts.first.name;
   }
 
+  /// El nombre guardado del único contacto que se nombra **entero y sonando igual** en
+  /// [sentence], o null. Para frases que no son una orden conocida: por eso es más
+  /// exigente que [_contactNamedIn] (un solo nombre de pila no basta, salvo que la
+  /// frase hable de chat, mensaje o llamada).
+  Future<String?> _contactClearlyNamedIn(String sentence) async {
+    final device = _deviceContactsProvider;
+    if (device == null) return null;
+    await device.ensureLoaded(); // comprueba el permiso sin preguntar
+    if (!device.hasAccess || device.contacts.isEmpty) return null;
+    final found = device.findInSentence(sentence, fullName: true);
+    if (!found.sure || found.contacts.length != 1) return null;
+    final contact = found.contacts.single;
+    final enoughWords = NameMatcher.tokens(contact.name).length >= 2;
+    final talksAboutAChat = RegExp(r'chat|mensaje|llam|escrib|habl|whats|wasap|ubic|conversaci').hasMatch(sentence.toLowerCase());
+    return (enoughWords || talksAboutAChat) ? contact.name : null;
+  }
+
   Future<void> _openFromDeviceContacts(String name, {String? message, String? sentence}) async {
     final device = _deviceContactsProvider;
     if (device == null) {
@@ -1980,6 +1997,19 @@ class VoiceCommandProvider extends ChangeNotifier {
         break;
 
       case CommandType.unknown:
+        // No es una orden conocida, pero nombra con claridad a un contacto ("A ver, me
+        // llamo de Julia Dos"): lo más probable es que quiera su chat
+        final named = await _contactClearlyNamedIn(command.originalText);
+        if (named != null) {
+          _note(VoiceOutcome.success, 'contact_in_sentence');
+          await _executeCommand(VoiceCommand.now(
+            type: CommandType.openWhatsApp,
+            originalText: command.originalText,
+            parameters: {'contact': named},
+          ));
+          _resetUnknownCounter();
+          break;
+        }
         _note(VoiceOutcome.notUnderstood, 'unknown');
 
         _incrementUnknownCounter();
