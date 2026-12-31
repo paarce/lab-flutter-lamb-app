@@ -14,6 +14,7 @@ import '../services/health_photo_store.dart';
 import '../services/health_reader_service.dart';
 import '../services/ocr/on_device_text_recognizer.dart';
 import '../services/spoken_question_recorder.dart';
+import '../services/usage_analytics.dart';
 import '../services/tts/tts_service.dart';
 
 /// Estado de la lectura de la foto
@@ -197,6 +198,11 @@ class HealthReaderProvider extends ChangeNotifier {
       if (_disposed || token != _photoToken) return;
       _reading = reading;
       _status = reading.legible ? HealthReaderStatus.done : HealthReaderStatus.unreadable;
+      UsageAnalytics.instance.healthRead(
+        subject: subject.name,
+        result: reading.legible ? 'ok' : 'unreadable',
+        detail: reading.legible ? null : reading.problem?.name,
+      );
       _notify();
       await _speak(reading.spokenText);
     } catch (e, stackTrace) {
@@ -214,9 +220,11 @@ class HealthReaderProvider extends ChangeNotifier {
           photo,
           token,
           noNetwork ? OfflineReason.noInternet : OfflineReason.aiUnavailable,
+          errorCode: error.code,
         );
         return;
       }
+      UsageAnalytics.instance.healthRead(subject: subject.name, result: 'failed', detail: error.code);
       _status = HealthReaderStatus.failed;
       if (_isSpeaking) await stopSpeaking();
       _lastErrorSource = HealthErrorSource.reading;
@@ -226,7 +234,7 @@ class HealthReaderProvider extends ChangeNotifier {
   }
 
   /// Sin internet: texto reconocido en el teléfono, con el aviso antes
-  Future<void> _readOffline(Uint8List photo, int token, OfflineReason reason) async {
+  Future<void> _readOffline(Uint8List photo, int token, OfflineReason reason, {String? errorCode}) async {
     _offlineReason = reason;
     _status = HealthReaderStatus.readingOffline;
     _notify();
@@ -244,6 +252,13 @@ class HealthReaderProvider extends ChangeNotifier {
     _offlineReading = offline;
     _status = offline.hasText ? HealthReaderStatus.offlineDone : HealthReaderStatus.offlineNoText;
     developer.log('Offline reading: ${offline.lines.length} lines', name: 'HealthReaderProvider');
+    UsageAnalytics.instance.healthRead(
+      subject: subject.name,
+      result: !offline.hasText
+          ? 'no_text'
+          : (reason == OfflineReason.noInternet ? 'basic_no_internet' : 'basic_ai_failed'),
+      detail: errorCode,
+    );
     _notify();
     await _speak(offline.spokenText);
   }
@@ -265,6 +280,7 @@ class HealthReaderProvider extends ChangeNotifier {
     if (_disposed) return;
     _saving = false;
     _saved = ok;
+    UsageAnalytics.instance.healthAction(subject: subject.name, action: 'save', ok: ok);
     _notify();
     await _speak(ok
         ? 'Foto guardada en el álbum ${album.albumName}. Para verla, ve a Mis fotos de salud.'
@@ -272,7 +288,10 @@ class HealthReaderProvider extends ChangeNotifier {
   }
 
   /// "Leer con internet": la misma foto, con la IA
-  Future<void> readWithInternet() => retryReading();
+  Future<void> readWithInternet() {
+    UsageAnalytics.instance.healthAction(subject: subject.name, action: 'read_online', ok: true);
+    return retryReading();
+  }
 
   void _onConnectivityChanged() {
     final offlineShown =
@@ -402,6 +421,7 @@ class HealthReaderProvider extends ChangeNotifier {
         question: question,
       );
       if (_disposed || token != _photoToken) return;
+      UsageAnalytics.instance.healthAction(subject: subject.name, action: 'question', ok: true);
       _turns.add(ImageChatTurn(question: question, answer: answer));
       _questionState = HealthQuestionState.idle;
       _pendingQuestion = null;
@@ -411,6 +431,7 @@ class HealthReaderProvider extends ChangeNotifier {
       if (_disposed || token != _photoToken) return;
       final error = _toAppError(e, stackTrace);
       developer.log('Question failed: ${error.code}', name: 'HealthReaderProvider', error: error);
+      UsageAnalytics.instance.healthAction(subject: subject.name, action: 'question', ok: false);
       if (_isSpeaking) await stopSpeaking();
       _lastFailedQuestion = question;
       _publishQuestionError(error);

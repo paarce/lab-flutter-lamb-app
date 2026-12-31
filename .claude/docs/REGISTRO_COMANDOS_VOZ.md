@@ -99,12 +99,34 @@ Firestore.
 
 | Evento | Parámetros | Qué cuenta |
 |---|---|---|
-| `screen_view` | `firebase_screen` | Pantallas abiertas (`HomeScreen`, `HealthReaderScreen`...) |
-| `menu_command` | `command`, `source=button` | Botón del menú pulsado |
-| `voice_result` | `command`, `outcome`, `reason`, `parsed_by`, `online`, `engine` | Petición de voz (sin transcripción) |
+| `feature_used` | `area`, `feature`, `source` (button / voice) | **Cada función que se usa**, por botón o por voz. Es el evento para "¿se usa esto?". Áreas: `telefono`, `salud`, `whatsapp`, `informacion`, `asistencia`, `actualizar`. Funciones (`FeatureCatalog`): `volumen_subir`, `volumen_bajar`, `datos_moviles_reiniciar`, `contraste`, `salud_medicina`, `salud_informe`, `salud_fotos_guardadas`, `whatsapp_sin_leer`, `compartir_pantalla`... |
+| `health_read` | `subject` (medicine / document), `result`, `detail` | Resultado de cada lectura de Salud: `ok`, `unreadable` (detail: blurry, dark...), `basic_ai_failed` (la IA falló y leyó el teléfono; detail: código), `basic_no_internet`, `no_text`, `failed`. Sin el texto leído |
+| `health_action` | `subject`, `action` (save / question / read_online), `ok` | Qué se hace tras una lectura |
+| `screen_view` | `firebase_screen` | Pantallas abiertas. Cada submenú con su nombre: `Menu_Asistencia`, `Menu_Informacion`, `Menu_WhatsApp`, `Menu_Configuracion`, `Menu_Salud`; el resto por su clase (`HealthReaderScreen`, `GuidedCameraScreen`...) |
+| `voice_result` | `command`, `outcome`, `reason`, `parsed_by`, `online`, `engine` | Petición de voz (sin transcripción): cómo salió, no qué función es |
+| `llm_call` | `use` (voice / vision), `model`, `input_tokens`, `output_tokens`, `ok`, `error` | Cada llamada a la IA (Gemini). Sin contenido |
 | `app_error` | `category`, `code`, `service` | Error mostrado al usuario |
-| `llm_call` | `use` (voice / vision), `model`, `input_tokens`, `output_tokens`, `ok` (1/0), `error` | Cada llamada a la IA (Gemini): consumo sin entrar en AI Studio. Sin contenido |
 | `phone_health` | `accessibility`, `microphone`, `contacts`... (1/0) | Permisos al abrir (una vez por arranque) |
+| `app_exception` | (automático de Crashlytics) | Cierres y errores recogidos por Crashlytics. **Ojo:** incluye los de las pruebas con cierres provocados |
+
+> `menu_command` desapareció: `feature_used` con `source=button` lo sustituye.
+
+### Registrar los parámetros para verlos en los informes (una vez)
+Analytics cuenta los eventos, pero **no desglosa por parámetro** hasta registrarlo. En Analytics →
+**Administrar → Definiciones personalizadas → Dimensiones personalizadas → Crear**, con ámbito **Evento**, una por parámetro
+(nombre = parámetro): `feature`, `area`, `source`, `result`, `subject`, `action`, `use`. Pasadas unas horas se ve en
+**Explorar** (por ejemplo: filas = `feature`, valores = número de eventos y usuarios). Solo cuenta desde que se registran.
+
+### Consultarlo con BigQuery (sin registrar nada, con todo el histórico)
+Firebase → Integraciones → **BigQuery** → Vincular (exportación diaria, gratis a este volumen). Desde el día siguiente:
+```sql
+SELECT (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'feature') AS funcion,
+       (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'source') AS origen,
+       COUNT(*) AS veces, COUNT(DISTINCT user_id) AS usuarios
+FROM `lamb-dev-36c91.analytics_571751208.events_*`
+WHERE event_name = 'feature_used'
+GROUP BY funcion, origen ORDER BY veces DESC;
+```
 
 Para ver los parámetros en los informes de la consola hay que registrarlos como *dimensiones
 personalizadas* (Analytics → Definiciones personalizadas); en *DebugView* se ven siempre.

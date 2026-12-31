@@ -108,9 +108,20 @@ class UsageAnalytics {
     _send(() => _backend.logScreen(name));
   }
 
-  /// Se pulsó un botón del menú (misma función que el comando de voz)
-  void menuCommand(String command) =>
-      _event('menu_command', {'command': command, 'source': 'button'});
+  /// Se usó una función de la app, por botón o por voz. Es el evento para contestar
+  /// "¿se usa esto?": [area] (telefono, salud, whatsapp, informacion, asistencia,
+  /// actualizar), [feature] (volumen_subir, salud_medicina...) y [source] (button / voice).
+  void featureUsed({required String area, required String feature, required String source}) =>
+      _event('feature_used', {'area': area, 'feature': feature, 'source': source});
+
+  /// Resultado de una lectura de Salud. [subject]: medicine / document. [result]: ok,
+  /// unreadable, basic_no_internet, basic_ai_failed, no_text, failed. **Sin el texto leído.**
+  void healthRead({required String subject, required String result, String? detail}) =>
+      _event('health_read', {'subject': subject, 'result': result, if (detail != null) 'detail': detail});
+
+  /// Algo que se hace tras una lectura: save, question, read_online
+  void healthAction({required String subject, required String action, required bool ok}) =>
+      _event('health_action', {'subject': subject, 'action': action, 'ok': ok ? 1 : 0});
 
   /// Resultado de una petición de voz. **Sin la transcripción.**
   void voiceResult({

@@ -96,6 +96,19 @@ class MenuCategory {
   /// ("chat de María")
   final List<String> extraVoicePhrases;
 
+  /// Nombre de la pantalla en las estadísticas de uso: `Menu_Salud`, `Menu_Configuracion`...
+  /// (sin acentos ni espacios; todas serían `MenuCategoryScreen` si no)
+  String get analyticsScreenName {
+    final clean = label
+        .replaceAll(RegExp('[áàä]'), 'a')
+        .replaceAll(RegExp('[éèë]'), 'e')
+        .replaceAll(RegExp('[íìï]'), 'i')
+        .replaceAll(RegExp('[óòö]'), 'o')
+        .replaceAll(RegExp('[úùü]'), 'u')
+        .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
+    return 'Menu_${clean[0].toUpperCase()}${clean.substring(1)}';
+  }
+
   const MenuCategory({
     required this.label,
     required this.icon,

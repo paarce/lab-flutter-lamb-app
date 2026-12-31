@@ -35,6 +35,7 @@ import '../services/app_update_service.dart';
 import '../services/whatsapp_unread_service.dart';
 import '../models/whatsapp_unread.dart';
 import '../config/remote_support_config.dart';
+import '../models/feature_catalog.dart';
 import '../services/usage_analytics.dart';
 import '../utils/name_matcher.dart';
 import '../services/voice_command_log.dart';
@@ -342,7 +343,6 @@ class VoiceCommandProvider extends ChangeNotifier {
   }) async {
     if (isBusy) return;
     developer.log('Menu command: $type', name: 'VoiceCommandProvider');
-    UsageAnalytics.instance.menuCommand(type.name);
     if (type != CommandType.searchOnApp) _pendingSearch = null;
 
     // Corta lo que se esté leyendo (ej. el resumen del submenú)
@@ -1547,7 +1547,33 @@ class VoiceCommandProvider extends ChangeNotifier {
   }
 
   /// Ejecuta el comando reconocido
+  /// Cuántos `_executeCommand` hay anidados (un comando que lanza otro, como "manda el
+  /// código a María" → abrir su chat): solo el de fuera cuenta como uso
+  int _executeDepth = 0;
+
   Future<void> _executeCommand(VoiceCommand command) async {
+    if (_executeDepth == 0) _trackFeature(command);
+    _executeDepth++;
+    try {
+      await _executeCommandBody(command);
+    } finally {
+      _executeDepth--;
+    }
+  }
+
+  /// Anota qué función se usa y cómo (botón o voz): ver `FeatureCatalog`
+  void _trackFeature(VoiceCommand command) {
+    final feature = FeatureCatalog.of(command.type);
+    if (feature == null) return;
+    UsageAnalytics.instance.featureUsed(
+      area: feature.area,
+      feature: feature.name,
+      // Los botones del menú llaman a `runCommand`, que los marca con el texto "menú"
+      source: command.originalText == 'menú' ? 'button' : 'voice',
+    );
+  }
+
+  Future<void> _executeCommandBody(VoiceCommand command) async {
     developer.log(
       'Executing command: ${command.type}',
       name: 'VoiceCommandProvider',
