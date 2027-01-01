@@ -68,6 +68,38 @@
             android:name="com.google.firebase.appdistribution.impl.InstallActivity"
             android:theme="@style/FirebaseAppDistributionTheme" />
 
+        <!-- Asistente digital (pulsación larga del botón de encendido, gesto de la esquina):
+             lamb se elige en Ajustes → Aplicaciones predeterminadas → Asistente digital y se
+             abre escuchando. Ver LambVoiceInteractionService. -->
+        <service
+            android:name=".LambVoiceInteractionService"
+            android:label="lamb"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".LambVoiceInteractionSessionService"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true" />
+        <service
+            android:name=".LambRecognitionService"
+            android:label="lamb (solo asistente)"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -88,6 +120,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Algunos teléfonos mandan "asistir" / "comando de voz" directamente -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST"/>
+                <action android:name="android.intent.action.VOICE_COMMAND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
 

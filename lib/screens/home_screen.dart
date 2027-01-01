@@ -11,7 +11,9 @@ import '../providers/phone_status_provider.dart';
 import '../providers/voice_command_provider.dart';
 import '../services/menu_navigator.dart';
 import '../services/tts/tts_service.dart';
+import '../utils/app_haptics.dart';
 import '../widgets/accessible_button.dart';
+import '../widgets/assistant_listen_trigger.dart';
 import '../widgets/menu_scaffold.dart';
 import '../widgets/numbered_menu_button.dart';
 import 'menu_category_screen.dart';
@@ -167,46 +169,59 @@ class _HomeScreenState extends State<HomeScreen> implements MenuHost {
     final busy = context.select<VoiceCommandProvider, bool>((p) => p.isBusy);
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    return MenuScaffold(
-      // Solo el título: así las 4 opciones caben sin desplazarse. La
-      // instrucción ya está en el botón de voz; TalkBack la lee como pista.
-      header: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              header: true,
-              hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
-              child: Text(
-                '¿Qué necesitas?',
-                style: TextStyle(
-                  fontSize: 36,
-                  fontWeight: FontWeight.w900,
-                  color: onSurface,
+    // El asistente digital (pulsación larga del botón de encendido) abre lamb ya escuchando
+    return AssistantListenTrigger(
+      onTrigger: _listenNow,
+      child: MenuScaffold(
+        // Solo el título: así las 4 opciones caben sin desplazarse. La
+        // instrucción ya está en el botón de voz; TalkBack la lee como pista.
+        header: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Semantics(
+                container: true,
+                header: true,
+                hint: 'Toca un número, o mantén presionado el botón de abajo para hablar',
+                child: Text(
+                  '¿Qué necesitas?',
+                  style: TextStyle(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w900,
+                    color: onSurface,
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _PhoneStatusButton(onPressed: _openPhoneStatus),
+            const SizedBox(width: 8),
+            _PhoneStatusButton(onPressed: _openPhoneStatus),
+          ],
+        ),
+        children: [
+          for (var i = 0; i < HomeMenu.categories.length; i++)
+            NumberedMenuButton(
+              number: i + 1,
+              label: HomeMenu.categories[i].label,
+              icon: HomeMenu.categories[i].icon,
+              color: HomeMenu.categories[i].color,
+              hint: 'Toca dos veces para ver: '
+                  '${HomeMenu.categories[i].contentsSummary}',
+              opensSubmenu: true,
+              onPressed:
+                  busy ? null : () => _openCategory(i + 1, HomeMenu.categories[i]),
+            ),
         ],
       ),
-      children: [
-        for (var i = 0; i < HomeMenu.categories.length; i++)
-          NumberedMenuButton(
-            number: i + 1,
-            label: HomeMenu.categories[i].label,
-            icon: HomeMenu.categories[i].icon,
-            color: HomeMenu.categories[i].color,
-            hint: 'Toca dos veces para ver: '
-                '${HomeMenu.categories[i].contentsSummary}',
-            opensSubmenu: true,
-            onPressed:
-                busy ? null : () => _openCategory(i + 1, HomeMenu.categories[i]),
-          ),
-      ],
     );
+  }
+
+  /// Lo pidió el sistema (asistente digital): se vuelve al menú principal, donde se ve
+  /// el botón de voz, y se escucha sin tener que mantener nada pulsado
+  void _listenNow() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    AppHaptics.strong();
+    unawaited(context.read<VoiceCommandProvider>().startListeningHandsFree());
   }
 }
 

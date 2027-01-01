@@ -59,7 +59,7 @@ class PhoneStatusProvider extends ChangeNotifier {
   /// Pide al arrancar, **una sola vez**, los permisos que muestran un diálogo
   /// del sistema: micrófono, contactos, fotos y avisos.
   ///
-  /// La accesibilidad y la batería no se piden aquí (obligan a salir a Ajustes):
+  /// La accesibilidad, la batería y el asistente no se piden aquí (obligan a salir a Ajustes):
   /// se activan desde "Estado del teléfono". Devuelve `true` si falta la
   /// accesibilidad para que la pantalla principal lo explique.
   Future<bool> requestAtStartup() async {
@@ -69,7 +69,8 @@ class PhoneStatusProvider extends ChangeNotifier {
     }
 
     for (final id in _service.supportedChecks) {
-      if (id == PhoneCheckId.accessibility || id == PhoneCheckId.battery) continue;
+      // Estos obligan a salir a Ajustes: se activan desde "Estado del teléfono"
+      if (id == PhoneCheckId.accessibility || id == PhoneCheckId.battery || id == PhoneCheckId.assistant) continue;
       final current = await _service.status(id);
       if (current.isOk) continue;
       final result = await _service.request(id);

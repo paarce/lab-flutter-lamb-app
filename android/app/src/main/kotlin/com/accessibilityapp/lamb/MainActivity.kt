@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.app.role.RoleManager
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.BatteryManager
 import android.provider.Settings
@@ -36,7 +38,34 @@ class MainActivity : FlutterActivity() {
         private const val NETWORK_CHANNEL = "com.accessibilityapp/network"
         private const val APP_UPDATE_CHANNEL = "com.accessibilityapp/app_update"
         private const val WHATSAPP_UNREAD_CHANNEL = "com.accessibilityapp/whatsapp_unread"
+        private const val ASSISTANT_CHANNEL = "com.accessibilityapp/assistant"
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
+    }
+
+    private var assistantChannel: MethodChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleAssistIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAssistIntent(intent)
+    }
+
+    override fun onDestroy() {
+        AssistantBridge.onRequest = null
+        super.onDestroy()
+    }
+
+    /** El asistente (o un "asistir" directo) abrió la app: lamb debe ponerse a escuchar */
+    private fun handleAssistIntent(intent: Intent?) {
+        if (!AssistantBridge.isAssistIntent(intent)) return
+        Log.d(TAG, "Opened by the assistant: asking Flutter to listen")
+        intent?.removeExtra(AssistantBridge.EXTRA_LISTEN)
+        AssistantBridge.request()
     }
 
     override fun onPause() {
@@ -225,6 +254,20 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // Asistente digital: Flutter recoge aquí la petición de "escuchar" y el puente le avisa
+        // cuando llega con la app ya abierta
+        assistantChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ASSISTANT_CHANNEL).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "consumeListenRequest" -> result.success(AssistantBridge.consume())
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        AssistantBridge.onRequest = {
+            runOnUiThread { assistantChannel?.invokeMethod("listenRequested", null) }
+        }
+
         // MethodChannel para "Estado del teléfono": ajustes que no gestiona
         // permission_handler (servicio de accesibilidad y batería)
         MethodChannel(
@@ -232,6 +275,8 @@ class MainActivity : FlutterActivity() {
             PHONE_STATUS_CHANNEL
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "isDefaultAssistant" -> result.success(isDefaultAssistant())
+                "openAssistantSettings" -> result.success(openAssistantSettings())
                 "isAccessibilityServiceEnabled" -> result.success(isAccessibilityServiceEnabled())
                 "openAccessibilityServiceSettings" -> result.success(openAccessibilityServiceSettings())
                 "isIgnoringBatteryOptimizations" -> {
@@ -622,6 +667,24 @@ class MainActivity : FlutterActivity() {
         Log.d(TAG, "Opening accessibility settings list")
         return startSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
+
+    /** ¿Es lamb el asistente digital del teléfono? (el que abre la pulsación larga del botón de encendido) */
+    private fun isDefaultAssistant(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(Context.ROLE_SERVICE) as RoleManager
+            if (roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                return roles.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+            }
+        }
+        val current = Settings.Secure.getString(contentResolver, "assistant")
+        return current?.startsWith("$packageName/") == true
+    }
+
+    /** Abre "Aplicación de asistente digital" (o, si el fabricante no la tiene, las aplicaciones predeterminadas) */
+    private fun openAssistantSettings(): Boolean =
+        startSettings(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) ||
+            startSettings(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) ||
+            startSettings(Intent(Settings.ACTION_SETTINGS))
 
     private fun requestIgnoreBatteryOptimizations(): Boolean {
         val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
