@@ -9,6 +9,16 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### 🔘 Asistente digital: mantener pulsado el botón de encendido abre lamb y escucha (Android)
+- **Idea:** como Siri. Si el usuario (o quien lo ayuda) elige **lamb como asistente digital** del teléfono, la **pulsación larga del botón de encendido** (o el gesto de deslizar desde una esquina) abre lamb **ya escuchando**, sin buscar la app ni mantener nada pulsado
+- **Cómo se activa (una vez):** Ajustes → Aplicaciones → Aplicaciones predeterminadas → **Asistente digital** → lamb. En **Samsung**, además: Ajustes → Funciones avanzadas → **Botón lateral** → Pulsación larga → **Activar el asistente digital** (en vez del menú de apagado). Desde lamb: **Estado del teléfono → "Botón de encendido para hablar" → Elegir lamb como asistente** abre esa pantalla (fila opcional: no suma al aviso de "falta algo" obligatorio)
+- **Qué hace al invocarlo:** `LambVoiceInteractionService` / `Session` abren `MainActivity` con una petición de escuchar (`AssistantBridge`, que queda pendiente si la app arranca en frío); Flutter vuelve al **menú principal** (donde se ve el botón de voz), vibra y llama a `startListeningHandsFree()`
+- **Escucha sin mantener pulsado:** la frase se da por terminada cuando pasan **1,6 s sin palabras nuevas** (cada palabra reinicia la espera). Si no dice nada en 10 s: *"No te he oído. Inténtalo de nuevo."* (en vez de "Tiempo agotado"). El botón de siempre (mantener pulsado) no cambia
+- **Ojo:** al ser asistente, lamb **sustituye a Gemini / Asistente de Google** en ese gesto. Android exige que un asistente declare un servicio de reconocimiento de voz: `LambRecognitionService` solo contesta "no disponible" (aparecerá como "lamb (solo asistente)" en las opciones de entrada de voz; no elegirlo allí). lamb **no escucha nunca por su cuenta**: solo cuando se invoca
+- También responde a `ACTION_ASSIST` / `ACTION_VOICE_COMMAND` directos. Prueba por línea de comandos: `adb shell input keyevent KEYCODE_ASSIST`
+- **Sin probar en un teléfono todavía** (verificado: compila, el manifiesto y los recursos están bien empaquetados, 15 pruebas nuevas). Casos en `manual-test-cases/ASISTENTE_DIGITAL.md`
+
+
 ### 🎙️ Voz (2): "Jubi" por "Jubilado", chats pendientes, frases con un contacto y consumo de la IA
 - **Origen:** los registros del 30-31 dic (primeros con Gemini y con la +12). El usuario guarda a varios contactos como *Jubilado Pérez, Jubilado Álvarez…* y los llama **"Jubi"**; el reconocimiento lo escribe *Jubi, Hubi, Yubi, Jovi, Jupi, Hobby…*
 - **Apodo cortado + variantes del reconocimiento** (`NameMatcher`): una palabra que es el **principio** de otra suena igual (*Jubi* → *Jubilado*), con la h / y / j iniciales igualadas. *Jubi / Hubi / Yubi + apellido* abre el chat del jubilado exacto; *Jovi / Jupi / Hobby + apellido* se le parece pero no es seguro, así que pregunta *"¿Es Jubilado Álvarez?"*; solo *Jubi* deja elegir entre todos. Exige 4+ sonidos y que la otra palabra sea 2 letras más larga

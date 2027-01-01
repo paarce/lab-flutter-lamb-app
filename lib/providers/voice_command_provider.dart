@@ -238,7 +238,40 @@ class VoiceCommandProvider extends ChangeNotifier {
   Timer? _timeoutTimer;
 
   /// Duración del timeout (10 segundos)
-  static const _timeoutDuration = Duration(seconds: 10);
+  final Duration _timeoutDuration;
+
+  /// Escucha **sin mantener pulsado** (el asistente digital abre la app y escucha): se da
+  /// por terminada la frase cuando pasan [_handsFreeSilence] sin palabras nuevas
+  final Duration _handsFreeSilence;
+  bool _handsFree = false;
+  Timer? _silenceTimer;
+
+  /// Empieza a escuchar sin que haya que mantener el botón pulsado. Termina sola al
+  /// callar quien habla; si no se oye nada, lo dice.
+  Future<void> startListeningHandsFree() async {
+    if (isBusy) return;
+    _handsFree = true;
+    await startListening();
+    // No llegó a escuchar (permiso denegado, error...): no se queda esperando
+    if (!isBusy) _endHandsFree();
+  }
+
+  void _endHandsFree() {
+    _handsFree = false;
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+  }
+
+  /// Cada palabra nueva reinicia la espera; al callar, se procesa lo dicho
+  void _armSilenceTimer() {
+    if (!_handsFree) return;
+    _silenceTimer?.cancel();
+    _silenceTimer = Timer(_handsFreeSilence, () {
+      if (!_handsFree || _state != VoiceCommandState.listening) return;
+      _endHandsFree();
+      unawaited(stopListening());
+    });
+  }
 
   VoiceCommandProvider({
     required ElevenLabsService sttService,
@@ -263,12 +296,16 @@ class VoiceCommandProvider extends ChangeNotifier {
     VoiceCommandLog? voiceCommandLog,
     Duration connectingNoticeDelay = const Duration(milliseconds: 1500),
     Duration reconnectionCheckEvery = const Duration(seconds: 4),
+    Duration handsFreeSilence = const Duration(milliseconds: 1600),
+    Duration listenTimeout = const Duration(seconds: 10),
     DateTime Function()? now,
     Duration finalWaitCloud = const Duration(seconds: 3),
     Duration finalWaitLocal = const Duration(milliseconds: 1200),
   })  : _now = now ?? DateTime.now,
         _connectingNoticeDelay = connectingNoticeDelay,
         _reconnectionCheckEvery = reconnectionCheckEvery,
+        _handsFreeSilence = handsFreeSilence,
+        _timeoutDuration = listenTimeout,
         _finalWaitCloud = finalWaitCloud,
         _finalWaitLocal = finalWaitLocal,
         _sttService = sttService,
@@ -1223,6 +1260,7 @@ class VoiceCommandProvider extends ChangeNotifier {
 
         _currentTranscript = transcript;
         _resetTimeout(); // Reset timeout en cada palabra
+        _armSilenceTimer();
         notifyListeners();
       },
       onError: (Object error) {
@@ -1365,6 +1403,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   }
 
   Future<void> _closeRecognizer() async {
+    _endHandsFree();
     _cancelTimeout();
     _connectingTimer?.cancel();
     _connectingTimer = null;
@@ -1383,6 +1422,7 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Detiene el reconocimiento de voz
   Future<void> stopListening() async {
     developer.log('Stopping listening', name: 'VoiceCommandProvider');
+    _endHandsFree();
 
     // El usuario soltó el botón mientras se conectaba: se cancela sin decir nada
     if (_state == VoiceCommandState.connecting) {
@@ -2118,6 +2158,13 @@ class VoiceCommandProvider extends ChangeNotifier {
   /// Maneja el timeout de 10 segundos
   Future<void> _handleTimeout() async {
     developer.log('Handling timeout', name: 'VoiceCommandProvider');
+
+    // Escuchando sin pulsar y no se oyó nada: se dice, en vez de "tiempo agotado"
+    if (_handsFree && _currentTranscript.isEmpty) {
+      _endHandsFree();
+      await _abortListening('No te he oído. Inténtalo de nuevo.');
+      return;
+    }
 
     await stopListening();
     await _ttsService.speak('Tiempo agotado');

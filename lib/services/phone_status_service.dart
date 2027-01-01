@@ -92,6 +92,7 @@ class PlatformPhoneStatusService implements PhoneStatusService {
           PhoneCheckId.notifications,
           PhoneCheckId.accessibility,
           PhoneCheckId.battery,
+          PhoneCheckId.assistant,
         ],
       ];
 
@@ -155,6 +156,8 @@ class PlatformPhoneStatusService implements PhoneStatusService {
           return await _native('isIgnoringBatteryOptimizations')
               ? PhoneCheckState.granted
               : PhoneCheckState.denied;
+        case PhoneCheckId.assistant:
+          return await _native('isDefaultAssistant') ? PhoneCheckState.granted : PhoneCheckState.denied;
         default:
           return _fromPermission(await _permission(id)!.status);
       }
@@ -178,6 +181,10 @@ class PlatformPhoneStatusService implements PhoneStatusService {
         case PhoneCheckId.battery:
           await _native('requestIgnoreBatteryOptimizations');
           return await status(id);
+        case PhoneCheckId.assistant:
+          // No se puede elegir desde la app: se abre la pantalla de ajustes donde se elige
+          await openSettings(id);
+          return await status(id);
         default:
           return _fromPermission(await _permission(id)!.request());
       }
@@ -199,6 +206,9 @@ class PlatformPhoneStatusService implements PhoneStatusService {
           return;
         case PhoneCheckId.battery:
           await _native('openBatterySettings');
+          return;
+        case PhoneCheckId.assistant:
+          await _native('openAssistantSettings');
           return;
         default:
           await openAppSettings();

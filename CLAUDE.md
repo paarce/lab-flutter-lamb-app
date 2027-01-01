@@ -618,6 +618,9 @@ Permisos:
   el teléfono, cuántas veces se usa la IA (solo el número de tokens) y si la app
   se cierra sola. Sin identificador de publicidad y
   sin mensajes, contactos, fotos ni lo que se lee o se dice.
+- Asistente digital (opcional): si el usuario elige lamb como asistente del
+  teléfono, al mantener pulsado el botón de encendido la app se abre y escucha
+  lo que se le pide. Nunca escucha por su cuenta: solo cuando se invoca.
 - Chats sin leer: cuando el usuario lo pide, la app abre WhatsApp, pulsa el
   filtro "No leídos" y lee de cada chat solo el nombre, la hora y el número de
   mensajes para decirlos en voz alta. No lee el texto de los mensajes y no

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Asistente digital: ver LambVoiceInteractionService. Los nombres de clase deben ser
+     exactos: una errata hace que lamb no aparezca en la lista de asistentes. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.accessibilityapp.lamb.LambVoiceInteractionSessionService"
+    android:recognitionService="com.accessibilityapp.lamb.LambRecognitionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false" />

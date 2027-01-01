@@ -6,7 +6,8 @@ enum PhoneCheckId {
   photos,
   notifications,
   accessibility,
-  battery;
+  battery,
+  assistant;
 
   /// Nombre corto para la lista
   String get title {
@@ -23,6 +24,8 @@ enum PhoneCheckId {
         return 'Control remoto (Accesibilidad)';
       case PhoneCheckId.battery:
         return 'Batería sin restricciones';
+      case PhoneCheckId.assistant:
+        return 'Botón de encendido para hablar';
     }
   }
 
@@ -42,12 +45,18 @@ enum PhoneCheckId {
             'Sin esto solo se puede verla.';
       case PhoneCheckId.battery:
         return 'Evita que el teléfono corte la sesión remota para ahorrar batería.';
+      case PhoneCheckId.assistant:
+        return 'Al mantener pulsado el botón de encendido, lamb se abre y escucha, '
+            'sin tener que buscar la aplicación. Hay que elegir lamb como '
+            '"asistente digital" del teléfono.';
     }
   }
 
   /// `true` si sin esto una función principal no funciona
   bool get isRequired =>
-      this != PhoneCheckId.notifications && this != PhoneCheckId.battery;
+      this != PhoneCheckId.notifications &&
+      this != PhoneCheckId.battery &&
+      this != PhoneCheckId.assistant;
 
   /// Texto del botón que lo arregla
   String get fixLabel {
@@ -56,6 +65,8 @@ enum PhoneCheckId {
         return 'Activar en Ajustes';
       case PhoneCheckId.battery:
         return 'Quitar restricción';
+      case PhoneCheckId.assistant:
+        return 'Elegir lamb como asistente';
       default:
         return 'Permitir';
     }
